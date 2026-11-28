@@ -444,11 +444,118 @@ func refSiblingSchema(ref *openapi3.SchemaRef, isOpenAPI31OrLater bool) *openapi
 	return siblings
 }
 
+// findComponentRefs returns the references to components made anywhere in
+// the document, including in components which nothing uses.
 func findComponentRefs(swagger *openapi3.T) []string {
 	refs := []string{}
 	if swagger == nil {
 		return refs
 	}
+
+	_ = walkSwagger(swagger, newRefRecorder(swagger, &refs))
+
+	return refs
+}
+
+// findUsedComponentRefs returns the references to components made by the
+// paths and webhooks, and by the components they use, directly or through
+// other components. References made only by components which nothing uses
+// are left out, so components which refer only to each other, or to
+// themselves, are not counted as used.
+func findUsedComponentRefs(swagger *openapi3.T) []string {
+	refs := []string{}
+	if swagger == nil {
+		return refs
+	}
+	record := newRefRecorder(swagger, &refs)
+
+	if swagger.Paths != nil {
+		for _, pathItem := range swagger.Paths.Map() {
+			_ = walkPathItem(pathItem, record)
+		}
+	}
+	for _, webhook := range swagger.Webhooks {
+		_ = walkPathItem(webhook, record)
+	}
+	// Security schemes are used by name rather than by $ref, and are never
+	// pruned, so what they refer to is used too.
+	if swagger.Components != nil {
+		for _, securityScheme := range swagger.Components.SecuritySchemes {
+			_ = walkSecuritySchemeRef(securityScheme, record)
+		}
+	}
+
+	walkers := componentWalkers(swagger.Components)
+	walked := make(map[string]bool, len(walkers))
+	// Walking a component can append more references to refs.
+	for i := 0; i < len(refs); i++ {
+		ref := refs[i]
+		walk, ok := walkers[ref]
+		if !ok || walked[ref] {
+			continue
+		}
+		walked[ref] = true
+		walk(record)
+	}
+
+	return refs
+}
+
+// componentWalkers returns a function to walk each component which
+// removeOrphanedComponents can remove, keyed by the reference to it.
+func componentWalkers(components *openapi3.Components) map[string]func(func(RefWrapper) (bool, error)) {
+	walkers := map[string]func(func(RefWrapper) (bool, error)){}
+	if components == nil {
+		return walkers
+	}
+
+	for key, schema := range components.Schemas {
+		walkers[fmt.Sprintf("#/components/schemas/%s", key)] = func(doFn func(RefWrapper) (bool, error)) {
+			_ = walkSchemaRef(schema, doFn)
+		}
+	}
+	for key, param := range components.Parameters {
+		walkers[fmt.Sprintf("#/components/parameters/%s", key)] = func(doFn func(RefWrapper) (bool, error)) {
+			_ = walkParameterRef(param, doFn)
+		}
+	}
+	for key, requestBody := range components.RequestBodies {
+		walkers[fmt.Sprintf("#/components/requestBodies/%s", key)] = func(doFn func(RefWrapper) (bool, error)) {
+			_ = walkRequestBodyRef(requestBody, doFn)
+		}
+	}
+	for key, response := range components.Responses {
+		walkers[fmt.Sprintf("#/components/responses/%s", key)] = func(doFn func(RefWrapper) (bool, error)) {
+			_ = walkResponseRef(response, doFn)
+		}
+	}
+	for key, header := range components.Headers {
+		walkers[fmt.Sprintf("#/components/headers/%s", key)] = func(doFn func(RefWrapper) (bool, error)) {
+			_ = walkHeaderRef(header, doFn)
+		}
+	}
+	for key, example := range components.Examples {
+		walkers[fmt.Sprintf("#/components/examples/%s", key)] = func(doFn func(RefWrapper) (bool, error)) {
+			_ = walkExampleRef(example, doFn)
+		}
+	}
+	for key, link := range components.Links {
+		walkers[fmt.Sprintf("#/components/links/%s", key)] = func(doFn func(RefWrapper) (bool, error)) {
+			_ = walkLinkRef(link, doFn)
+		}
+	}
+	for key, callback := range components.Callbacks {
+		walkers[fmt.Sprintf("#/components/callbacks/%s", key)] = func(doFn func(RefWrapper) (bool, error)) {
+			_ = walkCallbackRef(callback, doFn)
+		}
+	}
+
+	return walkers
+}
+
+// newRefRecorder returns a function for the walk functions, which appends
+// each reference to a component to refs.
+func newRefRecorder(swagger *openapi3.T, refs *[]string) func(RefWrapper) (bool, error) {
 	isOpenAPI31OrLater := swagger.IsOpenAPI31OrLater()
 
 	var record func(ref RefWrapper) (bool, error)
@@ -456,7 +563,7 @@ func findComponentRefs(swagger *openapi3.T) []string {
 		if ref.Ref == "" {
 			return true, nil
 		}
-		refs = append(refs, ref.Ref)
+		*refs = append(*refs, ref.Ref)
 
 		// Stop here: what the reference resolves to is not written in this
 		// place. If it is a part of this document, the walk gets to it on its
@@ -471,10 +578,7 @@ func findComponentRefs(swagger *openapi3.T) []string {
 		}
 		return false, nil
 	}
-
-	_ = walkSwagger(swagger, record)
-
-	return refs
+	return record
 }
 
 func removeOrphanedComponents(swagger *openapi3.T, refs []string) int {
@@ -563,11 +667,5 @@ func removeOrphanedComponents(swagger *openapi3.T, refs []string) int {
 }
 
 func pruneUnusedComponents(swagger *openapi3.T) {
-	for {
-		refs := findComponentRefs(swagger)
-		countRemoved := removeOrphanedComponents(swagger, refs)
-		if countRemoved < 1 {
-			break
-		}
-	}
+	removeOrphanedComponents(swagger, findUsedComponentRefs(swagger))
 }
