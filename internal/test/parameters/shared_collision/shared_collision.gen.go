@@ -1500,9 +1500,7 @@ func NewOnEventGetWebhookRequest(targetURL string, params *OnEventGetParams) (*h
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "whid", *params.Whid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
+				rawQueryFragments = append(rawQueryFragments, queryFrag)
 			}
 
 		}
@@ -1540,9 +1538,7 @@ func NewOnEventPostWebhookRequest(targetURL string, params *OnEventPostParams) (
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "whid", *params.Whid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
+				rawQueryFragments = append(rawQueryFragments, queryFrag)
 			}
 
 		}
@@ -1678,9 +1674,7 @@ func NewOnDataGetCallbackRequest(targetURL string, params *OnDataGetParams) (*ht
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cbid", *params.Cbid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
+				rawQueryFragments = append(rawQueryFragments, queryFrag)
 			}
 
 		}
@@ -1718,9 +1712,7 @@ func NewOnDataPostCallbackRequest(targetURL string, params *OnDataPostParams) (*
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cbid", *params.Cbid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
+				rawQueryFragments = append(rawQueryFragments, queryFrag)
 			}
 
 		}

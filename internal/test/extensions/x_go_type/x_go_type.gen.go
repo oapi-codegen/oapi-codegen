@@ -381,9 +381,7 @@ func NewGetRootRequest(server string, params *GetRootParams) (*http.Request, err
 		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "at", params.At, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
 			return nil, err
 		} else {
-			for _, qp := range strings.Split(queryFrag, "&") {
-				rawQueryFragments = append(rawQueryFragments, qp)
-			}
+			rawQueryFragments = append(rawQueryFragments, queryFrag)
 		}
 
 		if encoded := queryValues.Encode(); encoded != "" {
