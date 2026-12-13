@@ -101,7 +101,7 @@ func (s Schema) IsPrimitive() bool {
 		return false
 	}
 	t := schemaPrimaryType(s.OAPISchema.Type)
-	return t.Is("string") || t.Is("integer") || t.Is("number") || t.Is("boolean")
+	return t.Is(openapi3.TypeString) || t.Is(openapi3.TypeInteger) || t.Is(openapi3.TypeNumber) || t.Is(openapi3.TypeBoolean)
 }
 
 func (s Schema) IsRef() bool {
@@ -361,7 +361,7 @@ func (p Property) ZeroValueIsNil() bool {
 		return false
 	}
 
-	if schemaPrimaryType(p.Schema.OAPISchema.Type).Is("array") {
+	if schemaPrimaryType(p.Schema.OAPISchema.Type).Is(openapi3.TypeArray) {
 		return true
 	}
 
@@ -889,7 +889,7 @@ func schemaIsNullableRec(s *openapi3.Schema, seen map[*openapi3.Schema]bool) boo
 		}
 	}
 	if globalState.is31 {
-		if s.Type != nil && s.Type.Includes("null") {
+		if s.Type != nil && s.Type.Includes(openapi3.TypeNull) {
 			return true
 		}
 		// OpenAPI 3.1 also allows nullability to be expressed via an
@@ -923,7 +923,7 @@ func isNullTypeSchema(s *openapi3.Schema) bool {
 		return false
 	}
 	slice := s.Type.Slice()
-	return len(slice) == 1 && slice[0] == "null"
+	return len(slice) == 1 && slice[0] == openapi3.TypeNull
 }
 
 // enumViaOneOfValue is one branch of an OpenAPI 3.1 enum-via-oneOf schema.
@@ -999,7 +999,7 @@ func detectEnumViaOneOf(schema *openapi3.Schema) ([]enumViaOneOfValue, *openapi3
 		cp.Type, cp.Format = inferred, format
 		primary, typeSource = inferred, &cp
 	}
-	if !primary.Is("string") && !primary.Is("integer") {
+	if !primary.Is(openapi3.TypeString) && !primary.Is(openapi3.TypeInteger) {
 		return nil, nil, nil
 	}
 	items := make([]enumViaOneOfValue, 0, len(schema.OneOf))
@@ -1026,7 +1026,7 @@ func detectEnumViaOneOf(schema *openapi3.Schema) ([]enumViaOneOfValue, *openapi3
 	// value an error rather than a reason to look elsewhere. This covers the
 	// declared spelling as well as the inferred one: `type: integer` reaches
 	// here without ever consulting the consts.
-	if primary.Is("integer") {
+	if primary.Is(openapi3.TypeInteger) {
 		if err := checkIntegerConstsExact(schema.OneOf); err != nil {
 			return nil, nil, err
 		}
@@ -1097,17 +1097,17 @@ func inferEnumViaOneOfType(refs openapi3.SchemaRefs) (*openapi3.Types, string, b
 func constScalarFamily(v any) (family string, format string, ok bool) {
 	switch c := v.(type) {
 	case bool:
-		return "boolean", "", true
+		return openapi3.TypeBoolean, "", true
 	case float64:
 		if c != math.Trunc(c) {
-			return "number", "", true
+			return openapi3.TypeNumber, "", true
 		}
 		if c < math.MinInt32 || c > math.MaxInt32 {
-			return "integer", "int64", true
+			return openapi3.TypeInteger, "int64", true
 		}
-		return "integer", "", true
+		return openapi3.TypeInteger, "", true
 	case string:
-		return "string", "", true
+		return openapi3.TypeString, "", true
 	}
 	return "", "", false
 }
@@ -1261,7 +1261,7 @@ func schemaPrimaryType(t *openapi3.Types) *openapi3.Types {
 	}
 	stripped := make(openapi3.Types, 0, len(s))
 	for _, name := range s {
-		if name != "null" {
+		if name != openapi3.TypeNull {
 			stripped = append(stripped, name)
 		}
 	}
@@ -1290,7 +1290,7 @@ func isMultiTypeUnion(t *openapi3.Types) bool {
 		return false
 	}
 	for _, name := range s {
-		if name == "null" || !isJSONSchemaType(name) {
+		if name == openapi3.TypeNull || !isJSONSchemaType(name) {
 			return false
 		}
 	}
@@ -1301,7 +1301,15 @@ func isMultiTypeUnion(t *openapi3.Types) bool {
 // (and so per OpenAPI). The primitive-type dispatch handles every one of
 // them, which is what lets unhandledSchemaTypeError treat an unrecognized
 // name as a misspelling.
-var jsonSchemaTypes = []string{"array", "boolean", "integer", "null", "number", "object", "string"}
+var jsonSchemaTypes = []string{
+	openapi3.TypeArray,
+	openapi3.TypeBoolean,
+	openapi3.TypeInteger,
+	openapi3.TypeNull,
+	openapi3.TypeNumber,
+	openapi3.TypeObject,
+	openapi3.TypeString,
+}
 
 func isJSONSchemaType(name string) bool {
 	return slices.Contains(jsonSchemaTypes, name)
@@ -1563,13 +1571,13 @@ func generateGoSchema(ctx genContext, sref *openapi3.SchemaRef, path []string) (
 	// at the call sites that wrap the result in a pointer.
 	t := schemaPrimaryType(schema.Type)
 	// Handle objects and empty schemas first as a special case
-	if t.Slice() == nil || t.Is("object") {
+	if t.Slice() == nil || t.Is(openapi3.TypeObject) {
 		var outType string
 
 		if len(schema.Properties) == 0 && !SchemaHasAdditionalProperties(schema) && schema.AnyOf == nil && schema.OneOf == nil {
 			// If the object has no properties or additional properties, we
 			// have some special cases for its type.
-			if t.Is("object") {
+			if t.Is(openapi3.TypeObject) {
 				// We have an object with no properties. This is a generic object
 				// expressed as a map.
 				outType = "map[string]any"
@@ -1772,7 +1780,7 @@ func generateGoSchema(ctx genContext, sref *openapi3.SchemaRef, path []string) (
 		}
 
 		return outSchema, nil
-	} else if (len(schema.Enum) > 0 || (globalState.is31 && schema.Const != nil)) && !t.Is("array") && !isMultiTypeUnion(t) {
+	} else if (len(schema.Enum) > 0 || (globalState.is31 && schema.Const != nil)) && !t.Is(openapi3.TypeArray) && !isMultiTypeUnion(t) {
 		// An `enum` (or 3.1 `const`) is only meaningful on a scalar schema:
 		// it constrains a single value, which we render as a typed constant.
 		// A schema that combines `type: array` with an `enum` is malformed --
@@ -1901,7 +1909,7 @@ func oapiSchemaToGoType(ctx genContext, schema *openapi3.Schema, path []string, 
 	// that wrap the result in a pointer.
 	t := schemaPrimaryType(schema.Type)
 
-	if t.Is("array") {
+	if t.Is(openapi3.TypeArray) {
 		// For arrays, we'll get the type of the Items and throw a
 		// [] in front of it.
 		itemHint := append(slices.Clone(path), "Item")
@@ -1948,24 +1956,24 @@ func oapiSchemaToGoType(ctx genContext, schema *openapi3.Schema, path []string, 
 		outSchema.AdditionalTypes = arrayType.AdditionalTypes
 		outSchema.Properties = arrayType.Properties
 		outSchema.DefineViaAlias = true
-		if slices.Contains(globalState.options.OutputOptions.DisableTypeAliasesForType, "array") {
+		if slices.Contains(globalState.options.OutputOptions.DisableTypeAliasesForType, openapi3.TypeArray) {
 			outSchema.DefineViaAlias = false
 		}
 		setSkipOptionalPointerForContainerType(outSchema)
 
-	} else if t.Is("integer") {
+	} else if t.Is(openapi3.TypeInteger) {
 		spec := globalState.typeMapping.Integer.Resolve(f)
 		outSchema.GoType = spec.Type
 		outSchema.DefineViaAlias = true
-	} else if t.Is("number") {
+	} else if t.Is(openapi3.TypeNumber) {
 		spec := globalState.typeMapping.Number.Resolve(f)
 		outSchema.GoType = spec.Type
 		outSchema.DefineViaAlias = true
-	} else if t.Is("boolean") {
+	} else if t.Is(openapi3.TypeBoolean) {
 		spec := globalState.typeMapping.Boolean.Resolve(f)
 		outSchema.GoType = spec.Type
 		outSchema.DefineViaAlias = true
-	} else if t.Is("string") {
+	} else if t.Is(openapi3.TypeString) {
 		// OpenAPI 3.1: `contentMediaType` and `contentEncoding` are the
 		// JSON-Schema-aligned replacements for the 3.0 `format: binary`
 		// / `format: byte` idioms used to describe file uploads and
@@ -2018,7 +2026,7 @@ func oapiSchemaToGoType(ctx genContext, schema *openapi3.Schema, path []string, 
 			outSchema.SkipOptionalPointer = true
 		}
 		outSchema.DefineViaAlias = true
-	} else if t.Is("null") {
+	} else if t.Is(openapi3.TypeNull) {
 		// OpenAPI 3.1 allows a schema whose only type is "null", which
 		// validates exactly the JSON value null. Go has no type whose only
 		// value is null, so map it to `any` — the same permissive mapping
