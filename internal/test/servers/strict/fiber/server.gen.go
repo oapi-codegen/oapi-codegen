@@ -7,7 +7,9 @@ import (
 	"bytes"
 	"compress/flate"
 	"context"
+	"encoding"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -558,7 +560,21 @@ func (response JSONExample200JSONResponse) VisitJSONExampleResponse(ctx *fiber.C
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response)
+	// The response type doesn't have the methods of Example, so marshal it as Example,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Example
+	var body any = (*Example)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
 }
 
 type JSONExample400Response = BadrequestResponse
@@ -665,7 +681,21 @@ func (response MultipleRequestAndResponseTypes200JSONResponse) VisitMultipleRequ
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response)
+	// The response type doesn't have the methods of Example, so marshal it as Example,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Example
+	var body any = (*Example)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
 }
 
 type MultipleRequestAndResponseTypes200FormdataResponse Example
@@ -782,7 +812,21 @@ func (response RequiredJSONBody200JSONResponse) VisitRequiredJSONBodyResponse(ct
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response)
+	// The response type doesn't have the methods of Example, so marshal it as Example,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Example
+	var body any = (*Example)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
 }
 
 type RequiredJSONBody400Response = BadrequestResponse
@@ -955,7 +999,21 @@ func (response SameNameParamAndBodyProperty200JSONResponse) VisitSameNameParamAn
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response)
+	// The response type doesn't have the methods of SameName, so marshal it as SameName,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted SameName
+	var body any = (*SameName)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
 }
 
 type TextExampleRequestObject struct {
