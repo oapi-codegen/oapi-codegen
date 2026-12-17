@@ -9,7 +9,7 @@ require (
 	github.com/theory/jsonpath v0.13.1
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/mod v0.44.0
-	golang.org/x/text v0.44.0
+	golang.org/x/text v0.45.0
 	golang.org/x/tools v0.53.0
 )
 
