@@ -99,11 +99,29 @@ type ClientInterface interface {
 
 	// Test performs a GET /test (the `Test` operationId) request.
 	Test(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UploadWithBody performs a POST /upload (the `Upload` operationId) request,
+	// with any type of body and a specified content type.
+	UploadWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // Test performs a GET /test (the `Test` operationId) request.
 func (c *Client) Test(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewTestRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UploadWithBody performs a POST /upload (the `Upload` operationId) request,
+// with any type of body and a specified content type.
+func (c *Client) UploadWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUploadRequestWithBody(c.Server, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -137,6 +155,35 @@ func NewTestRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewUploadRequestWithBody constructs an http.Request for the Upload method, with any body, and a specified content type
+func NewUploadRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/upload"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -189,6 +236,12 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	TestWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*TestResponse, error)
+
+	// UploadWithBodyWithResponse performs a POST /upload (the `Upload` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	UploadWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadResponse, error)
 }
 
 type TestResponse struct {
@@ -246,6 +299,40 @@ func (r TestResponse) ContentType() string {
 	return ""
 }
 
+type UploadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r UploadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UploadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UploadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UploadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // TestWithResponse performs a GET /test (the `Test` operationId) request.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -255,6 +342,18 @@ func (c *ClientWithResponses) TestWithResponse(ctx context.Context, reqEditors .
 		return nil, err
 	}
 	return ParseTestResponse(rsp)
+}
+
+// UploadWithBodyWithResponse performs a POST /upload (the `Upload` operationId) request,
+// with any type of body and a specified content type.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) UploadWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadResponse, error) {
+	rsp, err := c.UploadWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUploadResponse(rsp)
 }
 
 // ParseTestResponse parses an HTTP response from a TestWithResponse call
@@ -297,11 +396,30 @@ func ParseTestResponse(rsp *http.Response) (*TestResponse, error) {
 	return response, nil
 }
 
+// ParseUploadResponse parses an HTTP response from a UploadWithResponse call
+func ParseUploadResponse(rsp *http.Response) (*UploadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UploadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
 	// (GET /test)
 	Test(ctx echo.Context) error
+
+	// (POST /upload)
+	Upload(ctx echo.Context) error
 }
 
 // ServerInterfaceWrapper converts echo contexts to parameters.
@@ -315,6 +433,15 @@ func (w *ServerInterfaceWrapper) Test(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.Test(ctx)
+	return err
+}
+
+// Upload converts echo context to params.
+func (w *ServerInterfaceWrapper) Upload(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.Upload(ctx)
 	return err
 }
 
@@ -366,6 +493,7 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	}
 
 	router.GET(options.BaseURL+"/test", wrapper.Test, options.OperationMiddlewares["test"]...)
+	router.POST(options.BaseURL+"/upload", wrapper.Upload, options.OperationMiddlewares["upload"]...)
 
 }
 
@@ -418,11 +546,31 @@ func (response Test200ApplicationJSONProfileFooResponse) VisitTestResponse(w htt
 	return err
 }
 
+type UploadRequestObject struct {
+	ContentType string
+	Body        io.Reader
+}
+
+type UploadResponseObject interface {
+	VisitUploadResponse(w http.ResponseWriter) error
+}
+
+type Upload204Response struct {
+}
+
+func (response Upload204Response) VisitUploadResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
 	// (GET /test)
 	Test(ctx context.Context, request TestRequestObject) (TestResponseObject, error)
+
+	// (POST /upload)
+	Upload(ctx context.Context, request UploadRequestObject) (UploadResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -463,14 +611,47 @@ func (sh *strictHandler) Test(ctx echo.Context) error {
 	return nil
 }
 
+// Upload operation middleware
+func (sh *strictHandler) Upload(ctx echo.Context) error {
+	var request UploadRequestObject
+
+	request.ContentType = ctx.Request().Header.Get("Content-Type")
+	if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), "image/jpeg") {
+		request.Body = ctx.Request().Body
+	}
+	if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), "image/png") {
+		request.Body = ctx.Request().Body
+	}
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.Upload(ctx.Request().Context(), request.(UploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Upload")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(UploadResponseObject); ok {
+		return validResponse.VisitUploadResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"rM8xSwQxEAXgvyJPy3BZtYvYWAj2ltfEOOvlyM0MyVjIsv9dEhcWLMVp3jTvY2ZBkosKE1tDWNDSiS5x",
-	"rK/UrKd9KSFA3s6UDOu6OmSeBYE/S3EQJY6aEXB/mA63cNBopyF424gPGiFKNVoWfnlH+PEdKjUVbjQa",
-	"d9PUIwkb8ehE1ZLTaPlzE96P7NtNpRkB137/wm8v+OH3a38TD1daZc6FHo94ivWIfzafRf5gbvM9AA==",
+	"rJG/TjMxEMRf5dN8lKc4/KmMaFIgUQNdGse3d3F0t7vYThFF9+7IzqGIQAPCzaxkzU8zu0d4GVWYOCfY",
+	"I5Lf0ujq+EIpF80HJVjIZkc+Y5qmBoE7geX9MDQQJXYaYHG7WC6u0UBd3laCyTOipyqiFF0Owk8t7Inf",
+	"IFJS4UTVcbNcFvHCmbh6nOoQfHWZXRI+hyzTVaQOFv/NuYWZK5jKL2kvEff/NEoXBnpYY+XiGn/MfBT5",
+	"BbO+Bmavg7i2mFTSN2t7Pf2Xxb3tKeWVtIeLnYXR9WR2Sv3nFJ3E0WVYbAK7eEDzcduUY+C+Fjt5lX9s",
+	"naYvt7wr0lLyMWjJD4vnLJHaue77AA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
