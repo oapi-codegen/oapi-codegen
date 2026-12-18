@@ -195,7 +195,8 @@ type GetBionicleName200JSONResponse externalRef0.Bionicle
 func (response GetBionicleName200JSONResponse) VisitGetBionicleNameResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	body := (*externalRef0.Bionicle)(&response)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -217,7 +218,8 @@ func (t *GetBionicleName400JSONResponse) UnmarshalJSON(b []byte) error {
 func (response GetBionicleName400JSONResponse) VisitGetBionicleNameResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	body := (*externalRef0.GetBionicleName400JSONResponseBody)(&response)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")

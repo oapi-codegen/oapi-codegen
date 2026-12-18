@@ -222,7 +222,8 @@ type PostInvalidExtRefTrouble300JSONResponse struct {
 func (response PostInvalidExtRefTrouble300JSONResponse) VisitPostInvalidExtRefTroubleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.PascalJSONResponse); err != nil {
+	body := (*externalRef0.PascalSchema)(&response.PascalJSONResponse)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")

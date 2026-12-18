@@ -851,7 +851,8 @@ type ListThings400JSONResponse struct{ BadRequestJSONResponse }
 func (response ListThings400JSONResponse) VisitListThingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+	body := (*BadRequest)(&response.BadRequestJSONResponse)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -865,7 +866,8 @@ type ListThings404JSONResponse struct{ NotFoundJSONResponse }
 func (response ListThings404JSONResponse) VisitListThingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+	body := (*Error)(&response.NotFoundJSONResponse)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -879,7 +881,8 @@ type ListThings409JSONResponse struct{ ConflictJSONResponse }
 func (response ListThings409JSONResponse) VisitListThingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+	body := (*Conflict)(&response.ConflictJSONResponse)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")

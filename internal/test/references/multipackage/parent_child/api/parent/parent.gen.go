@@ -96,7 +96,8 @@ type GetPets200JSONResponse Pet
 func (response GetPets200JSONResponse) VisitGetPetsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	body := (*Pet)(&response)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")

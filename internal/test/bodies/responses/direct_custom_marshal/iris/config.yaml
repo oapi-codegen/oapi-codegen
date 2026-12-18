@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../../../../../configuration-schema.json
+package: iris
+output: direct_custom_marshal.gen.go
+generate:
+  models: true
+  iris-server: true
+  strict-server: true

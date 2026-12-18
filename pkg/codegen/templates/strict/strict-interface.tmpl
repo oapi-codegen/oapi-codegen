@@ -89,7 +89,12 @@
                     {{/* A $ref response without headers embeds the component's envelope, and a
                     non-struct envelope (an array, map or primitive body) embedded in a struct
                     encodes as a field named after its type, so encode the envelope itself. */ -}}
-                    if err := runtime.JSONMarshalWrite(&buf, response{{if $hasBodyVar}}.Body{{else if $isRef}}.{{$ref | withoutPkgName}}{{.NameTagOrContentType}}Response{{end}}); err != nil {
+                    {{if and (not $hasBodyVar) .Schema.IsNamedGoType -}}
+                        {{/* The envelope is a defined type, which has an empty method set: it hides a
+                        MarshalJSON or MarshalText of the type it wraps. Marshal the wrapped type. */ -}}
+                        body := (*{{.Schema.TypeDecl}})(&response{{if $isRef}}.{{$ref | withoutPkgName}}{{.NameTagOrContentType}}Response{{end}})
+                    {{end -}}
+                    if err := runtime.JSONMarshalWrite(&buf, {{if and (not $hasBodyVar) .Schema.IsNamedGoType}}body{{else}}response{{if $hasBodyVar}}.Body{{else if $isRef}}.{{$ref | withoutPkgName}}{{.NameTagOrContentType}}Response{{end}}{{end}}); err != nil {
                         return err
                     }
                     w.Header().Set("Content-Type", {{if .HasFixedContentType }}{{.ContentType | toGoString}}{{else}}response.ContentType{{end}})

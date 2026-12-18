@@ -351,7 +351,8 @@ func (response JSONExample200JSONResponse) VisitJSONExampleResponse(ctx iris.Con
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
 
-	return ctx.JSON(&response)
+	body := (*Example)(&response)
+	return ctx.JSON(body)
 }
 
 type JSONExample400Response = BadrequestResponse
@@ -458,7 +459,8 @@ func (response MultipleRequestAndResponseTypes200JSONResponse) VisitMultipleRequ
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
 
-	return ctx.JSON(&response)
+	body := (*Example)(&response)
+	return ctx.JSON(body)
 }
 
 type MultipleRequestAndResponseTypes200FormdataResponse Example
@@ -575,7 +577,8 @@ func (response RequiredJSONBody200JSONResponse) VisitRequiredJSONBodyResponse(ct
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
 
-	return ctx.JSON(&response)
+	body := (*Example)(&response)
+	return ctx.JSON(body)
 }
 
 type RequiredJSONBody400Response = BadrequestResponse
@@ -748,7 +751,8 @@ func (response SameNameParamAndBodyProperty200JSONResponse) VisitSameNameParamAn
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
 
-	return ctx.JSON(&response)
+	body := (*SameName)(&response)
+	return ctx.JSON(body)
 }
 
 type TextExampleRequestObject struct {

@@ -1019,7 +1019,8 @@ func (t *GetBag200JSONResponse) UnmarshalJSON(b []byte) error {
 func (response GetBag200JSONResponse) VisitGetBagResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	body := (*Bag)(&response)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1048,7 +1049,8 @@ func (t *GetBoth200JSONResponse) UnmarshalJSON(b []byte) error {
 func (response GetBoth200JSONResponse) VisitGetBothResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	body := (*Both)(&response)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1077,7 +1079,8 @@ func (t *GetEvent200JSONResponse) UnmarshalJSON(b []byte) error {
 func (response GetEvent200JSONResponse) VisitGetEventResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	body := (*Event)(&response)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1098,7 +1101,8 @@ type GetInlineThing200JSONResponse = GetInlineThing200JSONResponseBody
 func (response GetInlineThing200JSONResponse) VisitGetInlineThingResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	body := (*GetInlineThing200JSONResponseBody)(&response)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1127,7 +1131,8 @@ func (t *GetRenamed200JSONResponse) UnmarshalJSON(b []byte) error {
 func (response GetRenamed200JSONResponse) VisitGetRenamedResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	body := (*RenamedEvent)(&response)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1156,7 +1161,8 @@ func (t *GetThing200JSONResponse) UnmarshalJSON(b []byte) error {
 func (response GetThing200JSONResponse) VisitGetThingResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	body := (*Thing)(&response)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")

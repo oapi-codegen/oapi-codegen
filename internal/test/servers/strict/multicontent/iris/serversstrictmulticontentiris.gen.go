@@ -357,7 +357,8 @@ func (response Test200JSONResponse) VisitTestResponse(ctx iris.Context) error {
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
 
-	return ctx.JSON(&response)
+	body := (*Test)(&response)
+	return ctx.JSON(body)
 }
 
 type Test200ApplicationJSONProfileBarResponse Test
@@ -366,7 +367,8 @@ func (response Test200ApplicationJSONProfileBarResponse) VisitTestResponse(ctx i
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json; profile=\"Bar\"")
 	ctx.StatusCode(200)
 
-	return ctx.JSON(&response)
+	body := (*Test)(&response)
+	return ctx.JSON(body)
 }
 
 type Test200ApplicationJSONProfileFooResponse Test
@@ -375,7 +377,8 @@ func (response Test200ApplicationJSONProfileFooResponse) VisitTestResponse(ctx i
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json; profile=\"Foo\"")
 	ctx.StatusCode(200)
 
-	return ctx.JSON(&response)
+	body := (*Test)(&response)
+	return ctx.JSON(body)
 }
 
 // StrictServerInterface represents all server handlers.

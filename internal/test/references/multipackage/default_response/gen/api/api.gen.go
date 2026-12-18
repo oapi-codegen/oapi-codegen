@@ -201,7 +201,8 @@ type ListThings400JSONResponse struct {
 func (response ListThings400JSONResponse) VisitListThingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.StandardErrorJSONResponse); err != nil {
+	body := (*externalRef0.ProblemDetails)(&response.StandardErrorJSONResponse)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")

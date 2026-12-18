@@ -1,0 +1,93 @@
+openapi: "3.0.3"
+info:
+  title: Strict direct JSON responses keep the MarshalJSON of the type they wrap
+  version: "1.0.0"
+paths:
+  /event:
+    get:
+      operationId: getEvent
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                x-go-type: custom.Event
+                x-go-type-import:
+                  path: github.com/oapi-codegen/oapi-codegen/v2/internal/test/bodies/responses/direct_custom_marshal/custom
+  /ptr:
+    get:
+      operationId: getPtr
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                x-go-type: custom.PtrEvent
+                x-go-type-import:
+                  path: github.com/oapi-codegen/oapi-codegen/v2/internal/test/bodies/responses/direct_custom_marshal/custom
+  /time:
+    get:
+      operationId: getTime
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: date-time
+  /date:
+    get:
+      operationId: getDate
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: date
+  /uuid:
+    get:
+      operationId: getUUID
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: uuid
+  /ref:
+    get:
+      operationId: getRef
+      responses:
+        "200":
+          $ref: "#/components/responses/Stamp"
+
+  /object:
+    get:
+      operationId: getObject
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string
+components:
+  responses:
+    Stamp:
+      description: A timestamp
+      content:
+        application/json:
+          schema:
+            type: string
+            format: date-time

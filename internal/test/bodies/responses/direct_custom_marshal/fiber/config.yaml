@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../../../../../configuration-schema.json
+package: fiber
+output: direct_custom_marshal.gen.go
+generate:
+  models: true
+  fiber-server: true
+  strict-server: true

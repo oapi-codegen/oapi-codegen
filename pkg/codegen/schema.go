@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"go/ast"
+	"go/types"
 	"iter"
 	"maps"
 	"math"
@@ -244,6 +245,41 @@ func (s Schema) HasCustomMarshalJSON() bool {
 // the body is a local RefType, yet the wrapper is not an alias of it.
 func (s Schema) HasCustomMarshalJSONForRequestBody() bool {
 	return s.generatesMarshalJSON()
+}
+
+// IsNamedGoType reports whether the Go type this schema position resolves to
+// is a named type: a plain or package-qualified identifier, or a generic
+// instantiation of one. Only a named type can carry methods, so it is the only
+// kind a strict-server response envelope, declared over it as a defined type
+// with an empty method set, can lose a MarshalJSON from. Type literals
+// (structs, slices, maps, pointers, interfaces) and predeclared types have no
+// methods to recover.
+func (s Schema) IsNamedGoType() bool {
+	expr, _, ok := parseGoType(s.TypeDecl())
+	if !ok {
+		return false
+	}
+	switch expr := unparen(expr).(type) {
+	case *ast.Ident:
+		return types.Universe.Lookup(expr.Name) == nil
+	case *ast.SelectorExpr:
+		return true
+	case *ast.IndexExpr:
+		return isNamedTypeExpr(expr.X)
+	case *ast.IndexListExpr:
+		return isNamedTypeExpr(expr.X)
+	}
+	return false
+}
+
+func isNamedTypeExpr(expr ast.Expr) bool {
+	switch expr := expr.(type) {
+	case *ast.Ident:
+		return types.Universe.Lookup(expr.Name) == nil
+	case *ast.SelectorExpr:
+		return true
+	}
+	return false
 }
 
 func (s Schema) TypeDecl() string {
