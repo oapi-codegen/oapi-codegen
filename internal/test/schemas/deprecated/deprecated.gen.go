@@ -493,9 +493,7 @@ func NewGetDeprecatedFieldRequest(server string, params *GetDeprecatedFieldParam
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "old_filter", *params.OldFilter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
+				rawQueryFragments = append(rawQueryFragments, queryFrag)
 			}
 
 		}
@@ -505,9 +503,7 @@ func NewGetDeprecatedFieldRequest(server string, params *GetDeprecatedFieldParam
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "new_filter", *params.NewFilter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
+				rawQueryFragments = append(rawQueryFragments, queryFrag)
 			}
 
 		}
