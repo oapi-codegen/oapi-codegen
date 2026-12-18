@@ -11,7 +11,7 @@
             ContentType string
         {{end -}}
         {{$multipleBodies := gt (len .Bodies) 1 -}}
-        {{range .Bodies -}}
+        {{range .RequestObjectBodies -}}
             {{if $multipleBodies}}{{.NameTag}}{{end}}Body {{if .IsMultipart}}*multipart.Reader{{else if .IsSupported}}*{{$opid}}{{.NameTag}}RequestBody{{else}}io.Reader{{end}}
         {{end -}}
     }

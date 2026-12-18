@@ -1153,7 +1153,30 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 func (o *OperationDefinition) HasMaskedRequestContentTypes() bool {
 	return slices.ContainsFunc(o.Bodies, func(body RequestBodyDefinition) bool {
 		return !body.IsFixedContentType()
-	})
+	}) || len(o.RequestObjectBodies()) < len(o.Bodies)
+}
+
+// RequestObjectBodies returns the bodies that the strict server's request
+// object declares a field for, one per field name. A body the server does not
+// decode is passed on as an io.Reader in the Body field, so several such media
+// types, such as image/jpeg and image/png, share that field, as several
+// multipart ones share MultipartBody. The handler sets the field from the one
+// the request was sent with, and ContentType tells which it was.
+func (o *OperationDefinition) RequestObjectBodies() []RequestBodyDefinition {
+	var bodies []RequestBodyDefinition
+	fields := make(map[string]struct{}, len(o.Bodies))
+	for _, body := range o.Bodies {
+		field := "Body"
+		if len(o.Bodies) > 1 {
+			field = body.NameTag + field
+		}
+		if _, declared := fields[field]; declared {
+			continue
+		}
+		fields[field] = struct{}{}
+		bodies = append(bodies, body)
+	}
+	return bodies
 }
 
 // RequestBodyDefinition describes a request body

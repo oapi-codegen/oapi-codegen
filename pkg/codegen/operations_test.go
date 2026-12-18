@@ -1225,6 +1225,23 @@ components:
 	}
 }
 
+// Media types the strict server passes on as an io.Reader share the request
+// object's Body field, which is declared once, and ContentType then tells
+// which of them the request was sent with (issue #1858).
+func TestRequestObjectBodiesShareBodyField(t *testing.T) {
+	op := OperationDefinition{Bodies: []RequestBodyDefinition{
+		{ContentType: "application/json", NameTag: "JSON"},
+		{ContentType: "image/jpeg"},
+		{ContentType: "image/png"},
+	}}
+	assert.Equal(t, op.Bodies[:2], op.RequestObjectBodies())
+	assert.True(t, op.HasMaskedRequestContentTypes())
+
+	single := OperationDefinition{Bodies: op.Bodies[:2]}
+	assert.Equal(t, single.Bodies, single.RequestObjectBodies())
+	assert.False(t, single.HasMaskedRequestContentTypes())
+}
+
 func TestGoTypeNeedsBodyWrapper(t *testing.T) {
 	for _, tt := range []struct {
 		name     string

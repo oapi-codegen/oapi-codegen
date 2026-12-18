@@ -74,7 +74,7 @@
     "compatibility": {
       "type": "object",
       "additionalProperties": false,
-      "description": "",
+      "description": "CompatibilityOptions specifies backward compatibility settings for the code generator",
       "properties": {
         "old-merge-schemas": {
           "type": "boolean",
