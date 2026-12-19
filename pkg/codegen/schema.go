@@ -2295,6 +2295,22 @@ func structFieldTags(p Property) map[string]string {
 	return fieldTags
 }
 
+// marshalRequiredNull reports whether the additional-properties marshaler
+// should write a nil field as null under its schema key. Respect JSON tags
+// that omit the field or give it a different key.
+func marshalRequiredNull(p Property) bool {
+	if !p.Required || !p.Nullable {
+		return false
+	}
+	tag := structFieldTags(p)["json"]
+	key, ok := jsonTagKey(tag, p.GoFieldName())
+	if !ok || key != p.JsonFieldName {
+		return false
+	}
+	options := strings.Split(tag, ",")[1:]
+	return !slices.Contains(options, "omitempty") && !slices.Contains(options, "omitzero")
+}
+
 func additionalPropertiesType(schema Schema) string {
 	if schema.additionalPropertiesElemType != "" {
 		return schema.additionalPropertiesElemType
