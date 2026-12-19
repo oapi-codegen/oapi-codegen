@@ -1,0 +1,112 @@
+package custommarshalstdhttp
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	ext "github.com/oapi-codegen/oapi-codegen/v2/internal/test/servers/strict/custommarshal/ext"
+)
+
+func TestJSONResponseKeepsCustomMarshaler(t *testing.T) {
+	ts := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)
+	name := "x"
+	var un ext.Un
+	require.NoError(t, un.FromThing(ext.Thing{Thing: "x"}))
+
+	for _, tt := range []struct {
+		name  string
+		visit func(w http.ResponseWriter) error
+		want  string
+	}{
+		{
+			name:  "oneOf with x-go-type implementing only MarshalJSON",
+			visit: GetEvent200JSONResponse{Value: EventA{Type: "a", Foo: "hello"}}.VisitGetEventResponse,
+			want:  `{"type":"a","foo":"hello"}`,
+		},
+		{
+			name:  "x-go-type with a pointer-receiver MarshalJSON",
+			visit: GetPtrEvent200JSONResponse{ID: 7}.VisitGetPtrEventResponse,
+			want:  `{"ptrEvent":7}`,
+		},
+		{
+			name:  "date-time",
+			visit: GetTime200JSONResponse(ts).VisitGetTimeResponse,
+			want:  `"2026-04-01T12:00:00Z"`,
+		},
+		{
+			name:  "date",
+			visit: GetDate200JSONResponse(openapi_types.Date{Time: ts}).VisitGetDateResponse,
+			want:  `"2026-04-01"`,
+		},
+		{
+			name:  "uuid",
+			visit: GetUUID200JSONResponse(uuid.MustParse("7d0c2c5e-34b4-4c4b-9a4e-6c7a7f8b9d01")).VisitGetUUIDResponse,
+			want:  `"7d0c2c5e-34b4-4c4b-9a4e-6c7a7f8b9d01"`,
+		},
+		{
+			name:  "generated model with a hand-written MarshalJSON",
+			visit: GetPet200JSONResponse{Name: "Rex"}.VisitGetPetResponse,
+			want:  `{"petName":"Rex"}`,
+		},
+		{
+			name:  "inline object",
+			visit: GetObject200JSONResponse{Name: &name}.VisitGetObjectResponse,
+			want:  `{"name":"x"}`,
+		},
+		{
+			name:  "components/responses envelope",
+			visit: GetLocalWhen200JSONResponse{WhenJSONResponse(ts)}.VisitGetLocalWhenResponse,
+			want:  `"2026-04-01T12:00:00Z"`,
+		},
+		{
+			name:  "external components/responses envelope",
+			visit: GetExtWhen200JSONResponse{ext.WhenJSONResponse(ts)}.VisitGetExtWhenResponse,
+			want:  `"2026-04-01T12:00:00Z"`,
+		},
+		{
+			name:  "external components/responses envelope over an inline oneOf",
+			visit: GetExtUn200JSONResponse{un}.VisitGetExtUnResponse,
+			want:  `{"thing":"x"}`,
+		},
+		{
+			name:  "external components/responses envelope over an imported x-go-type",
+			visit: GetExtCustom200JSONResponse{ext.CustomJSONResponse{Value: 42}}.VisitGetExtCustomResponse,
+			want:  `42`,
+		},
+		{
+			name:  "external components/responses envelope over an x-go-type of its package",
+			visit: GetExtLocal200JSONResponse{ext.LocalJSONResponse{Note: "n"}}.VisitGetExtLocalResponse,
+			want:  `{"note":"n"}`,
+		},
+		{
+			name:  "value-receiver MarshalJSON declared on the response type over a model",
+			visit: GetOverriddenModel200JSONResponse{Name: "x"}.VisitGetOverriddenModelResponse,
+			want:  `{"overridden":true}`,
+		},
+		{
+			name:  "MarshalJSON declared on the response type",
+			visit: GetOverriddenJSON200JSONResponse(ts).VisitGetOverriddenJSONResponse,
+			want:  `{"overridden":true}`,
+		},
+		{
+			name:  "MarshalText declared on the response type",
+			visit: GetOverriddenText200JSONResponse(ts).VisitGetOverriddenTextResponse,
+			want:  `"overridden"`,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			require.NoError(t, tt.visit(w))
+			assert.Equal(t, http.StatusOK, w.Code)
+			assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
+			assert.JSONEq(t, tt.want, w.Body.String())
+		})
+	}
+}
