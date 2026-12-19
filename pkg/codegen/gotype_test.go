@@ -54,3 +54,51 @@ func TestParseGoType(t *testing.T) {
 	_, isStar := unparen(expr).(*ast.StarExpr)
 	assert.True(t, isStar)
 }
+
+func TestGoTypeIsNamed(t *testing.T) {
+	for decl, want := range map[string]bool{
+		"Foo":                     true,
+		"(Foo)":                   true,
+		"time.Time":               true,
+		"openapi_types.UUID":      true,
+		"Box[Pet]":                true,
+		"pkg.Box[A, pkg.B]":       true,
+		"(pkg.Box[A])":            true,
+		"string":                  false,
+		"any":                     false,
+		"error":                   false,
+		"[]Foo":                   false,
+		"[3]Foo":                  false,
+		"map[string]Foo":          false,
+		"*Foo":                    false,
+		"interface{}":             false,
+		"func() error":            false,
+		"chan Foo":                false,
+		"struct {\n\tA string\n}": false,
+		"not a type (":            false,
+		"":                        false,
+	} {
+		t.Run(decl, func(t *testing.T) {
+			assert.Equal(t, want, goTypeIsNamed(decl))
+		})
+	}
+}
+
+func TestGoTypeIsPackageQualified(t *testing.T) {
+	for decl, want := range map[string]bool{
+		"time.Time":                true,
+		"string":                   true,
+		"[]time.Time":              true,
+		"pkg.Box[pkg.Pet, string]": true,
+		"map[string]pkg.Value":     true,
+		"Foo":                      false,
+		"[]Foo":                    false,
+		"pkg.Box[Foo]":             false,
+		"struct {\n\tA Foo\n}":     false,
+		"not a type (":             false,
+	} {
+		t.Run(decl, func(t *testing.T) {
+			assert.Equal(t, want, goTypeIsPackageQualified(decl))
+		})
+	}
+}

@@ -46,3 +46,40 @@ the already-dereferenced Go expression holding the header value.
     {{.Setter}}("{{.Header.Name}}", v)
 }
 {{- end -}}
+
+{{/*
+"strict.jsonBody" declares `body`, the value a Visit*Response method encodes for
+a JSON response whose envelope is a defined type over a named Go type (see
+ResponseContentDefinition.ConvertsJSONEnvelope). A defined type has none of its
+underlying type's methods, so encoding the envelope as-is would drop the
+underlying type's MarshalJSON or MarshalText (time.Time, uuid.UUID, an x-go-type
+with a custom marshaler). The envelope is converted back to that type unless it
+has a marshaler of its own, such as one a user declared on it.
+
+The envelope does get the methods promoted from the fields of a struct it is
+defined over: openapi_types.Date embeds time.Time, so an envelope over it has
+time.Time's MarshalJSON, which is not the one Date declares. The local type
+`promoted` is defined over the same type and, as a local type can't declare
+methods, has only those promoted methods, so a marshaler the envelope has and
+`promoted` lacks was declared on the envelope. The checks are on pointers so
+that both value and pointer receivers count, and follow encoding/json in
+preferring MarshalJSON to MarshalText.
+
+.Expr is the envelope expression, .TypeDecl the Go type to convert it to.
+*/}}
+{{define "strict.jsonBody" -}}
+// The response type doesn't have the methods of {{.TypeDecl}}, so marshal it as {{.TypeDecl}},
+// unless it declares a JSON or text marshaler of its own.
+type promoted {{.TypeDecl}}
+var body any = (*{{.TypeDecl}})(&{{.Expr}})
+switch any(&{{.Expr}}).(type) {
+case json.Marshaler:
+    if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+        body = &{{.Expr}}
+    }
+case encoding.TextMarshaler:
+    if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+        body = &{{.Expr}}
+    }
+}
+{{- end -}}

@@ -1565,6 +1565,50 @@ func (r ResponseContentDefinition) CanUseDirectResponseType() bool {
 	return r.IsSupported() && !r.NeedsBodyWrapper
 }
 
+// ConvertsJSONEnvelope reports whether a strict-server visitor that encodes
+// this JSON content from its envelope type (the operation's direct response
+// type, or the embedded components/responses envelope when isRef) should
+// convert the envelope back to the schema's Go type before encoding it.
+// isRef and isExternalRef describe the response the content belongs to.
+//
+// The envelope is declared as a defined type over the schema's type (`type
+// X time.Time`), so it has none of that type's methods, and encoding it drops
+// a MarshalJSON or MarshalText the type has
+// (https://github.com/oapi-codegen/oapi-codegen/issues/2705). Converting is
+// only worthwhile, and only emitted, when it can recover something:
+//
+//   - The schema's Go type is a named type that can carry methods; and
+//   - The envelope is not an alias of that type, which shares its methods already; and
+//   - The envelope doesn't have a generated MarshalJSON delegating to the
+//     type (see HasCustomMarshalJSON), which already encodes it.
+//
+// An envelope that lives in another package was declared there over that
+// package's view of the schema, so the conversion is only emitted when the
+// type means the same thing in this package: when every type it names is
+// qualified with a package or predeclared.
+//
+// The visitor still encodes the envelope itself when the envelope has a
+// MarshalJSON or MarshalText of its own, so one a user has declared on it is
+// honored; that check is made by the generated code, at run time.
+func (r ResponseContentDefinition) ConvertsJSONEnvelope(isRef, isExternalRef bool) bool {
+	if !r.IsJSON() {
+		return false
+	}
+	// strict-interface.tmpl aliases a direct envelope over a local $ref;
+	// strict-responses.tmpl aliases a reusable envelope over any $ref.
+	if r.Schema.IsRef() && (isRef || !r.Schema.IsExternalRef()) {
+		return false
+	}
+	decl := r.Schema.TypeDecl()
+	if !goTypeIsNamed(decl) {
+		return false
+	}
+	if isExternalRef && !goTypeIsPackageQualified(decl) {
+		return false
+	}
+	return !r.Schema.HasCustomMarshalJSON()
+}
+
 // HasFixedContentType returns true if content type has fixed content type, i.e. contains no "*" symbol
 func (r ResponseContentDefinition) HasFixedContentType() bool {
 	return !strings.Contains(r.ContentType, "*")
