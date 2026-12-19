@@ -69,6 +69,8 @@ type ObjectWithJsonField struct {
 // RequiredNullableContainers defines model for RequiredNullableContainers.
 type RequiredNullableContainers struct {
 	Attrs                *map[string]int   `json:"attrs"`
+	OmitAttrs            *map[string]int   `json:"omitAttrs,omitzero"`
+	OmitTags             *[]string         `json:"omitTags,omitempty"`
 	Optional             *[]string         `json:"optional,omitempty"`
 	Tags                 *[]string         `json:"tags"`
 	AdditionalProperties map[string]string `json:"-"`
@@ -441,6 +443,22 @@ func (a *RequiredNullableContainers) UnmarshalJSON(b []byte) error {
 		delete(object, "attrs")
 	}
 
+	if raw, found := object["omitAttrs"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.OmitAttrs)
+		if err != nil {
+			return fmt.Errorf("error reading 'omitAttrs': %w", err)
+		}
+		delete(object, "omitAttrs")
+	}
+
+	if raw, found := object["omitTags"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.OmitTags)
+		if err != nil {
+			return fmt.Errorf("error reading 'omitTags': %w", err)
+		}
+		delete(object, "omitTags")
+	}
+
 	if raw, found := object["optional"]; found {
 		err = runtime.JSONUnmarshal(raw, &a.Optional)
 		if err != nil {
@@ -479,6 +497,20 @@ func (a RequiredNullableContainers) MarshalJSON() ([]byte, error) {
 	object["attrs"], err = runtime.JSONMarshal(a.Attrs)
 	if err != nil {
 		return nil, fmt.Errorf("error marshaling 'attrs': %w", err)
+	}
+
+	if a.OmitAttrs != nil {
+		object["omitAttrs"], err = runtime.JSONMarshal(a.OmitAttrs)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'omitAttrs': %w", err)
+		}
+	}
+
+	if a.OmitTags != nil {
+		object["omitTags"], err = runtime.JSONMarshal(a.OmitTags)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'omitTags': %w", err)
+		}
 	}
 
 	if a.Optional != nil {

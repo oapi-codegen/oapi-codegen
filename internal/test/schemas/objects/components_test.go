@@ -126,7 +126,7 @@ func TestRequiredNullableContainers(t *testing.T) {
 	for _, input := range []string{
 		`{"tags":null,"attrs":null,"extra":"ok"}`,
 		`{"tags":[],"attrs":{},"extra":"ok"}`,
-		`{"tags":["a"],"attrs":{"x":1},"optional":[]}`,
+		`{"tags":["a"],"attrs":{"x":1},"optional":[],"omitTags":[],"omitAttrs":{}}`,
 	} {
 		var obj RequiredNullableContainers
 		require.NoError(t, json.Unmarshal([]byte(input), &obj))

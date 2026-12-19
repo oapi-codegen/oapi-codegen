@@ -53,8 +53,7 @@ func (a {{.TypeName}}) MarshalJSON() ([]byte, error) {
     var err error
     object := make(map[string]json.RawMessage)
 {{range .Schema.Properties}}
-{{/* A required nullable property must be written even when its value is nil. */}}
-{{$checkNil := and .RequiresNilCheck (not (and .Required .Nullable))}}
+{{$checkNil := and .RequiresNilCheck (not (marshalRequiredNull .))}}
 {{if $checkNil}}if a.{{.GoFieldName}} != nil { {{end}}
     object["{{.JsonFieldName}}"], err = runtime.JSONMarshal(a.{{.GoFieldName}})
     if err != nil {
