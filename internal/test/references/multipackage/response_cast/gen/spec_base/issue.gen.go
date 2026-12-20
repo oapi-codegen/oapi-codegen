@@ -264,13 +264,13 @@ type GetExample400JSONResponse struct{ N400JSONResponse }
 
 func (response GetExample400JSONResponse) VisitGetExampleResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.N400JSONResponse); err != nil {
+	var bodyBuf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&bodyBuf, response.N400JSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 
@@ -278,13 +278,13 @@ type GetExample401JSONResponse struct{ N401JSONResponse }
 
 func (response GetExample401JSONResponse) VisitGetExampleResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.N401JSONResponse); err != nil {
+	var bodyBuf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&bodyBuf, response.N401JSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 
@@ -292,13 +292,13 @@ type GetExample402JSONResponse struct{ N402JSONResponse }
 
 func (response GetExample402JSONResponse) VisitGetExampleResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+	var bodyBuf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&bodyBuf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(402)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 
@@ -306,8 +306,8 @@ type GetExample403JSONResponse struct{ N403JSONResponse }
 
 func (response GetExample403JSONResponse) VisitGetExampleResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+	var bodyBuf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&bodyBuf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -319,7 +319,7 @@ func (response GetExample403JSONResponse) VisitGetExampleResponse(w http.Respons
 		w.Header().Set("X-Request-ID", v)
 	}
 	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 
@@ -327,14 +327,14 @@ type GetExample404JSONResponse N400
 
 func (response GetExample404JSONResponse) VisitGetExampleResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
+	var bodyBuf bytes.Buffer
 	body := (*N400)(&response)
-	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+	if err := runtime.JSONMarshalWrite(&bodyBuf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 

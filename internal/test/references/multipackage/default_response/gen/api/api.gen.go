@@ -184,13 +184,13 @@ type ListThings200JSONResponse []string
 
 func (response ListThings200JSONResponse) VisitListThingsResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	var bodyBuf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&bodyBuf, response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 
@@ -200,14 +200,14 @@ type ListThings400JSONResponse struct {
 
 func (response ListThings400JSONResponse) VisitListThingsResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
+	var bodyBuf bytes.Buffer
 	body := (*externalRef0.ProblemDetails)(&response.StandardErrorJSONResponse)
-	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+	if err := runtime.JSONMarshalWrite(&bodyBuf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 
@@ -218,13 +218,13 @@ type ListThingsdefaultJSONResponse struct {
 
 func (response ListThingsdefaultJSONResponse) VisitListThingsResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+	var bodyBuf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&bodyBuf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 

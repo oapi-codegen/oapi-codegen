@@ -1664,14 +1664,14 @@ type GetItem200JSONResponse Bound
 
 func (response GetItem200JSONResponse) VisitGetItemResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
+	var bodyBuf bytes.Buffer
 	body := (*Bound)(&response)
-	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+	if err := runtime.JSONMarshalWrite(&bodyBuf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 
@@ -1679,14 +1679,14 @@ type GetItem404JSONResponse Id
 
 func (response GetItem404JSONResponse) VisitGetItemResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
+	var bodyBuf bytes.Buffer
 	body := (*Id)(&response)
-	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+	if err := runtime.JSONMarshalWrite(&bodyBuf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 
@@ -1703,14 +1703,14 @@ type GetThing200JSONResponse Bound
 
 func (response GetThing200JSONResponse) VisitGetThingResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
+	var bodyBuf bytes.Buffer
 	body := (*Bound)(&response)
-	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+	if err := runtime.JSONMarshalWrite(&bodyBuf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 

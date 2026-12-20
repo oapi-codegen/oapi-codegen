@@ -1809,13 +1809,13 @@ type PostClients200JSONResponse struct {
 
 func (response PostClients200JSONResponse) VisitPostClientsResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	var bodyBuf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&bodyBuf, response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 
@@ -1833,13 +1833,13 @@ type GetDeprecatedEndpoint200JSONResponse struct {
 
 func (response GetDeprecatedEndpoint200JSONResponse) VisitGetDeprecatedEndpointResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	var bodyBuf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&bodyBuf, response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 
@@ -1878,13 +1878,13 @@ type GetDeprecatedField200JSONResponse struct {
 
 func (response GetDeprecatedField200JSONResponse) VisitGetDeprecatedFieldResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	var bodyBuf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&bodyBuf, response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 
@@ -1911,8 +1911,8 @@ type GetDeprecatedParamsOldId200JSONResponse struct {
 
 func (response GetDeprecatedParamsOldId200JSONResponse) VisitGetDeprecatedParamsOldIdResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+	var bodyBuf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&bodyBuf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1926,7 +1926,7 @@ func (response GetDeprecatedParamsOldId200JSONResponse) VisitGetDeprecatedParams
 		}
 	}
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 
@@ -1942,14 +1942,14 @@ type PostDeprecatedRequestBody200JSONResponse DeprecatedObject
 
 func (response PostDeprecatedRequestBody200JSONResponse) VisitPostDeprecatedRequestBodyResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
+	var bodyBuf bytes.Buffer
 	body := (*DeprecatedObject)(&response)
-	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+	if err := runtime.JSONMarshalWrite(&bodyBuf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 
@@ -1964,8 +1964,8 @@ type GetLegacy200JSONResponse struct{ LegacyResponseJSONResponse }
 
 func (response GetLegacy200JSONResponse) VisitGetLegacyResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+	var bodyBuf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&bodyBuf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1988,7 +1988,7 @@ func (response GetLegacy200JSONResponse) VisitGetLegacyResponse(w http.ResponseW
 		}
 	}
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 

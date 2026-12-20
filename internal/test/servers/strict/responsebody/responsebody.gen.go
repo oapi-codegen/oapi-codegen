@@ -302,13 +302,13 @@ type GetNull200JSONResponse struct {
 
 func (response GetNull200JSONResponse) VisitGetNullResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+	var bodyBuf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&bodyBuf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 
@@ -325,13 +325,13 @@ type GetNullableRef200JSONResponse struct {
 
 func (response GetNullableRef200JSONResponse) VisitGetNullableRefResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+	var bodyBuf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&bodyBuf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 
@@ -386,13 +386,13 @@ type GetUnion200JSONResponse struct {
 
 func (response GetUnion200JSONResponse) VisitGetUnionResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+	var bodyBuf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&bodyBuf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 

@@ -493,8 +493,8 @@ type GetThing200JSONResponse struct {
 
 func (response GetThing200JSONResponse) VisitGetThingResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+	var bodyBuf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&bodyBuf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -529,7 +529,7 @@ func (response GetThing200JSONResponse) VisitGetThingResponse(w http.ResponseWri
 		w.Header().Set("X-Trace-Id", v)
 	}
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
+	_, err := bodyBuf.WriteTo(w)
 	return err
 }
 
