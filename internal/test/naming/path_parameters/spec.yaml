@@ -1,0 +1,125 @@
+openapi: "3.0.3"
+info:
+  title: naming/path_parameters
+  version: "1.0.0"
+  description: |
+    Path parameters whose names the generated functions already use. They get a
+    "p" before their name as an argument ("pUrl"), and a "P" as a field of the
+    strict server's request object if it has that field already ("PBody").
+paths:
+  /all/{body}/{params}/{contentType}/{url}/{server}/{request}/{response}/{context}/{time}/{string}/{error}/{id}:
+    post:
+      operationId: postAll
+      parameters:
+        - name: body
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: params
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: contentType
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: url
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: server
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: request
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: response
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: context
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: time
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: string
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: error
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: X-Trace
+          in: header
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Note"
+      responses:
+        "200":
+          description: The path parameters in order, and the note
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+
+  # The request object of this operation has no other fields, so the parameter
+  # keeps the name it always had there.
+  /body/{body}:
+    get:
+      operationId: getBody
+      parameters:
+        - name: body
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The path parameter
+          content:
+            text/plain:
+              schema:
+                type: string
+
+components:
+  schemas:
+    Note:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string

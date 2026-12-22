@@ -231,9 +231,79 @@ func (pd ParameterDefinition) SanitizedParamName() string {
 	return SanitizeGoIdentifier(pd.ParamName)
 }
 
+// reservedVariableNames are the names a path parameter cannot have in the
+// generated functions it is an argument or a variable of, since the templates
+// use them there: as a package, or as an argument or a variable of their own.
+var reservedVariableNames = map[string]struct{}{
+	// Predeclared, but not known to IsPredeclaredGoIdentifier.
+	"any": {},
+
+	// Packages.
+	"binding":   {},
+	"bytes":     {},
+	"chi":       {},
+	"context":   {},
+	"echo":      {},
+	"errors":    {},
+	"fiber":     {},
+	"fmt":       {},
+	"gin":       {},
+	"http":      {},
+	"io":        {},
+	"iris":      {},
+	"mime":      {},
+	"multipart": {},
+	"mux":       {},
+	"runtime":   {},
+	"strings":   {},
+	"time":      {},
+	"url":       {},
+
+	// Arguments, receivers and variables.
+	"body":          {},
+	"bodyReader":    {},
+	"bodyStr":       {},
+	"buf":           {},
+	"c":             {},
+	"contentType":   {},
+	"ctx":           {},
+	"data":          {},
+	"err":           {},
+	"handler":       {},
+	"headers":       {},
+	"operationPath": {},
+	"params":        {},
+	"query":         {},
+	"queryURL":      {},
+	"r":             {},
+	"req":           {},
+	"reqEditors":    {},
+	"request":       {},
+	"response":      {},
+	"rsp":           {},
+	"server":        {},
+	"serverURL":     {},
+	"sh":            {},
+	"siw":           {},
+	"w":             {},
+}
+
+// isReservedVariableName returns whether the generated functions already use
+// the given name, so that a path parameter needs another one.
+func isReservedVariableName(name string) bool {
+	if _, reserved := reservedVariableNames[name]; reserved {
+		return true
+	}
+	// The client numbers its variables: pathParam0, pathParamBuf0.
+	return strings.HasPrefix(name, "pathParam")
+}
+
+// GoVariableName is the name of the parameter as an argument or a variable of a
+// generated function. It gets a "p" before it if it is a word of Go or if the
+// function already uses that name.
 func (pd ParameterDefinition) GoVariableName() string {
 	name := LowercaseFirstCharacters(pd.GoName())
-	if IsGoKeyword(name) {
+	if IsGoKeyword(name) || IsPredeclaredGoIdentifier(name) || isReservedVariableName(name) {
 		name = "p" + UppercaseFirstCharacter(name)
 	}
 	if unicode.IsNumber([]rune(name)[0]) {
@@ -1166,10 +1236,7 @@ func (o *OperationDefinition) RequestObjectBodies() []RequestBodyDefinition {
 	var bodies []RequestBodyDefinition
 	fields := make(map[string]struct{}, len(o.Bodies))
 	for _, body := range o.Bodies {
-		field := "Body"
-		if len(o.Bodies) > 1 {
-			field = body.NameTag + field
-		}
+		field := o.requestObjectBodyField(body)
 		if _, declared := fields[field]; declared {
 			continue
 		}
@@ -1177,6 +1244,32 @@ func (o *OperationDefinition) RequestObjectBodies() []RequestBodyDefinition {
 		bodies = append(bodies, body)
 	}
 	return bodies
+}
+
+// requestObjectBodyField returns the name of the request object's field for a
+// body, which has the name tag of the body only if there are several of them.
+func (o *OperationDefinition) requestObjectBodyField(body RequestBodyDefinition) string {
+	if len(o.Bodies) > 1 {
+		return body.NameTag + "Body"
+	}
+	return "Body"
+}
+
+// RequestObjectField returns the name of the strict server's request object
+// field for a path parameter. It is the Go name of the parameter, with a "P"
+// before it if the request object already has a field with that name for the
+// other parameters, the content type or a body.
+func (o *OperationDefinition) RequestObjectField(param ParameterDefinition) string {
+	name := param.GoName()
+	taken := name == "Params" && o.RequiresParamObject() ||
+		name == "ContentType" && o.HasMaskedRequestContentTypes() ||
+		slices.ContainsFunc(o.Bodies, func(body RequestBodyDefinition) bool {
+			return name == o.requestObjectBodyField(body)
+		})
+	if taken {
+		return "P" + name
+	}
+	return name
 }
 
 // RequestBodyDefinition describes a request body

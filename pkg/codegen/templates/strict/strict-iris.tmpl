@@ -13,7 +13,7 @@ type strictHandler struct {
     middlewares []StrictMiddlewareFunc
 }
 
-{{range .}}
+{{range $op := .}}
     {{$opid := .OperationId}}
     {{if not .IsAlias}}
     // {{$opid}} operation middleware
@@ -21,7 +21,7 @@ type strictHandler struct {
         var request {{$opid | ucFirst}}RequestObject
 
         {{range .PathParams -}}
-            request.{{.GoName}} = {{.GoVariableName}}
+            request.{{$op.RequestObjectField .}} = {{.GoVariableName}}
         {{end -}}
 
         {{if .RequiresParamObject -}}

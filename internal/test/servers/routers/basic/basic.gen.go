@@ -156,7 +156,7 @@ type ServerInterface interface {
 	GetWithReferences(w http.ResponseWriter, r *http.Request, globalArgument int64, argument Argument)
 	// GetWithContentType Get an object by ID
 	// (GET /get-with-type/{content_type})
-	GetWithContentType(w http.ResponseWriter, r *http.Request, contentType GetWithContentTypeParamsContentType)
+	GetWithContentType(w http.ResponseWriter, r *http.Request, pContentType GetWithContentTypeParamsContentType)
 	// GetReservedKeyword get with reserved keyword
 	// (GET /reserved-keyword)
 	GetReservedKeyword(w http.ResponseWriter, r *http.Request)
@@ -204,7 +204,7 @@ func (_ Unimplemented) GetWithReferences(w http.ResponseWriter, r *http.Request,
 
 // GetWithContentType Get an object by ID
 // (GET /get-with-type/{content_type})
-func (_ Unimplemented) GetWithContentType(w http.ResponseWriter, r *http.Request, contentType GetWithContentTypeParamsContentType) {
+func (_ Unimplemented) GetWithContentType(w http.ResponseWriter, r *http.Request, pContentType GetWithContentTypeParamsContentType) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -385,16 +385,16 @@ func (siw *ServerInterfaceWrapper) GetWithContentType(w http.ResponseWriter, r *
 	_ = err
 
 	// ------------- Path parameter "content_type" -------------
-	var contentType GetWithContentTypeParamsContentType
+	var pContentType GetWithContentTypeParamsContentType
 
-	err = runtime.BindStyledParameterWithOptions("simple", "content_type", chi.URLParam(r, "content_type"), &contentType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "content_type", chi.URLParam(r, "content_type"), &pContentType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "content_type", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetWithContentType(w, r, contentType)
+		siw.Handler.GetWithContentType(w, r, pContentType)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
