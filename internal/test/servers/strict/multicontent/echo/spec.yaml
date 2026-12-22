@@ -21,3 +21,21 @@ paths:
             application/json; profile="Bar":
               schema:
                 $ref: "#/components/schemas/Test"
+  # From issue-1858: a request body with several media types that the strict
+  # server passes on as an io.Reader must declare the Body field only once.
+  /upload:
+    post:
+      operationId: upload
+      requestBody:
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        204:
+          description: Stored

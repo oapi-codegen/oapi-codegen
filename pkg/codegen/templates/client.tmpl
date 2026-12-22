@@ -10,7 +10,11 @@ type HttpRequestDoer interface {
 
 {{$clientTypeName := opts.OutputOptions.ClientTypeName -}}
 
+{{if $apiTitle := openAPITitle -}}
+// {{ $clientTypeName }} is a client for {{ printf "%q" $apiTitle }}.
+{{else -}}
 // {{ $clientTypeName }} which conforms to the OpenAPI3 specification for this service.
+{{end -}}
 type {{ $clientTypeName }} struct {
 	// The endpoint of the server conforming to this interface, with scheme,
 	// https://api.deepmap.com for example. This can contain a path relative
@@ -221,9 +225,7 @@ func New{{$opid}}Request{{$generic.Suffix}}(server string{{$generic.ArgsDecl}}) 
             if queryFrag, err := runtime.StyleParamWithOptions("{{.Style}}", {{.Explode}}, "{{.ParamName}}", {{if and .RequiresNilCheck .HasOptionalPointer}}*{{end}}params.{{.GoName}}, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "{{.SchemaType}}", Format: "{{.SchemaFormat}}"}); err != nil {
                 return nil, err
             } else {
-                for _, qp := range strings.Split(queryFrag, "&") {
-                    rawQueryFragments = append(rawQueryFragments, qp)
-                }
+                rawQueryFragments = append(rawQueryFragments, queryFrag)
             }
             {{end}}
             {{if .RequiresNilCheck}}}{{end}}

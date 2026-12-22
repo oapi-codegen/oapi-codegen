@@ -23,6 +23,45 @@ const (
 	remoteRefImport = `github.com/oapi-codegen/oapi-codegen/v2/examples/petstore-expanded`
 )
 
+func TestGenerateClientTitle(t *testing.T) {
+	tests := []struct {
+		name       string
+		title      string
+		clientName string
+		want       string
+	}{
+		{
+			name: "API title", title: "City Library", clientName: "Client",
+			want: `// Client is a client for "City Library".`,
+		},
+		{
+			name: "custom client and multiline title", title: " 	City Library\r\nReference ",
+			clientName: "LibraryClient",
+			want:       `// LibraryClient is a client for "City Library Reference".`,
+		},
+		{
+			name: "blank title", title: "  ", clientName: "Client",
+			want: "// Client which conforms to the OpenAPI3 specification for this service.",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			spec := &openapi3.T{
+				OpenAPI: "3.0.3",
+				Info:    &openapi3.Info{Title: tt.title, Version: "1.0.0"},
+				Paths:   openapi3.NewPaths(),
+			}
+			code, err := Generate(spec, Configuration{
+				PackageName:   "example",
+				Generate:      GenerateOptions{Models: true, Client: true},
+				OutputOptions: OutputOptions{ClientTypeName: tt.clientName},
+			})
+			require.NoError(t, err)
+			assert.Contains(t, code, tt.want+"\ntype "+tt.clientName+" struct {")
+		})
+	}
+}
+
 func TestExampleOpenAPICodeGeneration(t *testing.T) {
 
 	// Input vars for code generation:

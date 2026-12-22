@@ -101,7 +101,7 @@ type HttpRequestDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
 
-// APIClient which conforms to the OpenAPI3 specification for this service.
+// APIClient is a client for "schemas/deprecated".
 type APIClient struct {
 	// The endpoint of the server conforming to this interface, with scheme,
 	// https://api.deepmap.com for example. This can contain a path relative
@@ -493,9 +493,7 @@ func NewGetDeprecatedFieldRequest(server string, params *GetDeprecatedFieldParam
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "old_filter", *params.OldFilter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
+				rawQueryFragments = append(rawQueryFragments, queryFrag)
 			}
 
 		}
@@ -505,9 +503,7 @@ func NewGetDeprecatedFieldRequest(server string, params *GetDeprecatedFieldParam
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "new_filter", *params.NewFilter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
+				rawQueryFragments = append(rawQueryFragments, queryFrag)
 			}
 
 		}

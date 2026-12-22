@@ -377,6 +377,13 @@ func stripNewLines(s string) string {
 	return r.Replace(s)
 }
 
+func openAPITitle() string {
+	if globalState.spec == nil || globalState.spec.Info == nil {
+		return ""
+	}
+	return strings.Join(strings.Fields(globalState.spec.Info.Title), " ")
+}
+
 // genServerURLWithVariablesFunctionParams is a template helper method to generate the function parameters for the generated function for a Server object that contains `variables` (https://spec.openapis.org/oas/v3.0.3#server-object)
 //
 // goTypePrefix is the prefix being used to create underlying types in the template (likely the `ServerObjectDefinition.GoName`)
@@ -542,6 +549,7 @@ var TemplateFunctions = template.FuncMap{
 	"hasPrefix":                  strings.HasPrefix,
 	"hasSuffix":                  strings.HasSuffix,
 	"title":                      titleCaser.String,
+	"openAPITitle":               openAPITitle,
 	"stripNewLines":              stripNewLines,
 	"sanitizeGoIdentity":         SanitizeGoIdentity,
 	"schemaNameToTypeName":       SchemaNameToTypeName,

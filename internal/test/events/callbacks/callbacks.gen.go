@@ -8,6 +8,7 @@ package eventscallbacks
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -29,6 +30,13 @@ type TreePlantingResult struct {
 	Success bool   `json:"success"`
 }
 
+// TreeInspectedParams defines parameters for TreeInspected.
+type TreeInspectedParams struct {
+	Tags []string `form:"tags" json:"tags"`
+	Ids  *[]int32 `form:"ids,omitempty" json:"ids,omitempty"`
+	Note *string  `form:"note,omitempty" json:"note,omitempty"`
+}
+
 // PlantTreeJSONRequestBody defines body for PlantTree for application/json ContentType.
 type PlantTreeJSONRequestBody = TreePlantingRequest
 
@@ -45,7 +53,7 @@ type HttpRequestDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
 
-// Client which conforms to the OpenAPI3 specification for this service.
+// Client is a client for "Callbacks test".
 type Client struct {
 	// The endpoint of the server conforming to this interface, with scheme,
 	// https://api.deepmap.com for example. This can contain a path relative
@@ -400,10 +408,25 @@ func (p *CallbackInitiator) applyCallbackEditors(ctx context.Context, req *http.
 
 // CallbackInitiatorInterface is the interface specification for the callback initiator.
 type CallbackInitiatorInterface interface {
+	// TreeInspected fires the treeInspected callback
+	TreeInspected(ctx context.Context, targetURL string, params *TreeInspectedParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// TreePlantedWithBody fires the treePlanted callback with any body
 	TreePlantedWithBody(ctx context.Context, targetURL string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	TreePlanted(ctx context.Context, targetURL string, body TreePlantedJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+func (p *CallbackInitiator) TreeInspected(ctx context.Context, targetURL string, params *TreeInspectedParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTreeInspectedCallbackRequest(targetURL, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := p.applyCallbackEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return p.Client.Do(req)
 }
 
 func (p *CallbackInitiator) TreePlantedWithBody(ctx context.Context, targetURL string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -428,6 +451,64 @@ func (p *CallbackInitiator) TreePlanted(ctx context.Context, targetURL string, b
 		return nil, err
 	}
 	return p.Client.Do(req)
+}
+
+// NewTreeInspectedCallbackRequest builds a GET request for the treeInspected callback
+func NewTreeInspectedCallbackRequest(targetURL string, params *TreeInspectedParams) (*http.Request, error) {
+	var err error
+	_ = err
+
+	reqURL, err := url.Parse(targetURL)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := reqURL.Query()
+		var rawQueryFragments []string
+
+		if params.Tags != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tags", params.Tags, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				rawQueryFragments = append(rawQueryFragments, queryFrag)
+			}
+
+		}
+
+		if params.Ids != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "ids", *params.Ids, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				rawQueryFragments = append(rawQueryFragments, queryFrag)
+			}
+
+		}
+
+		if params.Note != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "note", *params.Note, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				rawQueryFragments = append(rawQueryFragments, queryFrag)
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		reqURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, reqURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewTreePlantedCallbackRequest builds a application/json POST request for the treePlanted callback
@@ -622,6 +703,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 // callback http.Handler returned by {Op}CallbackHandler at
 // whatever URL path they advertise to senders.
 type CallbackReceiverInterface interface {
+	// Tree inspection notification.
+	// HandleTreeInspectedCallback handles the GET callback for treeInspected.
+	HandleTreeInspectedCallback(w http.ResponseWriter, r *http.Request, params TreeInspectedParams)
 	// Tree planting result notification.
 	// HandleTreePlantedCallback handles the POST callback for treePlanted.
 	HandleTreePlantedCallback(w http.ResponseWriter, r *http.Request)
@@ -630,6 +714,71 @@ type CallbackReceiverInterface interface {
 // CallbackReceiverMiddlewareFunc wraps an http.Handler with cross-
 // cutting behavior (signature verification, logging, rate limiting, ...).
 type CallbackReceiverMiddlewareFunc func(http.Handler) http.Handler
+
+// TreeInspectedCallbackHandler returns the http.Handler for the treeInspected callback.
+// Mount this at the URL path advertised to callback senders. errHandler
+// may be nil; if so, parameter-binding errors return 400 with the error
+// message. Middlewares are applied in the order provided -- the last
+// argument becomes the outermost wrapper.
+func TreeInspectedCallbackHandler(si CallbackReceiverInterface, errHandler func(w http.ResponseWriter, r *http.Request, err error), middlewares ...CallbackReceiverMiddlewareFunc) http.Handler {
+	if errHandler == nil {
+		errHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		}
+	}
+	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var err error
+		_ = err
+
+		// Parameter object where we will unmarshal all parameters from the request.
+		var params TreeInspectedParams
+
+		// ------------- Required query parameter "tags" -------------
+
+		err = runtime.BindQueryParameterWithOptions("form", true, true, "tags", r.URL.Query(), &params.Tags, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+		if err != nil {
+			var requiredError *runtime.RequiredParameterError
+			if errors.As(err, &requiredError) {
+				errHandler(w, r, &RequiredParamError{ParamName: "tags"})
+			} else {
+				errHandler(w, r, &InvalidParamFormatError{ParamName: "tags", Err: err})
+			}
+			return
+		}
+
+		// ------------- Optional query parameter "ids" -------------
+
+		err = runtime.BindQueryParameterWithOptions("form", false, false, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+		if err != nil {
+			var requiredError *runtime.RequiredParameterError
+			if errors.As(err, &requiredError) {
+				errHandler(w, r, &RequiredParamError{ParamName: "ids"})
+			} else {
+				errHandler(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+			}
+			return
+		}
+
+		// ------------- Optional query parameter "note" -------------
+
+		err = runtime.BindQueryParameterWithOptions("form", true, false, "note", r.URL.Query(), &params.Note, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+		if err != nil {
+			var requiredError *runtime.RequiredParameterError
+			if errors.As(err, &requiredError) {
+				errHandler(w, r, &RequiredParamError{ParamName: "note"})
+			} else {
+				errHandler(w, r, &InvalidParamFormatError{ParamName: "note", Err: err})
+			}
+			return
+		}
+
+		si.HandleTreeInspectedCallback(w, r, params)
+	})
+	for _, mw := range middlewares {
+		h = mw(h)
+	}
+	return h
+}
 
 // TreePlantedCallbackHandler returns the http.Handler for the treePlanted callback.
 // Mount this at the URL path advertised to callback senders. errHandler
