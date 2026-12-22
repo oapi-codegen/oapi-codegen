@@ -46,12 +46,14 @@ openapi: "3.0.3"
 info: {title: t, version: "1"}
 security: [{key: []}]
 paths:
-  /things/{probe}/{when}:
+  /things/{probe}/{when}/{structured}/{plain}:
     post:
       operationId: doThing
       parameters:
         - {name: probe, in: path, required: true, schema: {type: string}}
         - {name: when, in: path, required: true, schema: {type: string, format: date-time}}
+        - {name: structured, in: path, required: true, content: {application/json: {schema: {type: string}}}}
+        - {name: plain, in: path, required: true, content: {text/plain: {schema: {type: string}}}}
         - {name: q, in: query, schema: {type: string}}
         - {name: qj, in: query, content: {application/json: {schema: {type: object}}}}
         - {name: h, in: header, schema: {type: string}}
@@ -131,9 +133,10 @@ paths:
 					continue
 				}
 				functions++
-				for _, own := range []string{"probe", "when", "_"} {
+				for own := range pathParameters {
 					delete(names, own)
 				}
+				delete(names, "_")
 				for name := range names {
 					param := ParameterDefinition{ParamName: name, In: "path", Spec: &openapi3.Parameter{Name: name}}
 					assert.NotEqual(t, name, param.GoVariableName(), "%s uses %s", fn.Name.Name, name)
@@ -144,51 +147,81 @@ paths:
 	}
 }
 
-// namesInFunction returns the names a function declares for its whole body,
-// as a receiver, an argument or a variable, and the packages it uses.
+// pathParameters are the names of the path parameters in the test's spec.
+var pathParameters = map[string]bool{"probe": true, "when": true, "structured": true, "plain": true}
+
+// namesInFunction returns the packages a function uses and the names it
+// declares where a path parameter would hide them or be hidden by them: for its
+// whole body, or in an inner block that uses a path parameter.
 func namesInFunction(fn *ast.FuncDecl, packages map[string]bool) map[string]bool {
 	names := map[string]bool{}
-	add := func(expr ast.Expr) {
-		if ident, ok := expr.(*ast.Ident); ok {
-			names[ident.Name] = true
-		}
-	}
-
-	for _, fields := range []*ast.FieldList{fn.Recv, fn.Type.Params, fn.Type.Results} {
-		if fields == nil {
-			continue
-		}
-		for _, field := range fields.List {
-			for _, name := range field.Names {
-				add(name)
+	addFields := func(lists ...*ast.FieldList) {
+		for _, list := range lists {
+			if list == nil {
+				continue
 			}
-		}
-	}
-	for _, stmt := range fn.Body.List {
-		switch stmt := stmt.(type) {
-		case *ast.AssignStmt:
-			if stmt.Tok == token.DEFINE {
-				for _, expr := range stmt.Lhs {
-					add(expr)
+			for _, field := range list.List {
+				for _, name := range field.Names {
+					names[name.Name] = true
 				}
 			}
-		case *ast.DeclStmt:
-			for _, spec := range stmt.Decl.(*ast.GenDecl).Specs {
-				if value, ok := spec.(*ast.ValueSpec); ok {
-					for _, name := range value.Names {
-						add(name)
+		}
+	}
+	addDeclared := func(stmts ...ast.Stmt) {
+		for _, stmt := range stmts {
+			switch stmt := stmt.(type) {
+			case *ast.AssignStmt:
+				if stmt.Tok != token.DEFINE {
+					continue
+				}
+				for _, expr := range stmt.Lhs {
+					if ident, ok := expr.(*ast.Ident); ok {
+						names[ident.Name] = true
+					}
+				}
+			case *ast.DeclStmt:
+				for _, spec := range stmt.Decl.(*ast.GenDecl).Specs {
+					if value, ok := spec.(*ast.ValueSpec); ok {
+						for _, name := range value.Names {
+							names[name.Name] = true
+						}
 					}
 				}
 			}
 		}
 	}
-	ast.Inspect(fn, func(node ast.Node) bool {
+
+	addFields(fn.Recv, fn.Type.Params, fn.Type.Results)
+	addDeclared(fn.Body.List...)
+	ast.Inspect(fn.Body, func(node ast.Node) bool {
 		if selector, ok := node.(*ast.SelectorExpr); ok {
 			if ident, ok := selector.X.(*ast.Ident); ok && packages[ident.Name] {
 				names[ident.Name] = true
 			}
 		}
+		if node == nil || !usesPathParameter(node) {
+			return true
+		}
+		switch node := node.(type) {
+		case *ast.BlockStmt:
+			addDeclared(node.List...)
+		case *ast.IfStmt:
+			addDeclared(node.Init)
+		case *ast.FuncLit:
+			addFields(node.Type.Params, node.Type.Results)
+		}
 		return true
 	})
 	return names
+}
+
+func usesPathParameter(node ast.Node) bool {
+	uses := false
+	ast.Inspect(node, func(node ast.Node) bool {
+		if ident, ok := node.(*ast.Ident); ok && pathParameters[ident.Name] {
+			uses = true
+		}
+		return !uses
+	})
+	return uses
 }

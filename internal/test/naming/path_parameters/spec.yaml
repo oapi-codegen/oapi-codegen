@@ -1,3 +1,4 @@
+# From issue-2727: path parameters named as something the generated code uses
 openapi: "3.0.3"
 info:
   title: naming/path_parameters
