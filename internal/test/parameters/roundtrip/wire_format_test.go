@@ -178,6 +178,12 @@ func (t *testServer) GetMatrixExplodePrimitive(ctx echo.Context, id int32) error
 	return nil
 }
 
+// (GET /queryContent)
+func (t *testServer) GetQueryContent(ctx echo.Context, params GetQueryContentParams) error {
+	t.complexObject = &params.Co
+	return nil
+}
+
 // (GET /queryDelimited)
 func (t *testServer) GetQueryDelimited(ctx echo.Context, params GetQueryDelimitedParams) error {
 	t.queryDelimitedParams = &params

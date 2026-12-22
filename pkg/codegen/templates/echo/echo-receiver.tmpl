@@ -61,7 +61,8 @@ func {{$opid}}{{$.Prefix}}Handler(si {{$.Prefix}}ReceiverInterface, middlewares 
                 return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Expected one value for {{.ParamName}}, got %d", n))
             }
             {{if .IsPassThrough}}
-            params.{{.GoName}} = {{if .HasOptionalPointer}}&{{end}}valueList[0]
+            {{.GoName}} = valueList[0]
+            params.{{.GoName}} = {{if .HasOptionalPointer}}&{{end}}{{.GoName}}
             {{end}}
             {{if .IsJson}}
             err = runtime.JSONUnmarshal([]byte(valueList[0]), &{{.GoName}})

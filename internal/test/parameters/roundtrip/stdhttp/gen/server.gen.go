@@ -74,6 +74,9 @@ type ServerInterface interface {
 	// (GET /passThrough/{param})
 	GetPassThrough(w http.ResponseWriter, r *http.Request, param string)
 
+	// (GET /queryContent)
+	GetQueryContent(w http.ResponseWriter, r *http.Request, params GetQueryContentParams)
+
 	// (GET /queryDeepObject)
 	GetDeepObject(w http.ResponseWriter, r *http.Request, params GetDeepObjectParams)
 
@@ -848,6 +851,52 @@ func (siw *ServerInterfaceWrapper) GetPassThrough(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetQueryContent operation middleware
+func (siw *ServerInterfaceWrapper) GetQueryContent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetQueryContentParams
+
+	// ------------- Required query parameter "co" -------------
+
+	if paramValue := r.URL.Query().Get("co"); paramValue != "" {
+
+		var value ComplexObject
+		err = runtime.JSONUnmarshal([]byte(paramValue), &value)
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &UnmarshalingParamError{ParamName: "co", Err: err})
+			return
+		}
+
+		params.Co = value
+
+	} else {
+		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "co"})
+		return
+	}
+
+	// ------------- Optional query parameter "note" -------------
+
+	if paramValue := r.URL.Query().Get("note"); paramValue != "" {
+
+		params.Note = &paramValue
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetQueryContent(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDeepObject operation middleware
 func (siw *ServerInterfaceWrapper) GetDeepObject(w http.ResponseWriter, r *http.Request) {
 
@@ -1413,6 +1462,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/passThrough/{param}", wrapper.GetPassThrough)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/startingWithNumber/{_param}", wrapper.GetStartingWithNumber)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/queryForm", wrapper.GetQueryForm)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/queryContent", wrapper.GetQueryContent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/queryDelimited", wrapper.GetQueryDelimited)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/queryDeepObject", wrapper.GetDeepObject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/header", wrapper.GetHeader)
@@ -1427,29 +1477,29 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"3Fpbc6M2FP4rjNqnDjZ2tk/0KbPdtul0k7TOTDuTyYMCx7G2IGklOZuMh//ekQADAnOxIZe+2ejoXD7p",
-	"O0LnsEMBizmjQJVE/g4JkJxRCebPisQ8gr+yR/pJwKgCqvRPBU/K4xEmVP+TwQZibJ4/c0A+kkoQ+oCS",
-	"JHFRCDIQhCvCKPLRuSONXie35bD7LxAopEVTPcb6R6alnq7SQX+HuGAchCKpcxdhyRqhCh5AoMRFF/I8",
-	"jAktDd4zFgGmerBQ9r2ANfLRd14Rv5cZ964KfwR83RIBIfJv88muNl3Yuauorfq4JkKqSxxDAzAuEixq",
-	"GrCsGim3pOrOYEromunJEQkgWxxqDKHPFzdauyJKq0c3IJWzAvEIArnoEYRMl2E5X8wXWpBxoJgT5KMP",
-	"88V8iVzEsdoY/71svdP4vB3HAseJHnkAE64OFut11auBfgX1sTzBqBI4BgVCIv+2sn8w5xEJzGTvi2TW",
-	"LmpbnurGyNBAvnEbuTkMxjIqY6nEFpI7t7rHzxaLQ/b2cp5FhMTY9ALG/iXQjoaRqMFQJQQXJCaKPGpB",
-	"eOIRCwH5axxJyAILcjV5aMgtQbVmIsYqJcGHM+TWOJG4vSxqeA4YhJMtZlZCBwuBn/uaxRWzREEse9nf",
-	"P0mtNfhTc6MN7+nc2MPCcsL0woVVHOqXymzTdYttEBxncSq6VyMJUoECw8YIAobqIOgxRyosFKEPzjei",
-	"Ng7dxvcgDmlZygoQduq2s0sIa7yN1LEZBug2lgcTzCe6ja91YpFdGeY6H0xD1GqdRxxtQeZxft2CeC7C",
-	"BKNaba6zJFpErEeQf7tcLNyzxeLO7ZEM6in3R+TbLlLm5LslC34DOATRll5/SyVOTa+bXE0W/D+z69KU",
-	"SRNti+nZpyw3vEjqrTtyrqWbnXixRHzAq1dOx3Wv0tzUDNYU2fmQB+8uSdcDyRTlASXuOJcOyujs99XV",
-	"ZZ5kXOeebWnoYOmoDTgCf3NSX5xMx2GCYilnNxvBtg+bY04UW+NytsqkZ38TtZld5tIvdspE+B6ibO8a",
-	"fnm7ucmoP7S+6v9hT6sn4ib29HlLH4ffLpLq2dyBTIRozHf/Mmb57WgoaIcuSWOg1of8L4XP/kgbDlH5",
-	"IJ4ApR5bamKILlkT8brxqc5rQad8bPyPqLePv0q+AcB1su8U5N4E/Wq860anD99OweVVCRdjJciTxTcS",
-	"tmejz7VJx6QiEk5OtDS66QDbE20QYsefcR2QDWPY1OCUqPbTIHxOOuA6IBpAtsnwqZ1vJOwBzgin23tm",
-	"XP1wG4baCUfb+2BdlW49oDntXHvTPONYyuw62qdBc12It7ZnBty0X6X5YgqWPwPwovd2KOSSVEepMATg",
-	"7bUfq04apqqP5oxVNik2Slj4PPZ1P0Mu0oyAsA24P6uSHeBJjgNwwlzcaa3sWTjKsVosBYLGncL5htos",
-	"4ce6y8d3V3tT8nZspvzCRNy51EaoY5V7VZMtuGB8uPRUNLCabHn1Yk71qyrbmE3f47MsjmFwH2pX48OO",
-	"dpqWdhuFRzNoVYxtO+0Nw1euv1vOHtcjtZQMbJGekNnS74iqF4weBcZVbdrbrVynIaLJUKt82TMAtrdT",
-	"u54aodJdo/vtetU489WL15NhZF/v+yL0bsrX0yPX/9u6VdPEN1HAngylI8jXwrp3S7OVOTz7Y7DK30jG",
-	"AKD23eqU4WavGboTnjbCvd2yR9S1aRPWNpYTFzc0wuZz3dTvrYiQjzZKcd/zsm91FUg1DwF4jPkcE5Tc",
-	"Jf8NAA==",
+	"3FrNbuM2EH4Vge2pkC17tyf1FKTbNkU3SesALRDkwEjjmFuJ5JJ0NoHhdy9ISZZEyfqxJcfpLTGH8/OR",
+	"31Cc4QYFLOaMAlUS+RskQHJGJZh/FiTmEfyV/qR/CRhVQJX+U8GL8niECdX/yWAFMTa/v3JAPpJKEPqE",
+	"ttuti0KQgSBcEUaRjy4cafQ6mS2HPX6BQCEtmugx1i+Zlnq5SQb9DeKCcRCKJM5dhQVrhCp4AoG2LrqS",
+	"F2FMaGHwkbEIMNWDubLvBSyRj77z8vi91Lh3k/sj4OuaCAiRf59NdrXp3M5DSW3ZxyURUl3jGGqAcZFg",
+	"Ud2AZdVIuQVVDwZTQpdMT45IAOniUGMIfb6609oVUVo9ugOpnAWIZxDIRc8gZLIM8+lsOtOCjAPFnCAf",
+	"fZzOpnPkIo7VyvjvpeudxOdtOBY43uqRJzDh6mCxXle9GuhXUJfFCUaVwDEoEBL596X9gzmPSGAme18k",
+	"s3ZR0/KUN0aKBvKN28jNYDCWURFLJdawfXDLe/zDbLbP3k7Os4iwNTa9gLF/CTSjYSQqMJQJwQWJiSLP",
+	"WhBeeMRCQP4SRxLSwIJMTRYacgtQLZmIsUpI8PEDciuc2LqdLGp49hiEoy2mVkIHC4Ffu5rFJbNEQSw7",
+	"2d/9klir8afiRhPe47mxg4VlhOmECys51C2V2aarFpsgOMziWHQvRxIkAjmGtREEDFVB0GOOVFgoQp+c",
+	"b0StHLqOH0Hs0zKXJSDs1G1nlxCWeB2pQzMM0HUs9yaYT3Qd3+rEItsyzG02mISo1TrPOFqDzOL8ugbx",
+	"mocJRrVa3aZJNI9YjyD/fj6buR9mswe3QzKoptwfkW+7SJmT7ZY0+BXgEERTev0tkTg2va4yNWnw/0xu",
+	"C1NGTbQNpief0txwktRbdeRCS9c7cbJEvMerN07HVa+S3FQP1hjZeZ8H7y5JVwNJFWUBbd1hLh2U0cnv",
+	"i5vrLMm4ziNb09DB0lErcAT+5iS+OKmO/QTFUk7uVoKtn1aHnCi2xvlkkUpP/iZqNbnOpE92ykT4EaJ0",
+	"7xp+eZupyag/NH7q/2FPqybiOvZ0+Uofht8ukurV3IFMhGjIb/8iZtntqC9o+y5JQ6DWhfynwmd3pPWH",
+	"qHgQj4BShy01MkTXrI547fiU5zWgUzw2/kfU28VfJl8P4FrZdwxyZ0G/Cu/a0enCt2NweVPCxVgJ8mLx",
+	"jYTN2ehzZdIhqYiEoxMtiW48wHZE64XY4WdcC2T9GDY2OAWq/dQLn6MOuBaIepBtNHwq5xsJO4AzwOn2",
+	"nhlXPdz6oXbE0fY+WFemWwdojjvXzppnHEuZXke7NGhuc/HG9kyPm/abNF9MwfIy93dfvH8W5U7Wj+pS",
+	"+7BKrgGr4jVQ8UNvkYlKFt2qb1hOUKYADb5MPwPwvEW6b6UKUi0V3RCAN5forLDCRPXBqc1a4ZzPYe7z",
+	"0FWZFLlIJy4IW7d4LtkCnuQ4ACfMxJ3GAqyFoxyqE5YjaNzJna8poRN+qLt8eHe1NwVvh2bKL0zErUtt",
+	"hFpWuVPR34ILhodLT0U9i/6WVydzqlvx38Zs/FasZXEIg7tQ2/pTdrTjvDxoovBgBpsPPt7c13XP7VPh",
+	"gMaDpaRnJ/uIzJY89yrfAzvUgReVaefbYEhCRKOhVnqA1QO282kxjI1Q4UrYfgla1M588x7DaBjZVZiu",
+	"CL2bLsP4yHV/Armom3gWfYbRUDqAfA2se7c0W5jDszsGi+yLZAgAKs+Lxww3/czQDxaS9wreZt4h6sq0",
+	"EUtQ85FrUBph86o68XstIuSjlVLc97z0SbUCqaYhAI8xn2KCtg/b/wYA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
