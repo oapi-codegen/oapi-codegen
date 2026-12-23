@@ -167,6 +167,8 @@ index 44f29a4..436a780 100644
 
 ## Usage
 
+`oapi-codegen` is schema-first: the OpenAPI document is the source of truth for the API contract, and `oapi-codegen` generates the Go types, client code, and server interfaces from it. Your application implements or calls those generated types and interfaces rather than defining the API contract in Go first.
+
 `oapi-codegen` is configured using a YAML configuration file, to simplify the number of flags that users need to remember, and to make reading the `go:generate` command less daunting.
 While some command line options are supported, they should be considered deprecated,
 we just maintain them for backward compatibility, but we're not extending
