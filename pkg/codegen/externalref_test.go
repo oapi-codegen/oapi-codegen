@@ -82,10 +82,10 @@ func TestEnsureExternalRefsInSchema(t *testing.T) {
 
 	t.Run("response headers", func(t *testing.T) {
 		defs := []ResponseDefinition{{Headers: []ResponseHeaderDefinition{
-			{Name: "X-Model", Schema: Schema{GoType: "Foo"}},
-			{Name: "X-Builtin", Schema: Schema{GoType: "string"}},
+			{SpecName: "X-Model", Schema: Schema{GoType: "Foo"}},
+			{SpecName: "X-Builtin", Schema: Schema{GoType: "string"}},
 			// A header $ref into a third document is already qualified.
-			{Name: "X-Third", Schema: Schema{GoType: "Bar", RefType: "externalRef1.Bar"}},
+			{SpecName: "X-Third", Schema: Schema{GoType: "Bar", RefType: "externalRef1.Bar"}},
 		}}}
 		ensureExternalRefsInResponseDefinitions(&defs, ref)
 		assert.Equal(t, pkg+".Foo", defs[0].Headers[0].Schema.TypeDecl())

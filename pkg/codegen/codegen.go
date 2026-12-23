@@ -171,6 +171,14 @@ func constructImportMapping(importMapping map[string]string) importMap {
 // the descriptions we've built up above from the schema objects.
 // opts defines
 func Generate(spec *openapi3.T, opts Configuration) (string, error) {
+	return generate(spec, opts, true)
+}
+
+// generate is Generate with the validation of the spec's text optional. The
+// tests of the encoders that write spec text into the generated source turn
+// it off, to show that the output is well-formed whatever the text is, and
+// not only for the text the validation lets through.
+func generate(spec *openapi3.T, opts Configuration, validate bool) (string, error) {
 	// Validate() already rejects these, but Generate is also called directly.
 	if _, err := opts.Compatibility.schemaMergingVersion(); err != nil {
 		return "", fmt.Errorf("invalid `compatibility` configuration: %w", err)
@@ -213,8 +221,10 @@ func Generate(spec *openapi3.T, opts Configuration) (string, error) {
 	// (names, media types, enum values, extension hints containing quotes,
 	// backticks, or control characters). Run after filtering/pruning so only
 	// values that will actually be emitted are considered.
-	if err := validateSpec(spec, allOfMergesUnions()); err != nil {
-		return "", err
+	if validate {
+		if err := validateSpec(spec, allOfMergesUnions()); err != nil {
+			return "", err
+		}
 	}
 	if opts.Generate.StdHTTPServer {
 		if err := ValidateStdHTTPPaths(spec); err != nil {

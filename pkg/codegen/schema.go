@@ -261,8 +261,8 @@ func (s Schema) TypeDecl() string {
 func (s *Schema) AddProperty(p Property) error {
 	// Scan all existing properties for a conflict
 	for _, e := range s.Properties {
-		if e.JsonFieldName == p.JsonFieldName && !PropertiesEqual(e, p) {
-			return fmt.Errorf("property '%s' already exists with a different type", e.JsonFieldName)
+		if e.SpecName == p.SpecName && !PropertiesEqual(e, p) {
+			return fmt.Errorf("property '%s' already exists with a different type", e.SpecName)
 		}
 	}
 	s.Properties = append(s.Properties, p)
@@ -274,16 +274,18 @@ func (s Schema) GetAdditionalTypeDefs() []TypeDefinition {
 }
 
 type Property struct {
-	Description   string
-	JsonFieldName string
-	Schema        Schema
-	Required      bool
-	Nullable      bool
-	ReadOnly      bool
-	WriteOnly     bool
-	NeedsFormTag  bool
-	Extensions    map[string]any
-	Deprecated    bool
+	Description string
+	// SpecName is the property's name as the spec has it. Templates read
+	// JsonFieldName instead.
+	SpecName     string
+	Schema       Schema
+	Required     bool
+	Nullable     bool
+	ReadOnly     bool
+	WriteOnly    bool
+	NeedsFormTag bool
+	Extensions   map[string]any
+	Deprecated   bool
 
 	// resolvedGoFieldName, when non-empty, is the Go field name
 	// resolvePropertyGoFieldNameCollisions gave this property because its own
@@ -293,6 +295,14 @@ type Property struct {
 }
 
 // GoFieldName returns the name of the struct field generated for p.
+// JsonFieldName returns the property's name for the templates, which write
+// it between the double quotes of a string literal: it is the contents of a
+// string literal whose value is the name (see goStringContent). Go code that
+// needs the name itself reads SpecName.
+func (p Property) JsonFieldName() string {
+	return goStringContent(p.SpecName)
+}
+
 func (p Property) GoFieldName() string {
 	if p.resolvedGoFieldName != "" {
 		return p.resolvedGoFieldName
@@ -314,7 +324,7 @@ func (p Property) hasExplicitGoFieldName() bool {
 // derivedGoFieldName returns the field name p gets from its JSON name or its
 // x-go-name, before any collision with a sibling is resolved.
 func (p Property) derivedGoFieldName() string {
-	return goFieldName(p.JsonFieldName, p.Extensions)
+	return goFieldName(p.SpecName, p.Extensions)
 }
 
 func (p Property) GoTypeDef() string {
@@ -541,7 +551,7 @@ func (t TypeDefinition) DocComment() string {
 	if t.Schema.Description != "" {
 		comment = StringWithTypeNameToGoComment(t.Schema.Description, t.TypeName)
 	} else {
-		comment = fmt.Sprintf("// %s defines model for %s.", t.TypeName, t.JsonName)
+		comment = fmt.Sprintf("// %s defines model for %s.", t.TypeName, goCommentText(t.JsonName))
 	}
 	if dc := t.DeprecationComment(); dc != "" {
 		comment += "\n//\n" + dc
@@ -630,10 +640,29 @@ func (d *Discriminator) IsString() bool {
 	return d.ValueType == "" || d.ValueType == openapi3.TypeString
 }
 
-// literal renders a mapping value as a literal of the discriminator's type,
-// valid in both JSON and Go. A value that doesn't parse as that type stays a
-// string, which is what every discriminator used to be.
+// literal renders a mapping value as a Go literal of the discriminator's
+// type. A value that doesn't parse as that type stays a string, which is
+// what every discriminator used to be.
 func (d *Discriminator) literal(value string) string {
+	if d.isTypedLiteral(value) {
+		return value
+	}
+	return strconv.Quote(value)
+}
+
+// jsonLiteral renders a mapping value as literal does, but as JSON in a raw
+// Go string literal: a boolean or a number is written as it is in both, and
+// a string is escaped differently.
+func (d *Discriminator) jsonLiteral(value string) string {
+	if d.isTypedLiteral(value) {
+		return value
+	}
+	return jsonString(value)
+}
+
+// isTypedLiteral reports whether a mapping value is, as it is written, a
+// literal of the discriminator's boolean, integer or number type.
+func (d *Discriminator) isTypedLiteral(value string) bool {
 	var ok bool
 	switch d.ValueType {
 	case openapi3.TypeBoolean:
@@ -645,14 +674,11 @@ func (d *Discriminator) literal(value string) string {
 		_, err := strconv.ParseFloat(value, 64)
 		ok = err == nil
 	}
-	if ok {
-		return value
-	}
-	return strconv.Quote(value)
+	return ok
 }
 
 func (d *Discriminator) JSONTag() string {
-	return fmt.Sprintf("`json:\"%s\"`", d.Property)
+	return structTag(map[string]string{"json": structTagValue(d.Property)})
 }
 
 // DiscriminatorStamp describes how the generated From*/Merge* union helpers
@@ -678,9 +704,8 @@ type DiscriminatorStamp struct {
 	// JSON property name, when it declares one; nil when it doesn't.
 	Property *Property
 	// JSONPatch is the JSON object literal merged into the union data,
-	// e.g. {"code":"resource_exists"}. Safe to embed in a backtick string
-	// literal: spec validation rejects discriminator property names and
-	// mapping keys containing quotes, backticks or control characters.
+	// e.g. {"code":"resource_exists"}, written for a raw (back-quoted) Go
+	// string literal (see jsonString).
 	JSONPatch string
 }
 
@@ -723,11 +748,11 @@ func (s Schema) DiscriminatorStampFor(element UnionElement) *DiscriminatorStamp 
 	}
 	stamp.Value = values[len(values)-1]
 	stamp.Literal = d.literal(stamp.Value)
-	stamp.JSONPatch = fmt.Sprintf(`{"%s":%s}`, d.Property, stamp.Literal)
+	stamp.JSONPatch = fmt.Sprintf(`{%s:%s}`, jsonString(d.Property), d.jsonLiteral(stamp.Value))
 	// Match by JSON property name: the discriminator is a JSON-level
 	// concept, and the Go field may be renamed via x-go-name.
 	for i := range s.Properties {
-		if s.Properties[i].JsonFieldName == d.Property {
+		if s.Properties[i].SpecName == d.Property {
 			stamp.Property = &s.Properties[i]
 		}
 	}
@@ -737,7 +762,10 @@ func (s Schema) DiscriminatorStampFor(element UnionElement) *DiscriminatorStamp 
 // DiscriminatorCase is one arm of a union's ValueByDiscriminator() switch: a
 // discriminator value and the As* helper it dispatches to.
 type DiscriminatorCase struct {
-	// Value is the discriminator value that selects this element, e.g. "GitDiffFile".
+	// Value is the discriminator value that selects this element, as the
+	// template writes it in the case: the contents of a string literal, e.g.
+	// GitDiffFile (see goStringContent), or, for a discriminator compared as
+	// a number (see Discriminator.SwitchType), a number literal.
 	Value string
 	// Method is the union element method suffix, e.g. "ExternalRef0GitDiffFile",
 	// so the generated call is t.As<Method>().
@@ -772,6 +800,10 @@ func (s Schema) DiscriminatorCases() []DiscriminatorCase {
 			if slices.Contains(cases, DiscriminatorCase{Value: value, Method: el.Method()}) {
 				continue
 			}
+		} else {
+			// A value compared as text: the template writes it between
+			// the double quotes of a string literal.
+			value = goStringContent(value)
 		}
 		cases = append(cases, DiscriminatorCase{Value: value, Method: el.Method()})
 	}
@@ -835,7 +867,7 @@ func (u UnionElement) Method() string {
 }
 
 func PropertiesEqual(a, b Property) bool {
-	return a.JsonFieldName == b.JsonFieldName && a.Schema.TypeDecl() == b.Schema.TypeDecl() && a.Required == b.Required
+	return a.SpecName == b.SpecName && a.Schema.TypeDecl() == b.Schema.TypeDecl() && a.Required == b.Required
 }
 
 // schemaIsNullable reports whether an OpenAPI schema represents a nullable
@@ -1457,11 +1489,10 @@ func generateGoSchema(ctx genContext, sref *openapi3.SchemaRef, path []string) (
 
 		// check if there is an x-go-type extension next to the $ref and use that over the overrided type.
 		if extension, ok := sref.Extensions[extPropGoType]; ok {
-			var ok bool
-			refType, ok = extension.(string)
-			if !ok {
-				return Schema{}, fmt.Errorf("error turning '%s: %v' into string",
-					extPropGoType, extension)
+			var err error
+			refType, err = extGoType(extension)
+			if err != nil {
+				return Schema{}, fmt.Errorf("invalid value for %q: %w", extPropGoType, err)
 			}
 		} else {
 			// Convert the reference path to Go type
@@ -1492,7 +1523,7 @@ func generateGoSchema(ctx genContext, sref *openapi3.SchemaRef, path []string) (
 	// schema with the provided type. This must be checked before AllOf so
 	// that an override on the outer schema wins over allOf composition.
 	if extension, ok := extensions[extPropGoType]; ok {
-		typeName, err := extTypeName(extension)
+		typeName, err := extGoType(extension)
 		if err != nil {
 			return outSchema, fmt.Errorf("invalid value for %q: %w", extPropGoType, err)
 		}
@@ -1545,7 +1576,7 @@ func generateGoSchema(ctx genContext, sref *openapi3.SchemaRef, path []string) (
 		if len(path) > 1 {
 			var typeName string
 			if extension, ok := schema.Extensions[extGoTypeName]; ok {
-				tn, err := extString(extension)
+				tn, err := extTypeName(extension)
 				if err != nil {
 					return outSchema, fmt.Errorf("invalid value for %q: %w", extGoTypeName, err)
 				}
@@ -1682,15 +1713,15 @@ func generateGoSchema(ctx genContext, sref *openapi3.SchemaRef, path []string) (
 				}
 
 				prop := Property{
-					JsonFieldName: pName,
-					Schema:        pSchema,
-					Required:      required,
-					Description:   description,
-					Nullable:      schemaIsNullable(p.Value),
-					ReadOnly:      p.Value.ReadOnly,
-					WriteOnly:     p.Value.WriteOnly,
-					Extensions:    combinedSchemaExtensions(p),
-					Deprecated:    p.Value.Deprecated,
+					SpecName:    pName,
+					Schema:      pSchema,
+					Required:    required,
+					Description: description,
+					Nullable:    schemaIsNullable(p.Value),
+					ReadOnly:    p.Value.ReadOnly,
+					WriteOnly:   p.Value.WriteOnly,
+					Extensions:  combinedSchemaExtensions(p),
+					Deprecated:  p.Value.Deprecated,
 				}
 				outSchema.Properties = append(outSchema.Properties, prop)
 				if len(pSchema.AdditionalTypes) > 0 {
@@ -1872,7 +1903,7 @@ func generateGoSchema(ctx genContext, sref *openapi3.SchemaRef, path []string) (
 			// cause conflicts - see https://github.com/oapi-codegen/oapi-codegen/issues/832
 			var typeName string
 			if extension, ok := extensions[extGoTypeName]; ok {
-				typeName, err = extString(extension)
+				typeName, err = extTypeName(extension)
 				if err != nil {
 					return outSchema, fmt.Errorf("invalid value for %q: %w", extGoTypeName, err)
 				}
@@ -2104,14 +2135,7 @@ func GenFieldsFromProperties(props []Property) []string {
 
 		field += fmt.Sprintf("    %s %s", goFieldName, p.GoTypeDef())
 
-		fieldTags := structFieldTags(p)
-		// Convert the fieldTags map into Go field annotations.
-		keys := SortedMapKeys(fieldTags)
-		tags := make([]string, len(keys))
-		for i, k := range keys {
-			tags[i] = fmt.Sprintf(`%s:"%s"`, k, fieldTags[k])
-		}
-		field += "`" + strings.Join(tags, " ") + "`"
+		field += structTag(structFieldTags(p))
 		fields = append(fields, field)
 	}
 	return fields
@@ -2159,7 +2183,7 @@ func resolvePropertyGoFieldNameCollisions(schema *Schema, path []string) error {
 	describe := func(name string, members []int) string {
 		var parts []string
 		for _, i := range members {
-			parts = append(parts, fmt.Sprintf("property '%s'", schema.Properties[i].JsonFieldName))
+			parts = append(parts, fmt.Sprintf("property '%s'", schema.Properties[i].SpecName))
 		}
 		if name == additionalPropertiesFieldName && schema.HasAdditionalProperties {
 			parts = append(parts, "the field holding additional properties")
@@ -2200,14 +2224,14 @@ func resolvePropertyGoFieldNameCollisions(schema *Schema, path []string) error {
 
 		keys := make([]string, 0, len(derived))
 		for _, i := range derived {
-			keys = append(keys, schema.Properties[i].JsonFieldName)
+			keys = append(keys, schema.Properties[i].SpecName)
 		}
 		tokens := assignScopeTokens(keys)
 		for _, i := range derived {
 			p := &schema.Properties[i]
 			// The token is "h" and then the hash, which reads better as a
 			// prefix than it does after the separator.
-			p.resolvedGoFieldName = name + "_" + strings.TrimPrefix(tokens[p.JsonFieldName], "h")
+			p.resolvedGoFieldName = name + "_" + strings.TrimPrefix(tokens[p.SpecName], "h")
 		}
 	}
 
@@ -2219,7 +2243,7 @@ func resolvePropertyGoFieldNameCollisions(schema *Schema, path []string) error {
 		if name == "_" {
 			continue
 		}
-		desc := fmt.Sprintf("property '%s'", p.JsonFieldName)
+		desc := fmt.Sprintf("property '%s'", p.SpecName)
 		if other, found := taken[name]; found {
 			return fmt.Errorf("%s: %s and %s would both be the Go field '%s'; please use x-go-name to rename one of them",
 				where, other, desc, name)
@@ -2277,7 +2301,7 @@ func structFieldTags(p Property) map[string]string {
 	}
 
 	fieldTags := schemaFieldTagGenerator().generateTagsMap(StructTagInfo{
-		FieldName:    p.JsonFieldName,
+		FieldName:    p.SpecName,
 		IsOptional:   !p.Required,
 		OmitEmpty:    omitEmpty,
 		OmitZero:     omitZero,

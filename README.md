@@ -1648,6 +1648,9 @@ You can specify, through your configuration file, the `output-options.user-templ
 > [!NOTE]
 > Filenames given to the `user-templates` configuration must **exactly** match the filename that `oapi-codegen` is looking for
 
+> [!NOTE]
+> The names and other text from your spec that a template reads, such as `.ParamName`, `.JsonFieldName`, `.Style`, `.SchemaType`, `.SchemaFormat` and a response header's `.Name`, are already escaped for use between double quotes. Write `"{{.ParamName}}"`, as the inbuilt templates do. Do not also pipe these values through `toGoString` or `printf "%q"`: that escapes a name with a backslash in it a second time.
+
 ### Local paths
 
 Within your configuration file, you can specify relative or absolute paths to a file to reference for the template, such as:

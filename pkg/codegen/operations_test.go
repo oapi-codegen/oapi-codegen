@@ -761,26 +761,26 @@ func TestRequestBodyDefinition_GenerateFunctionComment(t *testing.T) {
 func TestJsonTag(t *testing.T) {
 	t.Run("required param with no extra tags", func(t *testing.T) {
 		pd := ParameterDefinition{
-			ParamName: "foo",
-			Required:  true,
-			Spec:      &openapi3.Parameter{},
+			SpecName: "foo",
+			Required: true,
+			Spec:     &openapi3.Parameter{},
 		}
 		assert.Equal(t, "`json:\"foo\"`", pd.JsonTag())
 	})
 
 	t.Run("optional param with no extra tags", func(t *testing.T) {
 		pd := ParameterDefinition{
-			ParamName: "foo",
-			Required:  false,
-			Spec:      &openapi3.Parameter{},
+			SpecName: "foo",
+			Required: false,
+			Spec:     &openapi3.Parameter{},
 		}
 		assert.Equal(t, "`json:\"foo,omitempty\"`", pd.JsonTag())
 	})
 
 	t.Run("extra tags at parameter level", func(t *testing.T) {
 		pd := ParameterDefinition{
-			ParamName: "foo",
-			Required:  true,
+			SpecName: "foo",
+			Required: true,
 			Spec: &openapi3.Parameter{
 				Extensions: map[string]any{
 					"x-oapi-codegen-extra-tags": map[string]any{
@@ -795,8 +795,8 @@ func TestJsonTag(t *testing.T) {
 
 	t.Run("extra tags at schema level", func(t *testing.T) {
 		pd := ParameterDefinition{
-			ParamName: "foo",
-			Required:  true,
+			SpecName: "foo",
+			Required: true,
 			Spec: &openapi3.Parameter{
 				Schema: &openapi3.SchemaRef{
 					Value: &openapi3.Schema{
@@ -814,8 +814,8 @@ func TestJsonTag(t *testing.T) {
 
 	t.Run("parameter level takes precedence over schema level", func(t *testing.T) {
 		pd := ParameterDefinition{
-			ParamName: "foo",
-			Required:  true,
+			SpecName: "foo",
+			Required: true,
 			Spec: &openapi3.Parameter{
 				Extensions: map[string]any{
 					"x-oapi-codegen-extra-tags": map[string]any{
@@ -925,7 +925,7 @@ func TestNewInitiatorTemplateDataRejectsPathParams(t *testing.T) {
 	_, err := NewInitiatorTemplateData("Webhook", []OperationDefinition{
 		{
 			OperationId: "PetUpdated",
-			PathParams:  []ParameterDefinition{{ParamName: "petId"}},
+			PathParams:  []ParameterDefinition{{SpecName: "petId"}},
 		},
 	})
 	require.ErrorContains(t, err, "path parameters")

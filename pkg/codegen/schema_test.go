@@ -1235,7 +1235,7 @@ func TestParameterDefinitionSchemaType(t *testing.T) {
 func fieldNames(schema Schema) map[string]string {
 	names := make(map[string]string, len(schema.Properties))
 	for _, p := range schema.Properties {
-		names[p.JsonFieldName] = p.GoFieldName()
+		names[p.SpecName] = p.GoFieldName()
 	}
 	return names
 }
@@ -1244,7 +1244,7 @@ func fieldNames(schema Schema) map[string]string {
 func stringProps(jsonNames ...string) []Property {
 	var props []Property
 	for _, name := range jsonNames {
-		props = append(props, Property{JsonFieldName: name, Schema: Schema{GoType: "string"}, Required: true})
+		props = append(props, Property{SpecName: name, Schema: Schema{GoType: "string"}, Required: true})
 	}
 	return props
 }
