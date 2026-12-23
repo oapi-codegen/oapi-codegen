@@ -85,7 +85,8 @@ func TestConfigurationWarningsStrictWithoutServer(t *testing.T) {
 		PackageName: "api",
 		Generate:    GenerateOptions{Strict: true, Models: true},
 	}
-	assert.Contains(t, cfg.Warnings()["strict-server"], "server")
+	// a shared package can use this on purpose: its component responses are emitted
+	assert.Contains(t, cfg.Warnings()["strict-server"], "`components/responses`")
 
 	cfg.Generate.ChiServer = true
 	assert.NotContains(t, cfg.Warnings(), "strict-server")

@@ -186,10 +186,12 @@ func (o Configuration) Warnings() map[string]string {
 	// `strict-server` wraps the typed handler interface that a server
 	// generator (chi-server, echo-server, ...) emits. The strict templates
 	// are selected from this config's own server flags, so a sibling config's
-	// server output cannot supply the wrapper: without a server generator in
-	// the same config, this config emits no strict code at all.
+	// server output cannot supply the wrapper. Without a server generator in
+	// the same config, only the strict types of `components/responses` are
+	// emitted. A config for a shared package can want exactly that, so we warn
+	// rather than error.
 	if o.Generate.Strict && !o.Generate.AnyServerGenerator() {
-		warnings["strict-server"] = "the `strict-server` generator is set without a server generator. The strict wrapper adapts the interface a server generator declares, so this config emits no strict code at all. Set one of the server generators (for example `chi-server`) in the same config as `strict-server`."
+		warnings["strict-server"] = "the `strict-server` generator is set without a server generator. This config emits the strict types of `components/responses`, but no strict server interface or handler. If it only provides shared responses to other packages, you can ignore this warning. Otherwise, set one of the server generators (for example `chi-server`) in the same config as `strict-server`."
 	}
 
 	return warnings
@@ -229,7 +231,7 @@ type GenerateOptions struct {
 	StdHTTPServer bool `yaml:"std-http-server,omitempty"`
 	// Strict specifies whether to generate strict server wrapper. Requires a
 	// server generator (chi-server, echo-server, ...) in the same config;
-	// without one, no strict code is emitted.
+	// without one, only the strict types of `components/responses` are emitted.
 	Strict bool `yaml:"strict-server,omitempty"`
 	// Client specifies whether to generate client boilerplate. The emitted
 	// code references schema types, so pair it with `models` in this config

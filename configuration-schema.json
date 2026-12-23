@@ -51,7 +51,7 @@
         },
         "strict-server": {
           "type": "boolean",
-          "description": "Strict specifies whether to generate strict server wrapper. Requires a server generator (chi-server, echo-server, ...) in the same config; without one, no strict code is emitted."
+          "description": "Strict specifies whether to generate strict server wrapper. Requires a server generator (chi-server, echo-server, ...) in the same config; without one, only the strict types of `components/responses` are emitted."
         },
         "client": {
           "type": "boolean",
