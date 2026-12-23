@@ -366,7 +366,13 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		// If this is a reference to a predefined type, simply use the reference
 		// name as the type. $ref: "#/components/schemas/custom_type" becomes
 		// "CustomType".
-		if IsGoTypeReference(paramOrRef.Ref) {
+		//
+		// A pass-through parameter (non-JSON content) is read as a plain string
+		// from the request, so it keeps the string type the templates assign
+		// from. Naming it after the component made the generated server assign
+		// a string to the named type and the client pass the named type where a
+		// string is expected, so it did not compile (issue #2731).
+		if IsGoTypeReference(paramOrRef.Ref) && !isPassThroughParameter(param) {
 			goType, err := RefPathToGoType(paramOrRef.Ref)
 			if err != nil {
 				return nil, fmt.Errorf("error dereferencing (%s) for param (%s): %s",
@@ -377,6 +383,23 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		outParams = append(outParams, pd)
 	}
 	return outParams, nil
+}
+
+// isPassThroughParameter reports whether the parameter carries a non-JSON
+// `content` and is therefore read as an opaque string rather than decoded.
+func isPassThroughParameter(param *openapi3.Parameter) bool {
+	if param == nil {
+		return false
+	}
+	if len(param.Content) > 1 {
+		return true
+	}
+	if len(param.Content) == 1 {
+		for mediaType := range param.Content {
+			return !util.IsMediaTypeJson(mediaType)
+		}
+	}
+	return false
 }
 
 // paramNeedsHoisting reports whether a parameter's schema produces a named
