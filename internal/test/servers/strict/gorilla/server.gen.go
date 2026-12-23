@@ -350,7 +350,7 @@ func (siw *ServerInterfaceWrapper) HeadersExample(w http.ResponseWriter, r *http
 		params.Header1 = Header1
 
 	} else {
-		err := fmt.Errorf("Header parameter header1 is required, but not found")
+		err := fmt.Errorf("header parameter header1 is required, but not found")
 		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "header1", Err: err})
 		return
 	}
