@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
+
+	"github.com/oapi-codegen/oapi-codegen/v2/pkg/util"
 )
 
 // Schema describes an OpenAPI schema, with lots of helper fields to use in the
@@ -2179,7 +2181,7 @@ func resolvePropertyGoFieldNameCollisions(schema *Schema, path []string) error {
 			// derives nothing, and the field would be generated as an
 			// embedded one that encoding/json ignores.
 			return fmt.Errorf("%s: property '%s' derives an empty Go field name; please use x-go-name to give it one",
-				where, p.JsonFieldName)
+				where, p.SpecName)
 		}
 		if name == "_" {
 			// A struct may declare any number of blank fields.
@@ -2380,8 +2382,8 @@ func paramToGoType(param *openapi3.Parameter, path []string) (Schema, error) {
 		return GenerateGoSchema(param.Schema, path)
 	}
 
-	// At this point, we have a content type. We know how to deal with
-	// application/json, but if multiple formats are present, we can't do anything,
+	// At this point, we have a content type. We know how to deal with JSON
+	// media types, but if multiple formats are present, we can't do anything,
 	// so we'll return the parameter as a string, not bothering to decode it.
 	if len(param.Content) > 1 {
 		return Schema{
@@ -2390,18 +2392,26 @@ func paramToGoType(param *openapi3.Parameter, path []string) (Schema, error) {
 		}, nil
 	}
 
-	// Otherwise, look for application/json in there
-	mt, found := param.Content["application/json"]
-	if !found {
-		// If we don't have json, it's a string
-		return Schema{
-			GoType:      "string",
-			Description: StringToGoComment(param.Description),
-		}, nil
+	// Otherwise, look for a JSON media type. Parameter decoding treats every
+	// JSON media type as JSON (application/json and +json suffixes such as
+	// application/vnd.api+json), so type generation must do the same.
+	for mediaType, mt := range param.Content {
+		if !util.IsMediaTypeJson(mediaType) {
+			// If we don't have json, it's a string
+			return Schema{
+				GoType:      "string",
+				Description: StringToGoComment(param.Description),
+			}, nil
+		}
+		// For json, we go through the standard schema mechanism
+		return GenerateGoSchema(mt.Schema, path)
 	}
 
-	// For json, we go through the standard schema mechanism
-	return GenerateGoSchema(mt.Schema, path)
+	// Content is present but empty.
+	return Schema{
+		GoType:      "string",
+		Description: StringToGoComment(param.Description),
+	}, nil
 }
 
 // setSkipOptionalPointerForContainerType ensures that the "optional pointer" is skipped on container types (such as a slice or a map).

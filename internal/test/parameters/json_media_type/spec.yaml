@@ -1,0 +1,111 @@
+# Issue #2732: parameters whose content is a JSON media type other than
+# application/json must use the schema's Go type, matching server JSON decoding.
+openapi: 3.0.3
+info:
+  title: parameters/json_media_type
+  version: "1"
+paths:
+  /search:
+    get:
+      operationId: search
+      parameters:
+        - name: filter
+          in: query
+          required: true
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+        - name: jsonFilter
+          in: query
+          required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+        - name: patch
+          in: query
+          required: false
+          content:
+            application/json-patch+json:
+              schema:
+                type: object
+                properties:
+                  op: { type: string }
+        - name: plain
+          in: query
+          required: false
+          content:
+            text/plain:
+              schema:
+                type: string
+      responses:
+        "204": { description: OK }
+  /headers:
+    get:
+      operationId: searchHeaders
+      parameters:
+        - name: X-Filter
+          in: header
+          required: true
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+      responses:
+        "204": { description: OK }
+  /cookies:
+    get:
+      operationId: searchCookies
+      parameters:
+        - name: filter
+          in: cookie
+          required: true
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+      responses:
+        "204": { description: OK }
+  /objects/{filter}:
+    get:
+      operationId: searchPath
+      parameters:
+        - name: filter
+          in: path
+          required: true
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+      responses:
+        "204": { description: OK }
+  /components:
+    get:
+      operationId: searchComponent
+      parameters:
+        - $ref: "#/components/parameters/VendorFilter"
+      responses:
+        "204": { description: OK }
+components:
+  parameters:
+    VendorFilter:
+      name: filter
+      in: query
+      required: true
+      content:
+        application/vnd.api+json:
+          schema:
+            type: object
+            properties:
+              name: { type: string }
