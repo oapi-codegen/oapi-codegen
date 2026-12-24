@@ -15,6 +15,7 @@ import (
 
 	client "github.com/oapi-codegen/oapi-codegen/v2/internal/test/servers/strict/custommarshal/client"
 	ext "github.com/oapi-codegen/oapi-codegen/v2/internal/test/servers/strict/custommarshal/ext"
+	"github.com/oapi-codegen/oapi-codegen/v2/internal/test/servers/strict/custommarshal/types"
 )
 
 // respond runs visit and returns the response it wrote.
@@ -72,6 +73,12 @@ func TestClientReadsJSONResponse(t *testing.T) {
 			visit: GetUUID200JSONResponse(id).VisitGetUUIDResponse,
 			read:  read(client.ParseGetUUIDResponse, client.GetUUIDResponse.GetJSON200),
 			want:  &id,
+		},
+		{
+			name:  "generic x-go-type",
+			visit: GetGeneric200JSONResponse{V: "x"}.VisitGetGenericResponse,
+			read:  read(client.ParseGetGenericResponse, client.GetGenericResponse.GetJSON200),
+			want:  &types.Box[string]{V: "x"},
 		},
 		{
 			name:  "json.RawMessage",
