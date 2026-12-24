@@ -9,7 +9,7 @@ import (
 
 // Translate converts target, written in the previous JSONPath dialect, to an
 // RFC 9535 JSONPath expression. See the package documentation for the rules
-// and their limits.
+// and their limits, and NewParser for parsing the result.
 func Translate(target string) (string, error) {
 	p := &parser{in: target}
 	root := "$"
@@ -878,16 +878,21 @@ func emitComparison(c cmpExpr) (string, error) {
 	return p + "[?" + s + " " + c.op + " " + o + "]", nil
 }
 
-// emitMatch emits X =~ /re/ as search(X, 're'), nesting it in a filter when X
-// selects several nodes through a wildcard.
+// emitMatch emits X =~ /re/ as search(X, 're'), or as anchoredSearch when re
+// has anchors, nesting it in a filter when X selects several nodes through a
+// wildcard.
 func emitMatch(m matchExpr) (string, error) {
+	fn := "search"
+	if hasAnchor(m.re) {
+		fn = anchoredSearch
+	}
 	re := quoteString(m.re)
 	if singular(m.q.segs) {
 		q, err := emitQuery(m.q)
 		if err != nil {
 			return "", err
 		}
-		return "search(" + q + ", " + re + ")", nil
+		return fn + "(" + q + ", " + re + ")", nil
 	}
 	prefix, suffix, ok := splitAtWildcard(m.q)
 	if !ok {
@@ -901,5 +906,5 @@ func emitMatch(m matchExpr) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return p + "[?search(" + s + ", " + re + ")]", nil
+	return p + "[?" + fn + "(" + s + ", " + re + ")]", nil
 }

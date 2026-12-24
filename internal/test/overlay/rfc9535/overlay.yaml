@@ -54,7 +54,7 @@ actions:
     description: Remove operations tagged internal
     remove: true
 
-  - target: $.paths.*[?search(@.operationId, '^debug')]
+  - target: $.paths.*[?match(@.operationId, 'debug.*')]
     description: Remove debugging operations
     remove: true
 
