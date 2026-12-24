@@ -16,7 +16,7 @@ type Unimplemented struct{}
 var _ ServerInterface = Unimplemented{}
 
 func (Unimplemented) GetWidget(w http.ResponseWriter, _ *http.Request, id string, params GetWidgetParams) {
-	fmt.Fprintf(w, "%s:%d", id, params.Limit)
+	_, _ = fmt.Fprintf(w, "%s:%d", id, params.Limit)
 }
 
 func TestCustomUnimplemented(t *testing.T) {
