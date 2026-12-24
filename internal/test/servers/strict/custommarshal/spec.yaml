@@ -115,6 +115,85 @@ paths:
       responses:
         "200":
           $ref: "./ext.yaml#/components/responses/Local"
+  # A response with headers, or without a fixed status code, holds its body in
+  # a Body field of the schema's Go type, which keeps that type's methods.
+  /headers-time:
+    get:
+      operationId: getHeadersTime
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-Trace:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: string
+                format: date-time
+  /default-time:
+    get:
+      operationId: getDefaultTime
+      responses:
+        default:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: date-time
+  # An instantiated generic x-go-type.
+  /generic:
+    get:
+      operationId: getGeneric
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                x-go-type: types.Box[string]
+                x-go-type-import:
+                  path: github.com/oapi-codegen/oapi-codegen/v2/internal/test/servers/strict/custommarshal/types
+  # A []byte type with a MarshalJSON: without it, the body is base64 encoded.
+  /raw:
+    get:
+      operationId: getRaw
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                x-go-type: json.RawMessage
+  # A $ref to a schema that is itself an alias of a type with a marshaler.
+  /ref-day:
+    get:
+      operationId: getRefDay
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Day"
+  # A second JSON media type has a response type and a visitor of its own.
+  /problem:
+    get:
+      operationId: getProblem
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: date
+            application/problem+json:
+              schema:
+                type: string
+                format: date
   # The response types of these three are given a MarshalJSON or a MarshalText
   # by hand-written code, which must keep being used.
   /overridden-model:
@@ -174,6 +253,9 @@ components:
           type: string
         bar:
           type: integer
+    Day:
+      type: string
+      format: date
     Pet:
       type: object
       required: [name]

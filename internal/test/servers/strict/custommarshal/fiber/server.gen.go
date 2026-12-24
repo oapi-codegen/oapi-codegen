@@ -13,8 +13,12 @@ import (
 	"github.com/gofiber/fiber/v2"
 	externalRef0 "github.com/oapi-codegen/oapi-codegen/v2/internal/test/servers/strict/custommarshal/ext"
 	"github.com/oapi-codegen/oapi-codegen/v2/internal/test/servers/strict/custommarshal/types"
+	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Day defines model for Day.
+type Day = openapi_types.Date
 
 // Dog defines model for Dog.
 type Dog struct {
@@ -50,6 +54,9 @@ type ServerInterface interface {
 	// (GET /date)
 	GetDate(c *fiber.Ctx) error
 
+	// (GET /default-time)
+	GetDefaultTime(c *fiber.Ctx) error
+
 	// (GET /event)
 	GetEvent(c *fiber.Ctx) error
 
@@ -64,6 +71,12 @@ type ServerInterface interface {
 
 	// (GET /ext-when)
 	GetExtWhen(c *fiber.Ctx) error
+
+	// (GET /generic)
+	GetGeneric(c *fiber.Ctx) error
+
+	// (GET /headers-time)
+	GetHeadersTime(c *fiber.Ctx) error
 
 	// (GET /local-when)
 	GetLocalWhen(c *fiber.Ctx) error
@@ -83,8 +96,17 @@ type ServerInterface interface {
 	// (GET /pet)
 	GetPet(c *fiber.Ctx) error
 
+	// (GET /problem)
+	GetProblem(c *fiber.Ctx) error
+
 	// (GET /ptr-event)
 	GetPtrEvent(c *fiber.Ctx) error
+
+	// (GET /raw)
+	GetRaw(c *fiber.Ctx) error
+
+	// (GET /ref-day)
+	GetRefDay(c *fiber.Ctx) error
 
 	// (GET /time)
 	GetTime(c *fiber.Ctx) error
@@ -112,6 +134,24 @@ func (siw *ServerInterfaceWrapper) GetDate(c *fiber.Ctx) error {
 
 	handler := func(c *fiber.Ctx) error {
 		return siw.Handler.GetDate(c)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c *fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// GetDefaultTime operation middleware
+func (siw *ServerInterfaceWrapper) GetDefaultTime(c *fiber.Ctx) error {
+
+	handler := func(c *fiber.Ctx) error {
+		return siw.Handler.GetDefaultTime(c)
 	}
 
 	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
@@ -202,6 +242,42 @@ func (siw *ServerInterfaceWrapper) GetExtWhen(c *fiber.Ctx) error {
 
 	handler := func(c *fiber.Ctx) error {
 		return siw.Handler.GetExtWhen(c)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c *fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// GetGeneric operation middleware
+func (siw *ServerInterfaceWrapper) GetGeneric(c *fiber.Ctx) error {
+
+	handler := func(c *fiber.Ctx) error {
+		return siw.Handler.GetGeneric(c)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c *fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// GetHeadersTime operation middleware
+func (siw *ServerInterfaceWrapper) GetHeadersTime(c *fiber.Ctx) error {
+
+	handler := func(c *fiber.Ctx) error {
+		return siw.Handler.GetHeadersTime(c)
 	}
 
 	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
@@ -323,11 +399,65 @@ func (siw *ServerInterfaceWrapper) GetPet(c *fiber.Ctx) error {
 	return handler(c)
 }
 
+// GetProblem operation middleware
+func (siw *ServerInterfaceWrapper) GetProblem(c *fiber.Ctx) error {
+
+	handler := func(c *fiber.Ctx) error {
+		return siw.Handler.GetProblem(c)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c *fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
 // GetPtrEvent operation middleware
 func (siw *ServerInterfaceWrapper) GetPtrEvent(c *fiber.Ctx) error {
 
 	handler := func(c *fiber.Ctx) error {
 		return siw.Handler.GetPtrEvent(c)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c *fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// GetRaw operation middleware
+func (siw *ServerInterfaceWrapper) GetRaw(c *fiber.Ctx) error {
+
+	handler := func(c *fiber.Ctx) error {
+		return siw.Handler.GetRaw(c)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c *fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// GetRefDay operation middleware
+func (siw *ServerInterfaceWrapper) GetRefDay(c *fiber.Ctx) error {
+
+	handler := func(c *fiber.Ctx) error {
+		return siw.Handler.GetRefDay(c)
 	}
 
 	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
@@ -424,6 +554,18 @@ func RegisterHandlersWithOptions(router fiber.Router, si ServerInterface, option
 
 	router.Get(options.BaseURL+"/ext-local", wrapper.GetExtLocal)
 
+	router.Get(options.BaseURL+"/headers-time", wrapper.GetHeadersTime)
+
+	router.Get(options.BaseURL+"/default-time", wrapper.GetDefaultTime)
+
+	router.Get(options.BaseURL+"/generic", wrapper.GetGeneric)
+
+	router.Get(options.BaseURL+"/raw", wrapper.GetRaw)
+
+	router.Get(options.BaseURL+"/ref-day", wrapper.GetRefDay)
+
+	router.Get(options.BaseURL+"/problem", wrapper.GetProblem)
+
 	router.Get(options.BaseURL+"/overridden-model", wrapper.GetOverriddenModel)
 
 	router.Get(options.BaseURL+"/overridden-json", wrapper.GetOverriddenJSON)
@@ -462,6 +604,25 @@ func (response GetDate200JSONResponse) VisitGetDateResponse(ctx *fiber.Ctx) erro
 		}
 	}
 	return ctx.JSON(body)
+}
+
+type GetDefaultTimeRequestObject struct {
+}
+
+type GetDefaultTimeResponseObject interface {
+	VisitGetDefaultTimeResponse(ctx *fiber.Ctx) error
+}
+
+type GetDefaultTimedefaultJSONResponse struct {
+	Body       time.Time
+	StatusCode int
+}
+
+func (response GetDefaultTimedefaultJSONResponse) VisitGetDefaultTimeResponse(ctx *fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/json")
+	ctx.Status(response.StatusCode)
+
+	return ctx.JSON(&response.Body)
 }
 
 type GetEventRequestObject struct {
@@ -586,6 +747,68 @@ func (response GetExtWhen200JSONResponse) VisitGetExtWhenResponse(ctx *fiber.Ctx
 		}
 	}
 	return ctx.JSON(body)
+}
+
+type GetGenericRequestObject struct {
+}
+
+type GetGenericResponseObject interface {
+	VisitGetGenericResponse(ctx *fiber.Ctx) error
+}
+
+type GetGeneric200JSONResponse types.Box[string]
+
+func (response GetGeneric200JSONResponse) VisitGetGenericResponse(ctx *fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/json")
+	ctx.Status(200)
+
+	// The response type doesn't have the methods of types.Box[string], so marshal it as types.Box[string],
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted types.Box[string]
+	var body any = (*types.Box[string])(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
+}
+
+type GetHeadersTimeRequestObject struct {
+}
+
+type GetHeadersTimeResponseObject interface {
+	VisitGetHeadersTimeResponse(ctx *fiber.Ctx) error
+}
+
+type GetHeadersTime200ResponseHeaders struct {
+	XTrace *string
+}
+
+type GetHeadersTime200JSONResponse struct {
+	Body    time.Time
+	Headers GetHeadersTime200ResponseHeaders
+}
+
+func (response GetHeadersTime200JSONResponse) VisitGetHeadersTimeResponse(ctx *fiber.Ctx) error {
+	if response.Headers.XTrace != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Trace", *response.Headers.XTrace, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Trace: %w", err)
+			}
+			ctx.Response().Header.Set("X-Trace", v)
+		}
+	}
+	ctx.Response().Header.Set("Content-Type", "application/json")
+	ctx.Status(200)
+
+	return ctx.JSON(&response.Body)
 }
 
 type GetLocalWhenRequestObject struct {
@@ -756,6 +979,59 @@ func (response GetPet200JSONResponse) VisitGetPetResponse(ctx *fiber.Ctx) error 
 	return ctx.JSON(body)
 }
 
+type GetProblemRequestObject struct {
+}
+
+type GetProblemResponseObject interface {
+	VisitGetProblemResponse(ctx *fiber.Ctx) error
+}
+
+type GetProblem200JSONResponse openapi_types.Date
+
+func (response GetProblem200JSONResponse) VisitGetProblemResponse(ctx *fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/json")
+	ctx.Status(200)
+
+	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted openapi_types.Date
+	var body any = (*openapi_types.Date)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
+}
+
+type GetProblem200ApplicationProblemPlusJSONResponse openapi_types.Date
+
+func (response GetProblem200ApplicationProblemPlusJSONResponse) VisitGetProblemResponse(ctx *fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/problem+json")
+	ctx.Status(200)
+
+	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted openapi_types.Date
+	var body any = (*openapi_types.Date)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
+}
+
 type GetPtrEventRequestObject struct {
 }
 
@@ -773,6 +1049,66 @@ func (response GetPtrEvent200JSONResponse) VisitGetPtrEventResponse(ctx *fiber.C
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted types.PtrEvent
 	var body any = (*types.PtrEvent)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
+}
+
+type GetRawRequestObject struct {
+}
+
+type GetRawResponseObject interface {
+	VisitGetRawResponse(ctx *fiber.Ctx) error
+}
+
+type GetRaw200JSONResponse json.RawMessage
+
+func (response GetRaw200JSONResponse) VisitGetRawResponse(ctx *fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/json")
+	ctx.Status(200)
+
+	// The response type doesn't have the methods of json.RawMessage, so marshal it as json.RawMessage,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted json.RawMessage
+	var body any = (*json.RawMessage)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
+}
+
+type GetRefDayRequestObject struct {
+}
+
+type GetRefDayResponseObject interface {
+	VisitGetRefDayResponse(ctx *fiber.Ctx) error
+}
+
+type GetRefDay200JSONResponse Day
+
+func (response GetRefDay200JSONResponse) VisitGetRefDayResponse(ctx *fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/json")
+	ctx.Status(200)
+
+	// The response type doesn't have the methods of Day, so marshal it as Day,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Day
+	var body any = (*Day)(&response)
 	switch any(&response).(type) {
 	case json.Marshaler:
 		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
@@ -852,6 +1188,9 @@ type StrictServerInterface interface {
 	// (GET /date)
 	GetDate(ctx context.Context, request GetDateRequestObject) (GetDateResponseObject, error)
 
+	// (GET /default-time)
+	GetDefaultTime(ctx context.Context, request GetDefaultTimeRequestObject) (GetDefaultTimeResponseObject, error)
+
 	// (GET /event)
 	GetEvent(ctx context.Context, request GetEventRequestObject) (GetEventResponseObject, error)
 
@@ -866,6 +1205,12 @@ type StrictServerInterface interface {
 
 	// (GET /ext-when)
 	GetExtWhen(ctx context.Context, request GetExtWhenRequestObject) (GetExtWhenResponseObject, error)
+
+	// (GET /generic)
+	GetGeneric(ctx context.Context, request GetGenericRequestObject) (GetGenericResponseObject, error)
+
+	// (GET /headers-time)
+	GetHeadersTime(ctx context.Context, request GetHeadersTimeRequestObject) (GetHeadersTimeResponseObject, error)
 
 	// (GET /local-when)
 	GetLocalWhen(ctx context.Context, request GetLocalWhenRequestObject) (GetLocalWhenResponseObject, error)
@@ -885,8 +1230,17 @@ type StrictServerInterface interface {
 	// (GET /pet)
 	GetPet(ctx context.Context, request GetPetRequestObject) (GetPetResponseObject, error)
 
+	// (GET /problem)
+	GetProblem(ctx context.Context, request GetProblemRequestObject) (GetProblemResponseObject, error)
+
 	// (GET /ptr-event)
 	GetPtrEvent(ctx context.Context, request GetPtrEventRequestObject) (GetPtrEventResponseObject, error)
+
+	// (GET /raw)
+	GetRaw(ctx context.Context, request GetRawRequestObject) (GetRawResponseObject, error)
+
+	// (GET /ref-day)
+	GetRefDay(ctx context.Context, request GetRefDayRequestObject) (GetRefDayResponseObject, error)
 
 	// (GET /time)
 	GetTime(ctx context.Context, request GetTimeRequestObject) (GetTimeResponseObject, error)
@@ -933,6 +1287,31 @@ func (sh *strictHandler) GetDate(ctx *fiber.Ctx) error {
 		return err
 	} else if validResponse, ok := response.(GetDateResponseObject); ok {
 		if err := validResponse.VisitGetDateResponse(ctx); err != nil {
+			return err
+		}
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// GetDefaultTime operation middleware
+func (sh *strictHandler) GetDefaultTime(ctx *fiber.Ctx) error {
+	var request GetDefaultTimeRequestObject
+
+	handler := func(ctx *fiber.Ctx, request any) (any, error) {
+		return sh.ssi.GetDefaultTime(ctx.UserContext(), request.(GetDefaultTimeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDefaultTime")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetDefaultTimeResponseObject); ok {
+		if err := validResponse.VisitGetDefaultTimeResponse(ctx); err != nil {
 			return err
 		}
 	} else if response != nil {
@@ -1058,6 +1437,56 @@ func (sh *strictHandler) GetExtWhen(ctx *fiber.Ctx) error {
 		return err
 	} else if validResponse, ok := response.(GetExtWhenResponseObject); ok {
 		if err := validResponse.VisitGetExtWhenResponse(ctx); err != nil {
+			return err
+		}
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// GetGeneric operation middleware
+func (sh *strictHandler) GetGeneric(ctx *fiber.Ctx) error {
+	var request GetGenericRequestObject
+
+	handler := func(ctx *fiber.Ctx, request any) (any, error) {
+		return sh.ssi.GetGeneric(ctx.UserContext(), request.(GetGenericRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGeneric")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetGenericResponseObject); ok {
+		if err := validResponse.VisitGetGenericResponse(ctx); err != nil {
+			return err
+		}
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// GetHeadersTime operation middleware
+func (sh *strictHandler) GetHeadersTime(ctx *fiber.Ctx) error {
+	var request GetHeadersTimeRequestObject
+
+	handler := func(ctx *fiber.Ctx, request any) (any, error) {
+		return sh.ssi.GetHeadersTime(ctx.UserContext(), request.(GetHeadersTimeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHeadersTime")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetHeadersTimeResponseObject); ok {
+		if err := validResponse.VisitGetHeadersTimeResponse(ctx); err != nil {
 			return err
 		}
 	} else if response != nil {
@@ -1216,6 +1645,31 @@ func (sh *strictHandler) GetPet(ctx *fiber.Ctx) error {
 	return nil
 }
 
+// GetProblem operation middleware
+func (sh *strictHandler) GetProblem(ctx *fiber.Ctx) error {
+	var request GetProblemRequestObject
+
+	handler := func(ctx *fiber.Ctx, request any) (any, error) {
+		return sh.ssi.GetProblem(ctx.UserContext(), request.(GetProblemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProblem")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetProblemResponseObject); ok {
+		if err := validResponse.VisitGetProblemResponse(ctx); err != nil {
+			return err
+		}
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
 // GetPtrEvent operation middleware
 func (sh *strictHandler) GetPtrEvent(ctx *fiber.Ctx) error {
 	var request GetPtrEventRequestObject
@@ -1233,6 +1687,56 @@ func (sh *strictHandler) GetPtrEvent(ctx *fiber.Ctx) error {
 		return err
 	} else if validResponse, ok := response.(GetPtrEventResponseObject); ok {
 		if err := validResponse.VisitGetPtrEventResponse(ctx); err != nil {
+			return err
+		}
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// GetRaw operation middleware
+func (sh *strictHandler) GetRaw(ctx *fiber.Ctx) error {
+	var request GetRawRequestObject
+
+	handler := func(ctx *fiber.Ctx, request any) (any, error) {
+		return sh.ssi.GetRaw(ctx.UserContext(), request.(GetRawRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRaw")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetRawResponseObject); ok {
+		if err := validResponse.VisitGetRawResponse(ctx); err != nil {
+			return err
+		}
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// GetRefDay operation middleware
+func (sh *strictHandler) GetRefDay(ctx *fiber.Ctx) error {
+	var request GetRefDayRequestObject
+
+	handler := func(ctx *fiber.Ctx, request any) (any, error) {
+		return sh.ssi.GetRefDay(ctx.UserContext(), request.(GetRefDayRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRefDay")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetRefDayResponseObject); ok {
+		if err := validResponse.VisitGetRefDayResponse(ctx); err != nil {
 			return err
 		}
 	} else if response != nil {

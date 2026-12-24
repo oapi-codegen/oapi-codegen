@@ -25,3 +25,12 @@ type PtrEvent struct {
 func (e *PtrEvent) MarshalJSON() ([]byte, error) {
 	return fmt.Appendf(nil, `{"ptrEvent":%d}`, e.ID), nil
 }
+
+// Box is a generic type that implements json.Marshaler.
+type Box[T any] struct {
+	V T
+}
+
+func (b Box[T]) MarshalJSON() ([]byte, error) {
+	return json.Marshal(map[string]any{"box": b.V})
+}

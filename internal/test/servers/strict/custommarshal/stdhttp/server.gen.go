@@ -20,6 +20,9 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Day defines model for Day.
+type Day = openapi_types.Date
+
 // Dog defines model for Dog.
 type Dog struct {
 	Name string `json:"name"`
@@ -54,6 +57,9 @@ type ServerInterface interface {
 	// (GET /date)
 	GetDate(w http.ResponseWriter, r *http.Request)
 
+	// (GET /default-time)
+	GetDefaultTime(w http.ResponseWriter, r *http.Request)
+
 	// (GET /event)
 	GetEvent(w http.ResponseWriter, r *http.Request)
 
@@ -68,6 +74,12 @@ type ServerInterface interface {
 
 	// (GET /ext-when)
 	GetExtWhen(w http.ResponseWriter, r *http.Request)
+
+	// (GET /generic)
+	GetGeneric(w http.ResponseWriter, r *http.Request)
+
+	// (GET /headers-time)
+	GetHeadersTime(w http.ResponseWriter, r *http.Request)
 
 	// (GET /local-when)
 	GetLocalWhen(w http.ResponseWriter, r *http.Request)
@@ -87,8 +99,17 @@ type ServerInterface interface {
 	// (GET /pet)
 	GetPet(w http.ResponseWriter, r *http.Request)
 
+	// (GET /problem)
+	GetProblem(w http.ResponseWriter, r *http.Request)
+
 	// (GET /ptr-event)
 	GetPtrEvent(w http.ResponseWriter, r *http.Request)
+
+	// (GET /raw)
+	GetRaw(w http.ResponseWriter, r *http.Request)
+
+	// (GET /ref-day)
+	GetRefDay(w http.ResponseWriter, r *http.Request)
 
 	// (GET /time)
 	GetTime(w http.ResponseWriter, r *http.Request)
@@ -111,6 +132,20 @@ func (siw *ServerInterfaceWrapper) GetDate(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDefaultTime operation middleware
+func (siw *ServerInterfaceWrapper) GetDefaultTime(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDefaultTime(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -181,6 +216,34 @@ func (siw *ServerInterfaceWrapper) GetExtWhen(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetExtWhen(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGeneric operation middleware
+func (siw *ServerInterfaceWrapper) GetGeneric(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGeneric(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetHeadersTime operation middleware
+func (siw *ServerInterfaceWrapper) GetHeadersTime(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHeadersTime(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -274,11 +337,53 @@ func (siw *ServerInterfaceWrapper) GetPet(w http.ResponseWriter, r *http.Request
 	handler.ServeHTTP(w, r)
 }
 
+// GetProblem operation middleware
+func (siw *ServerInterfaceWrapper) GetProblem(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProblem(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPtrEvent operation middleware
 func (siw *ServerInterfaceWrapper) GetPtrEvent(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPtrEvent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRaw operation middleware
+func (siw *ServerInterfaceWrapper) GetRaw(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRaw(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRefDay operation middleware
+func (siw *ServerInterfaceWrapper) GetRefDay(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRefDay(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -448,6 +553,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ext-un", wrapper.GetExtUn)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ext-custom", wrapper.GetExtCustom)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ext-local", wrapper.GetExtLocal)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/headers-time", wrapper.GetHeadersTime)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/default-time", wrapper.GetDefaultTime)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/generic", wrapper.GetGeneric)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/raw", wrapper.GetRaw)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ref-day", wrapper.GetRefDay)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/problem", wrapper.GetProblem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/overridden-model", wrapper.GetOverriddenModel)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/overridden-json", wrapper.GetOverriddenJSON)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/overridden-text", wrapper.GetOverriddenText)
@@ -488,6 +599,30 @@ func (response GetDate200JSONResponse) VisitGetDateResponse(w http.ResponseWrite
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDefaultTimeRequestObject struct {
+}
+
+type GetDefaultTimeResponseObject interface {
+	VisitGetDefaultTimeResponse(w http.ResponseWriter) error
+}
+
+type GetDefaultTimedefaultJSONResponse struct {
+	Body       time.Time
+	StatusCode int
+}
+
+func (response GetDefaultTimedefaultJSONResponse) VisitGetDefaultTimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -636,6 +771,78 @@ func (response GetExtWhen200JSONResponse) VisitGetExtWhenResponse(w http.Respons
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGenericRequestObject struct {
+}
+
+type GetGenericResponseObject interface {
+	VisitGetGenericResponse(w http.ResponseWriter) error
+}
+
+type GetGeneric200JSONResponse types.Box[string]
+
+func (response GetGeneric200JSONResponse) VisitGetGenericResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	// The response type doesn't have the methods of types.Box[string], so marshal it as types.Box[string],
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted types.Box[string]
+	var body any = (*types.Box[string])(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHeadersTimeRequestObject struct {
+}
+
+type GetHeadersTimeResponseObject interface {
+	VisitGetHeadersTimeResponse(w http.ResponseWriter) error
+}
+
+type GetHeadersTime200ResponseHeaders struct {
+	XTrace *string
+}
+
+type GetHeadersTime200JSONResponse struct {
+	Body    time.Time
+	Headers GetHeadersTime200ResponseHeaders
+}
+
+func (response GetHeadersTime200JSONResponse) VisitGetHeadersTimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XTrace != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Trace", *response.Headers.XTrace, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Trace: %w", err)
+			}
+			w.Header().Set("X-Trace", v)
+		}
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -839,6 +1046,69 @@ func (response GetPet200JSONResponse) VisitGetPetResponse(w http.ResponseWriter)
 	return err
 }
 
+type GetProblemRequestObject struct {
+}
+
+type GetProblemResponseObject interface {
+	VisitGetProblemResponse(w http.ResponseWriter) error
+}
+
+type GetProblem200JSONResponse openapi_types.Date
+
+func (response GetProblem200JSONResponse) VisitGetProblemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted openapi_types.Date
+	var body any = (*openapi_types.Date)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProblem200ApplicationProblemPlusJSONResponse openapi_types.Date
+
+func (response GetProblem200ApplicationProblemPlusJSONResponse) VisitGetProblemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted openapi_types.Date
+	var body any = (*openapi_types.Date)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPtrEventRequestObject struct {
 }
 
@@ -855,6 +1125,76 @@ func (response GetPtrEvent200JSONResponse) VisitGetPtrEventResponse(w http.Respo
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted types.PtrEvent
 	var body any = (*types.PtrEvent)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRawRequestObject struct {
+}
+
+type GetRawResponseObject interface {
+	VisitGetRawResponse(w http.ResponseWriter) error
+}
+
+type GetRaw200JSONResponse json.RawMessage
+
+func (response GetRaw200JSONResponse) VisitGetRawResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	// The response type doesn't have the methods of json.RawMessage, so marshal it as json.RawMessage,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted json.RawMessage
+	var body any = (*json.RawMessage)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRefDayRequestObject struct {
+}
+
+type GetRefDayResponseObject interface {
+	VisitGetRefDayResponse(w http.ResponseWriter) error
+}
+
+type GetRefDay200JSONResponse Day
+
+func (response GetRefDay200JSONResponse) VisitGetRefDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	// The response type doesn't have the methods of Day, so marshal it as Day,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Day
+	var body any = (*Day)(&response)
 	switch any(&response).(type) {
 	case json.Marshaler:
 		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
@@ -950,6 +1290,9 @@ type StrictServerInterface interface {
 	// (GET /date)
 	GetDate(ctx context.Context, request GetDateRequestObject) (GetDateResponseObject, error)
 
+	// (GET /default-time)
+	GetDefaultTime(ctx context.Context, request GetDefaultTimeRequestObject) (GetDefaultTimeResponseObject, error)
+
 	// (GET /event)
 	GetEvent(ctx context.Context, request GetEventRequestObject) (GetEventResponseObject, error)
 
@@ -964,6 +1307,12 @@ type StrictServerInterface interface {
 
 	// (GET /ext-when)
 	GetExtWhen(ctx context.Context, request GetExtWhenRequestObject) (GetExtWhenResponseObject, error)
+
+	// (GET /generic)
+	GetGeneric(ctx context.Context, request GetGenericRequestObject) (GetGenericResponseObject, error)
+
+	// (GET /headers-time)
+	GetHeadersTime(ctx context.Context, request GetHeadersTimeRequestObject) (GetHeadersTimeResponseObject, error)
 
 	// (GET /local-when)
 	GetLocalWhen(ctx context.Context, request GetLocalWhenRequestObject) (GetLocalWhenResponseObject, error)
@@ -983,8 +1332,17 @@ type StrictServerInterface interface {
 	// (GET /pet)
 	GetPet(ctx context.Context, request GetPetRequestObject) (GetPetResponseObject, error)
 
+	// (GET /problem)
+	GetProblem(ctx context.Context, request GetProblemRequestObject) (GetProblemResponseObject, error)
+
 	// (GET /ptr-event)
 	GetPtrEvent(ctx context.Context, request GetPtrEventRequestObject) (GetPtrEventResponseObject, error)
+
+	// (GET /raw)
+	GetRaw(ctx context.Context, request GetRawRequestObject) (GetRawResponseObject, error)
+
+	// (GET /ref-day)
+	GetRefDay(ctx context.Context, request GetRefDayRequestObject) (GetRefDayResponseObject, error)
 
 	// (GET /time)
 	GetTime(ctx context.Context, request GetTimeRequestObject) (GetTimeResponseObject, error)
@@ -1052,6 +1410,30 @@ func (sh *strictHandler) GetDate(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDateResponseObject); ok {
 		if err := validResponse.VisitGetDateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDefaultTime operation middleware
+func (sh *strictHandler) GetDefaultTime(w http.ResponseWriter, r *http.Request) {
+	var request GetDefaultTimeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDefaultTime(ctx, request.(GetDefaultTimeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDefaultTime")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDefaultTimeResponseObject); ok {
+		if err := validResponse.VisitGetDefaultTimeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1172,6 +1554,54 @@ func (sh *strictHandler) GetExtWhen(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetExtWhenResponseObject); ok {
 		if err := validResponse.VisitGetExtWhenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGeneric operation middleware
+func (sh *strictHandler) GetGeneric(w http.ResponseWriter, r *http.Request) {
+	var request GetGenericRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGeneric(ctx, request.(GetGenericRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGeneric")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGenericResponseObject); ok {
+		if err := validResponse.VisitGetGenericResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetHeadersTime operation middleware
+func (sh *strictHandler) GetHeadersTime(w http.ResponseWriter, r *http.Request) {
+	var request GetHeadersTimeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHeadersTime(ctx, request.(GetHeadersTimeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHeadersTime")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHeadersTimeResponseObject); ok {
+		if err := validResponse.VisitGetHeadersTimeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1323,6 +1753,30 @@ func (sh *strictHandler) GetPet(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetProblem operation middleware
+func (sh *strictHandler) GetProblem(w http.ResponseWriter, r *http.Request) {
+	var request GetProblemRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProblem(ctx, request.(GetProblemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProblem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProblemResponseObject); ok {
+		if err := validResponse.VisitGetProblemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetPtrEvent operation middleware
 func (sh *strictHandler) GetPtrEvent(w http.ResponseWriter, r *http.Request) {
 	var request GetPtrEventRequestObject
@@ -1340,6 +1794,54 @@ func (sh *strictHandler) GetPtrEvent(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPtrEventResponseObject); ok {
 		if err := validResponse.VisitGetPtrEventResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRaw operation middleware
+func (sh *strictHandler) GetRaw(w http.ResponseWriter, r *http.Request) {
+	var request GetRawRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRaw(ctx, request.(GetRawRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRaw")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRawResponseObject); ok {
+		if err := validResponse.VisitGetRawResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRefDay operation middleware
+func (sh *strictHandler) GetRefDay(w http.ResponseWriter, r *http.Request) {
+	var request GetRefDayRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRefDay(ctx, request.(GetRefDayRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRefDay")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRefDayResponseObject); ok {
+		if err := validResponse.VisitGetRefDayResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

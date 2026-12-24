@@ -14,8 +14,12 @@ import (
 	"github.com/kataras/iris/v12"
 	externalRef0 "github.com/oapi-codegen/oapi-codegen/v2/internal/test/servers/strict/custommarshal/ext"
 	"github.com/oapi-codegen/oapi-codegen/v2/internal/test/servers/strict/custommarshal/types"
+	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Day defines model for Day.
+type Day = openapi_types.Date
 
 // Dog defines model for Dog.
 type Dog struct {
@@ -51,6 +55,9 @@ type ServerInterface interface {
 	// (GET /date)
 	GetDate(ctx iris.Context)
 
+	// (GET /default-time)
+	GetDefaultTime(ctx iris.Context)
+
 	// (GET /event)
 	GetEvent(ctx iris.Context)
 
@@ -65,6 +72,12 @@ type ServerInterface interface {
 
 	// (GET /ext-when)
 	GetExtWhen(ctx iris.Context)
+
+	// (GET /generic)
+	GetGeneric(ctx iris.Context)
+
+	// (GET /headers-time)
+	GetHeadersTime(ctx iris.Context)
 
 	// (GET /local-when)
 	GetLocalWhen(ctx iris.Context)
@@ -84,8 +97,17 @@ type ServerInterface interface {
 	// (GET /pet)
 	GetPet(ctx iris.Context)
 
+	// (GET /problem)
+	GetProblem(ctx iris.Context)
+
 	// (GET /ptr-event)
 	GetPtrEvent(ctx iris.Context)
+
+	// (GET /raw)
+	GetRaw(ctx iris.Context)
+
+	// (GET /ref-day)
+	GetRefDay(ctx iris.Context)
 
 	// (GET /time)
 	GetTime(ctx iris.Context)
@@ -106,6 +128,13 @@ func (w *ServerInterfaceWrapper) GetDate(ctx iris.Context) {
 
 	// Invoke the callback with all the unmarshaled arguments
 	w.Handler.GetDate(ctx)
+}
+
+// GetDefaultTime converts iris context to params.
+func (w *ServerInterfaceWrapper) GetDefaultTime(ctx iris.Context) {
+
+	// Invoke the callback with all the unmarshaled arguments
+	w.Handler.GetDefaultTime(ctx)
 }
 
 // GetEvent converts iris context to params.
@@ -141,6 +170,20 @@ func (w *ServerInterfaceWrapper) GetExtWhen(ctx iris.Context) {
 
 	// Invoke the callback with all the unmarshaled arguments
 	w.Handler.GetExtWhen(ctx)
+}
+
+// GetGeneric converts iris context to params.
+func (w *ServerInterfaceWrapper) GetGeneric(ctx iris.Context) {
+
+	// Invoke the callback with all the unmarshaled arguments
+	w.Handler.GetGeneric(ctx)
+}
+
+// GetHeadersTime converts iris context to params.
+func (w *ServerInterfaceWrapper) GetHeadersTime(ctx iris.Context) {
+
+	// Invoke the callback with all the unmarshaled arguments
+	w.Handler.GetHeadersTime(ctx)
 }
 
 // GetLocalWhen converts iris context to params.
@@ -185,11 +228,32 @@ func (w *ServerInterfaceWrapper) GetPet(ctx iris.Context) {
 	w.Handler.GetPet(ctx)
 }
 
+// GetProblem converts iris context to params.
+func (w *ServerInterfaceWrapper) GetProblem(ctx iris.Context) {
+
+	// Invoke the callback with all the unmarshaled arguments
+	w.Handler.GetProblem(ctx)
+}
+
 // GetPtrEvent converts iris context to params.
 func (w *ServerInterfaceWrapper) GetPtrEvent(ctx iris.Context) {
 
 	// Invoke the callback with all the unmarshaled arguments
 	w.Handler.GetPtrEvent(ctx)
+}
+
+// GetRaw converts iris context to params.
+func (w *ServerInterfaceWrapper) GetRaw(ctx iris.Context) {
+
+	// Invoke the callback with all the unmarshaled arguments
+	w.Handler.GetRaw(ctx)
+}
+
+// GetRefDay converts iris context to params.
+func (w *ServerInterfaceWrapper) GetRefDay(ctx iris.Context) {
+
+	// Invoke the callback with all the unmarshaled arguments
+	w.Handler.GetRefDay(ctx)
 }
 
 // GetTime converts iris context to params.
@@ -239,6 +303,12 @@ func RegisterHandlersWithOptions(router *iris.Application, si ServerInterface, o
 	router.Get(options.BaseURL+"/ext-un", wrapper.GetExtUn)
 	router.Get(options.BaseURL+"/ext-custom", wrapper.GetExtCustom)
 	router.Get(options.BaseURL+"/ext-local", wrapper.GetExtLocal)
+	router.Get(options.BaseURL+"/headers-time", wrapper.GetHeadersTime)
+	router.Get(options.BaseURL+"/default-time", wrapper.GetDefaultTime)
+	router.Get(options.BaseURL+"/generic", wrapper.GetGeneric)
+	router.Get(options.BaseURL+"/raw", wrapper.GetRaw)
+	router.Get(options.BaseURL+"/ref-day", wrapper.GetRefDay)
+	router.Get(options.BaseURL+"/problem", wrapper.GetProblem)
 	router.Get(options.BaseURL+"/overridden-model", wrapper.GetOverriddenModel)
 	router.Get(options.BaseURL+"/overridden-json", wrapper.GetOverriddenJSON)
 	router.Get(options.BaseURL+"/overridden-text", wrapper.GetOverriddenText)
@@ -276,6 +346,25 @@ func (response GetDate200JSONResponse) VisitGetDateResponse(ctx iris.Context) er
 		}
 	}
 	return ctx.JSON(body)
+}
+
+type GetDefaultTimeRequestObject struct {
+}
+
+type GetDefaultTimeResponseObject interface {
+	VisitGetDefaultTimeResponse(ctx iris.Context) error
+}
+
+type GetDefaultTimedefaultJSONResponse struct {
+	Body       time.Time
+	StatusCode int
+}
+
+func (response GetDefaultTimedefaultJSONResponse) VisitGetDefaultTimeResponse(ctx iris.Context) error {
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(response.StatusCode)
+
+	return ctx.JSON(&response.Body)
 }
 
 type GetEventRequestObject struct {
@@ -400,6 +489,68 @@ func (response GetExtWhen200JSONResponse) VisitGetExtWhenResponse(ctx iris.Conte
 		}
 	}
 	return ctx.JSON(body)
+}
+
+type GetGenericRequestObject struct {
+}
+
+type GetGenericResponseObject interface {
+	VisitGetGenericResponse(ctx iris.Context) error
+}
+
+type GetGeneric200JSONResponse types.Box[string]
+
+func (response GetGeneric200JSONResponse) VisitGetGenericResponse(ctx iris.Context) error {
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+
+	// The response type doesn't have the methods of types.Box[string], so marshal it as types.Box[string],
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted types.Box[string]
+	var body any = (*types.Box[string])(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
+}
+
+type GetHeadersTimeRequestObject struct {
+}
+
+type GetHeadersTimeResponseObject interface {
+	VisitGetHeadersTimeResponse(ctx iris.Context) error
+}
+
+type GetHeadersTime200ResponseHeaders struct {
+	XTrace *string
+}
+
+type GetHeadersTime200JSONResponse struct {
+	Body    time.Time
+	Headers GetHeadersTime200ResponseHeaders
+}
+
+func (response GetHeadersTime200JSONResponse) VisitGetHeadersTimeResponse(ctx iris.Context) error {
+	if response.Headers.XTrace != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Trace", *response.Headers.XTrace, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Trace: %w", err)
+			}
+			ctx.ResponseWriter().Header().Set("X-Trace", v)
+		}
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+
+	return ctx.JSON(&response.Body)
 }
 
 type GetLocalWhenRequestObject struct {
@@ -570,6 +721,59 @@ func (response GetPet200JSONResponse) VisitGetPetResponse(ctx iris.Context) erro
 	return ctx.JSON(body)
 }
 
+type GetProblemRequestObject struct {
+}
+
+type GetProblemResponseObject interface {
+	VisitGetProblemResponse(ctx iris.Context) error
+}
+
+type GetProblem200JSONResponse openapi_types.Date
+
+func (response GetProblem200JSONResponse) VisitGetProblemResponse(ctx iris.Context) error {
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+
+	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted openapi_types.Date
+	var body any = (*openapi_types.Date)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
+}
+
+type GetProblem200ApplicationProblemPlusJSONResponse openapi_types.Date
+
+func (response GetProblem200ApplicationProblemPlusJSONResponse) VisitGetProblemResponse(ctx iris.Context) error {
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/problem+json")
+	ctx.StatusCode(200)
+
+	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted openapi_types.Date
+	var body any = (*openapi_types.Date)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
+}
+
 type GetPtrEventRequestObject struct {
 }
 
@@ -587,6 +791,66 @@ func (response GetPtrEvent200JSONResponse) VisitGetPtrEventResponse(ctx iris.Con
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted types.PtrEvent
 	var body any = (*types.PtrEvent)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
+}
+
+type GetRawRequestObject struct {
+}
+
+type GetRawResponseObject interface {
+	VisitGetRawResponse(ctx iris.Context) error
+}
+
+type GetRaw200JSONResponse json.RawMessage
+
+func (response GetRaw200JSONResponse) VisitGetRawResponse(ctx iris.Context) error {
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+
+	// The response type doesn't have the methods of json.RawMessage, so marshal it as json.RawMessage,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted json.RawMessage
+	var body any = (*json.RawMessage)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
+}
+
+type GetRefDayRequestObject struct {
+}
+
+type GetRefDayResponseObject interface {
+	VisitGetRefDayResponse(ctx iris.Context) error
+}
+
+type GetRefDay200JSONResponse Day
+
+func (response GetRefDay200JSONResponse) VisitGetRefDayResponse(ctx iris.Context) error {
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+
+	// The response type doesn't have the methods of Day, so marshal it as Day,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Day
+	var body any = (*Day)(&response)
 	switch any(&response).(type) {
 	case json.Marshaler:
 		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
@@ -666,6 +930,9 @@ type StrictServerInterface interface {
 	// (GET /date)
 	GetDate(ctx context.Context, request GetDateRequestObject) (GetDateResponseObject, error)
 
+	// (GET /default-time)
+	GetDefaultTime(ctx context.Context, request GetDefaultTimeRequestObject) (GetDefaultTimeResponseObject, error)
+
 	// (GET /event)
 	GetEvent(ctx context.Context, request GetEventRequestObject) (GetEventResponseObject, error)
 
@@ -680,6 +947,12 @@ type StrictServerInterface interface {
 
 	// (GET /ext-when)
 	GetExtWhen(ctx context.Context, request GetExtWhenRequestObject) (GetExtWhenResponseObject, error)
+
+	// (GET /generic)
+	GetGeneric(ctx context.Context, request GetGenericRequestObject) (GetGenericResponseObject, error)
+
+	// (GET /headers-time)
+	GetHeadersTime(ctx context.Context, request GetHeadersTimeRequestObject) (GetHeadersTimeResponseObject, error)
 
 	// (GET /local-when)
 	GetLocalWhen(ctx context.Context, request GetLocalWhenRequestObject) (GetLocalWhenResponseObject, error)
@@ -699,8 +972,17 @@ type StrictServerInterface interface {
 	// (GET /pet)
 	GetPet(ctx context.Context, request GetPetRequestObject) (GetPetResponseObject, error)
 
+	// (GET /problem)
+	GetProblem(ctx context.Context, request GetProblemRequestObject) (GetProblemResponseObject, error)
+
 	// (GET /ptr-event)
 	GetPtrEvent(ctx context.Context, request GetPtrEventRequestObject) (GetPtrEventResponseObject, error)
+
+	// (GET /raw)
+	GetRaw(ctx context.Context, request GetRawRequestObject) (GetRawResponseObject, error)
+
+	// (GET /ref-day)
+	GetRefDay(ctx context.Context, request GetRefDayRequestObject) (GetRefDayResponseObject, error)
 
 	// (GET /time)
 	GetTime(ctx context.Context, request GetTimeRequestObject) (GetTimeResponseObject, error)
@@ -742,6 +1024,33 @@ func (sh *strictHandler) GetDate(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetDateResponseObject); ok {
 		if err := validResponse.VisitGetDateResponse(ctx); err != nil {
+			ctx.StopWithError(http.StatusInternalServerError, err)
+			return
+		}
+	} else if response != nil {
+		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
+		return
+	}
+}
+
+// GetDefaultTime operation middleware
+func (sh *strictHandler) GetDefaultTime(ctx iris.Context) {
+	var request GetDefaultTimeRequestObject
+
+	handler := func(ctx iris.Context, request any) (any, error) {
+		return sh.ssi.GetDefaultTime(ctx, request.(GetDefaultTimeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDefaultTime")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.StopWithError(http.StatusInternalServerError, err)
+		return
+	} else if validResponse, ok := response.(GetDefaultTimeResponseObject); ok {
+		if err := validResponse.VisitGetDefaultTimeResponse(ctx); err != nil {
 			ctx.StopWithError(http.StatusInternalServerError, err)
 			return
 		}
@@ -877,6 +1186,60 @@ func (sh *strictHandler) GetExtWhen(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetExtWhenResponseObject); ok {
 		if err := validResponse.VisitGetExtWhenResponse(ctx); err != nil {
+			ctx.StopWithError(http.StatusInternalServerError, err)
+			return
+		}
+	} else if response != nil {
+		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
+		return
+	}
+}
+
+// GetGeneric operation middleware
+func (sh *strictHandler) GetGeneric(ctx iris.Context) {
+	var request GetGenericRequestObject
+
+	handler := func(ctx iris.Context, request any) (any, error) {
+		return sh.ssi.GetGeneric(ctx, request.(GetGenericRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGeneric")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.StopWithError(http.StatusInternalServerError, err)
+		return
+	} else if validResponse, ok := response.(GetGenericResponseObject); ok {
+		if err := validResponse.VisitGetGenericResponse(ctx); err != nil {
+			ctx.StopWithError(http.StatusInternalServerError, err)
+			return
+		}
+	} else if response != nil {
+		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
+		return
+	}
+}
+
+// GetHeadersTime operation middleware
+func (sh *strictHandler) GetHeadersTime(ctx iris.Context) {
+	var request GetHeadersTimeRequestObject
+
+	handler := func(ctx iris.Context, request any) (any, error) {
+		return sh.ssi.GetHeadersTime(ctx, request.(GetHeadersTimeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHeadersTime")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.StopWithError(http.StatusInternalServerError, err)
+		return
+	} else if validResponse, ok := response.(GetHeadersTimeResponseObject); ok {
+		if err := validResponse.VisitGetHeadersTimeResponse(ctx); err != nil {
 			ctx.StopWithError(http.StatusInternalServerError, err)
 			return
 		}
@@ -1048,6 +1411,33 @@ func (sh *strictHandler) GetPet(ctx iris.Context) {
 	}
 }
 
+// GetProblem operation middleware
+func (sh *strictHandler) GetProblem(ctx iris.Context) {
+	var request GetProblemRequestObject
+
+	handler := func(ctx iris.Context, request any) (any, error) {
+		return sh.ssi.GetProblem(ctx, request.(GetProblemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProblem")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.StopWithError(http.StatusInternalServerError, err)
+		return
+	} else if validResponse, ok := response.(GetProblemResponseObject); ok {
+		if err := validResponse.VisitGetProblemResponse(ctx); err != nil {
+			ctx.StopWithError(http.StatusInternalServerError, err)
+			return
+		}
+	} else if response != nil {
+		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
+		return
+	}
+}
+
 // GetPtrEvent operation middleware
 func (sh *strictHandler) GetPtrEvent(ctx iris.Context) {
 	var request GetPtrEventRequestObject
@@ -1066,6 +1456,60 @@ func (sh *strictHandler) GetPtrEvent(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetPtrEventResponseObject); ok {
 		if err := validResponse.VisitGetPtrEventResponse(ctx); err != nil {
+			ctx.StopWithError(http.StatusInternalServerError, err)
+			return
+		}
+	} else if response != nil {
+		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
+		return
+	}
+}
+
+// GetRaw operation middleware
+func (sh *strictHandler) GetRaw(ctx iris.Context) {
+	var request GetRawRequestObject
+
+	handler := func(ctx iris.Context, request any) (any, error) {
+		return sh.ssi.GetRaw(ctx, request.(GetRawRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRaw")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.StopWithError(http.StatusInternalServerError, err)
+		return
+	} else if validResponse, ok := response.(GetRawResponseObject); ok {
+		if err := validResponse.VisitGetRawResponse(ctx); err != nil {
+			ctx.StopWithError(http.StatusInternalServerError, err)
+			return
+		}
+	} else if response != nil {
+		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
+		return
+	}
+}
+
+// GetRefDay operation middleware
+func (sh *strictHandler) GetRefDay(ctx iris.Context) {
+	var request GetRefDayRequestObject
+
+	handler := func(ctx iris.Context, request any) (any, error) {
+		return sh.ssi.GetRefDay(ctx, request.(GetRefDayRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRefDay")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.StopWithError(http.StatusInternalServerError, err)
+		return
+	} else if validResponse, ok := response.(GetRefDayResponseObject); ok {
+		if err := validResponse.VisitGetRefDayResponse(ctx); err != nil {
 			ctx.StopWithError(http.StatusInternalServerError, err)
 			return
 		}

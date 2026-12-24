@@ -61,6 +61,31 @@ func TestJSONResponseKeepsCustomMarshaler(t *testing.T) {
 			want:  `{"name":"x"}`,
 		},
 		{
+			name:  "response with headers, which holds its body in a field",
+			visit: GetHeadersTime200JSONResponse{Body: ts}.VisitGetHeadersTimeResponse,
+			want:  `"2026-04-01T12:00:00Z"`,
+		},
+		{
+			name:  "response without a fixed status code, which holds its body in a field",
+			visit: GetDefaultTimedefaultJSONResponse{Body: ts, StatusCode: http.StatusOK}.VisitGetDefaultTimeResponse,
+			want:  `"2026-04-01T12:00:00Z"`,
+		},
+		{
+			name:  "generic x-go-type",
+			visit: GetGeneric200JSONResponse{V: "x"}.VisitGetGenericResponse,
+			want:  `{"box":"x"}`,
+		},
+		{
+			name:  "json.RawMessage",
+			visit: GetRaw200JSONResponse(`{"raw":1}`).VisitGetRawResponse,
+			want:  `{"raw":1}`,
+		},
+		{
+			name:  "$ref to a date schema",
+			visit: GetRefDay200JSONResponse(openapi_types.Date{Time: ts}).VisitGetRefDayResponse,
+			want:  `"2026-04-01"`,
+		},
+		{
 			name:  "components/responses envelope",
 			visit: GetLocalWhen200JSONResponse{WhenJSONResponse(ts)}.VisitGetLocalWhenResponse,
 			want:  `"2026-04-01T12:00:00Z"`,
