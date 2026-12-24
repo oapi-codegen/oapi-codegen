@@ -34,6 +34,41 @@ paths:
               responses:
                 '204':
                   description: Acknowledged
+        # A callback with styled query parameters, so the initiator's
+        # query-string assembly is exercised. The exploded array is the
+        # interesting one: it styles to a single fragment that itself
+        # contains '&'.
+        treeInspected:
+          '{$request.body#/callbackUrl}':
+            get:
+              operationId: TreeInspected
+              summary: Tree inspection notification.
+              parameters:
+                - name: tags
+                  in: query
+                  required: true
+                  style: form
+                  explode: true
+                  schema:
+                    type: array
+                    items:
+                      type: string
+                - name: ids
+                  in: query
+                  style: form
+                  explode: false
+                  schema:
+                    type: array
+                    items:
+                      type: integer
+                      format: int32
+                - name: note
+                  in: query
+                  schema:
+                    type: string
+              responses:
+                '204':
+                  description: Acknowledged
 
 components:
   schemas:

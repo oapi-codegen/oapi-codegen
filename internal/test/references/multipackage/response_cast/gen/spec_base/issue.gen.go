@@ -6,6 +6,8 @@ package spec_base
 import (
 	"bytes"
 	"context"
+	"encoding"
+	"encoding/json"
 	"fmt"
 	"mime/multipart"
 	"net/http"
@@ -328,7 +330,21 @@ type GetExample404JSONResponse N400
 func (response GetExample404JSONResponse) VisitGetExampleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	// The response type doesn't have the methods of N400, so marshal it as N400,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted N400
+	var body any = (*N400)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")

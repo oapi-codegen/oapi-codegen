@@ -7,7 +7,9 @@ import (
 	"bytes"
 	"compress/flate"
 	"context"
+	"encoding"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -91,7 +93,21 @@ type GetPets200JSONResponse externalRef0.Pet
 func (response GetPets200JSONResponse) VisitGetPetsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	// The response type doesn't have the methods of externalRef0.Pet, so marshal it as externalRef0.Pet,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted externalRef0.Pet
+	var body any = (*externalRef0.Pet)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")

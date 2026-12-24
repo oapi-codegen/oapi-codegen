@@ -5,6 +5,7 @@ import (
 	"go/format"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -21,6 +22,45 @@ const (
 		`/petstore-expanded.yaml`
 	remoteRefImport = `github.com/oapi-codegen/oapi-codegen/v2/examples/petstore-expanded`
 )
+
+func TestGenerateClientTitle(t *testing.T) {
+	tests := []struct {
+		name       string
+		title      string
+		clientName string
+		want       string
+	}{
+		{
+			name: "API title", title: "City Library", clientName: "Client",
+			want: `// Client is a client for "City Library".`,
+		},
+		{
+			name: "custom client and multiline title", title: " 	City Library\r\nReference ",
+			clientName: "LibraryClient",
+			want:       `// LibraryClient is a client for "City Library Reference".`,
+		},
+		{
+			name: "blank title", title: "  ", clientName: "Client",
+			want: "// Client which conforms to the OpenAPI3 specification for this service.",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			spec := &openapi3.T{
+				OpenAPI: "3.0.3",
+				Info:    &openapi3.Info{Title: tt.title, Version: "1.0.0"},
+				Paths:   openapi3.NewPaths(),
+			}
+			code, err := Generate(spec, Configuration{
+				PackageName:   "example",
+				Generate:      GenerateOptions{Models: true, Client: true},
+				OutputOptions: OutputOptions{ClientTypeName: tt.clientName},
+			})
+			require.NoError(t, err)
+			assert.Contains(t, code, tt.want+"\ntype "+tt.clientName+" struct {")
+		})
+	}
+}
 
 func TestExampleOpenAPICodeGeneration(t *testing.T) {
 
@@ -1349,4 +1389,182 @@ components:
 	require.NoError(t, err)
 	_, err = Generate(swagger, v1)
 	require.NoError(t, err)
+}
+
+func TestNullableAdditionalPropertiesAccessors(t *testing.T) {
+	const spec = `
+openapi: 3.0.3
+info: {title: t, version: "1"}
+paths: {}
+components:
+  schemas:
+    MyModel:
+      type: object
+      additionalProperties:
+        type: string
+        nullable: true
+      properties:
+        blabla:
+          type: string
+    Base:
+      type: object
+      properties:
+        id:
+          type: string
+    MyAllOf:
+      allOf:
+        - $ref: '#/components/schemas/Base'
+        - type: object
+          properties:
+            name:
+              type: string
+          additionalProperties:
+            type: string
+            nullable: true
+    MyInlineAllOf:
+      allOf:
+        - type: object
+          properties:
+            a:
+              type: string
+          additionalProperties:
+            type: string
+            nullable: true
+        - type: object
+          properties:
+            b:
+              type: string
+          additionalProperties:
+            type: string
+            nullable: true
+`
+	// v1 additionally accepts members that disagree on nullable, which v2
+	// rejects.
+	const v1Spec = spec + `
+    MyMixedAllOf:
+      allOf:
+        - type: object
+          properties:
+            a:
+              type: string
+          additionalProperties:
+            type: string
+            nullable: true
+        - type: object
+          properties:
+            b:
+              type: string
+          additionalProperties:
+            type: string
+`
+	// structOf returns the declaration of the struct typeName.
+	structOf := func(t *testing.T, code, typeName string) string {
+		t.Helper()
+		_, rest, found := strings.Cut(code, "type "+typeName+" struct {")
+		require.True(t, found, "no struct %s", typeName)
+		body, _, found := strings.Cut(rest, "\n}")
+		require.True(t, found)
+		return body
+	}
+
+	for _, merging := range []string{SchemaMergingV1, SchemaMergingV2, SchemaMergingV3} {
+		t.Run("schema-merging-behavior="+merging, func(t *testing.T) {
+			resetGlobalState(t)
+
+			// Under v1 the map of an allOf has never held pointers for a
+			// nullable element, and that is kept; everywhere else the
+			// element is a pointer.
+			input := spec
+			elemTypes := map[string]string{"MyModel": "*string", "MyAllOf": "*string", "MyInlineAllOf": "*string"}
+			if merging == SchemaMergingV1 {
+				input = v1Spec
+				elemTypes = map[string]string{"MyModel": "*string", "MyAllOf": "string", "MyInlineAllOf": "string", "MyMixedAllOf": "string"}
+			}
+
+			swagger, err := openapi3.NewLoader().LoadFromData([]byte(input))
+			require.NoError(t, err)
+
+			code, err := Generate(swagger, Configuration{
+				PackageName:   "api",
+				Generate:      GenerateOptions{Models: true},
+				Compatibility: CompatibilityOptions{SchemaMergingBehavior: merging},
+				OutputOptions: OutputOptions{SkipPrune: true},
+			})
+			require.NoError(t, err)
+
+			// The struct declares the map once, and the accessors use its
+			// element type.
+			for typeName, elemType := range elemTypes {
+				body := structOf(t, code, typeName)
+				assert.Equal(t, 1, strings.Count(body, "AdditionalProperties "), "%s declares AdditionalProperties once", typeName)
+				assert.Regexp(t, `AdditionalProperties\s+map\[string\]`+regexp.QuoteMeta(elemType)+" `json:\"-\"`", body)
+				assert.Contains(t, code, "func (a "+typeName+") Get(fieldName string) (value "+elemType+", found bool) {")
+				assert.Contains(t, code, "func (a *"+typeName+") Set(fieldName string, value "+elemType+") {")
+			}
+		})
+	}
+}
+
+// TestRequiredHeaderWrappedErrorIsLowercase checks that the error wrapped in
+// RequiredHeaderError for a missing required header starts with a lowercase
+// letter, as Go error strings should (staticcheck ST1005). The message
+// returned by RequiredHeaderError.Error() is unchanged.
+func TestRequiredHeaderWrappedErrorIsLowercase(t *testing.T) {
+	loader := openapi3.NewLoader()
+	swagger, err := loader.LoadFromData([]byte(`
+openapi: 3.1.0
+info:
+  title: required header
+  version: 1.0.0
+paths:
+  /ping:
+    get:
+      operationId: ping
+      parameters:
+        - name: X-Request-Id
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ok
+webhooks:
+  event:
+    post:
+      operationId: onEvent
+      parameters:
+        - name: X-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ok
+`))
+	require.NoError(t, err)
+
+	servers := map[string]GenerateOptions{
+		"chi":      {ChiServer: true, Models: true},
+		"gorilla":  {GorillaServer: true, Models: true},
+		"std-http": {StdHTTPServer: true, Models: true},
+	}
+	for name, generate := range servers {
+		t.Run(name, func(t *testing.T) {
+			code, err := Generate(swagger, Configuration{PackageName: "api", Generate: generate})
+			require.NoError(t, err)
+
+			assert.Contains(t, code, `fmt.Errorf("header parameter X-Request-Id is required, but not found")`)
+			assert.NotContains(t, code, `fmt.Errorf("Header parameter`)
+			// The message returned by the error type is unchanged.
+			assert.Contains(t, code, `return fmt.Sprintf("Header parameter %s is required, but not found", e.ParamName)`)
+		})
+	}
+
+	t.Run("std-http webhook receiver", func(t *testing.T) {
+		code, err := Generate(swagger, Configuration{PackageName: "api", Generate: GenerateOptions{StdHTTPServer: true, Models: true}})
+		require.NoError(t, err)
+		assert.Contains(t, code, `fmt.Errorf("header parameter X-Signature is required, but not found")`)
+	})
 }

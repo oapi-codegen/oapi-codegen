@@ -487,6 +487,99 @@ func TestPruningUnusedComponents(t *testing.T) {
 	assert.Len(t, swagger.Components.Callbacks, 0)
 }
 
+func TestPruningUnusedRecursiveComponents(t *testing.T) {
+	swagger, err := openapi3.NewLoader().LoadFromData([]byte(pruneRecursiveTestFixture))
+	assert.NoError(t, err)
+
+	filterOperationsByOperationID(swagger, Configuration{
+		OutputOptions: OutputOptions{
+			IncludeOperationIDs: []string{"foo_get"},
+		},
+	})
+	pruneUnusedComponents(swagger)
+
+	var schemas []string
+	for name := range swagger.Components.Schemas {
+		schemas = append(schemas, name)
+	}
+	assert.ElementsMatch(t, []string{"Foo", "FooChild"}, schemas)
+
+	var responses []string
+	for name := range swagger.Components.Responses {
+		responses = append(responses, name)
+	}
+	assert.ElementsMatch(t, []string{"FooResponse"}, responses)
+}
+
+const pruneRecursiveTestFixture = `
+openapi: 3.0.0
+info:
+  title: OpenAPI-CodeGen Test
+  version: 1.0.0
+paths:
+  /api/foo:
+    get:
+      operationId: foo_get
+      responses:
+        "200":
+          $ref: '#/components/responses/FooResponse'
+  /api/bar:
+    get:
+      operationId: bar_get
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bar'
+components:
+  responses:
+    FooResponse:
+      description: Success
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Foo'
+    BarResponse:
+      description: Only refers to the cycle of Ping and Pong
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Ping'
+  schemas:
+    # Used, and refers to itself.
+    Foo:
+      properties:
+        parent:
+          $ref: '#/components/schemas/Foo'
+        child:
+          $ref: '#/components/schemas/FooChild'
+    FooChild:
+      properties:
+        foo:
+          $ref: '#/components/schemas/Foo'
+    # Only used by bar_get, which is filtered out, and refers to itself.
+    Bar:
+      properties:
+        recursion:
+          $ref: '#/components/schemas/Bar'
+    # Not used, and refer to each other.
+    Ping:
+      properties:
+        pong:
+          $ref: '#/components/schemas/Pong'
+    Pong:
+      properties:
+        ping:
+          $ref: '#/components/schemas/Ping'
+        leaf:
+          $ref: '#/components/schemas/Leaf'
+    # Only used by the cycle of Ping and Pong.
+    Leaf:
+      type: string
+`
+
 const pruneComprehensiveTestFixture = `
 openapi: 3.0.1
 

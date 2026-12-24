@@ -505,19 +505,19 @@ func TestSortParamsByPath(t *testing.T) {
 
 	t.Run("reorders params to match path order", func(t *testing.T) {
 		params := []ParameterDefinition{
-			{ParamName: "b", In: "path", Spec: &openapi3.Parameter{Name: "b", Schema: &openapi3.SchemaRef{Value: strSchema}}},
-			{ParamName: "a", In: "path", Spec: &openapi3.Parameter{Name: "a", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "b", In: "path", Spec: &openapi3.Parameter{Name: "b", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "a", In: "path", Spec: &openapi3.Parameter{Name: "a", Schema: &openapi3.SchemaRef{Value: strSchema}}},
 		}
 		sorted, err := SortParamsByPath("/foo/{a}/bar/{b}", params)
 		require.NoError(t, err)
 		require.Len(t, sorted, 2)
-		assert.Equal(t, "a", sorted[0].ParamName)
-		assert.Equal(t, "b", sorted[1].ParamName)
+		assert.Equal(t, "a", sorted[0].SpecName)
+		assert.Equal(t, "b", sorted[1].SpecName)
 	})
 
 	t.Run("errors on missing parameter", func(t *testing.T) {
 		params := []ParameterDefinition{
-			{ParamName: "a", In: "path", Spec: &openapi3.Parameter{Name: "a", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "a", In: "path", Spec: &openapi3.Parameter{Name: "a", Schema: &openapi3.SchemaRef{Value: strSchema}}},
 		}
 		_, err := SortParamsByPath("/foo/{a}/bar/{b}", params)
 		assert.Error(t, err)
@@ -527,18 +527,18 @@ func TestSortParamsByPath(t *testing.T) {
 		// This is the Keycloak-style path where {client-uuid} appears twice.
 		// The spec only declares 3 unique parameters.
 		params := []ParameterDefinition{
-			{ParamName: "realm", In: "path", Spec: &openapi3.Parameter{Name: "realm", Schema: &openapi3.SchemaRef{Value: strSchema}}},
-			{ParamName: "client-uuid", In: "path", Spec: &openapi3.Parameter{Name: "client-uuid", Schema: &openapi3.SchemaRef{Value: strSchema}}},
-			{ParamName: "role-name", In: "path", Spec: &openapi3.Parameter{Name: "role-name", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "realm", In: "path", Spec: &openapi3.Parameter{Name: "realm", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "client-uuid", In: "path", Spec: &openapi3.Parameter{Name: "client-uuid", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "role-name", In: "path", Spec: &openapi3.Parameter{Name: "role-name", Schema: &openapi3.SchemaRef{Value: strSchema}}},
 		}
 		path := "/admin/realms/{realm}/clients/{client-uuid}/roles/{role-name}/composites/clients/{client-uuid}"
 		sorted, err := SortParamsByPath(path, params)
 		require.NoError(t, err)
 		// Should return 3 unique params in first-occurrence order
 		require.Len(t, sorted, 3)
-		assert.Equal(t, "realm", sorted[0].ParamName)
-		assert.Equal(t, "client-uuid", sorted[1].ParamName)
-		assert.Equal(t, "role-name", sorted[2].ParamName)
+		assert.Equal(t, "realm", sorted[0].SpecName)
+		assert.Equal(t, "client-uuid", sorted[1].SpecName)
+		assert.Equal(t, "role-name", sorted[2].SpecName)
 	})
 }
 
@@ -845,6 +845,64 @@ func TestSchemaNameToTypeName(t *testing.T) {
 		">":            "GreaterThan",
 	} {
 		assert.Equal(t, want, SchemaNameToTypeName(in))
+	}
+}
+
+func TestIsGoIdentity(t *testing.T) {
+	t.Parallel()
+
+	for in, want := range map[string]bool{
+		"foo":     true,
+		"_x":      true,
+		"foo1":    true,
+		"Foo_Bar": true,
+		"func":    false,
+		"type":    false,
+		"a-b":     false,
+		"1abc":    false,
+		"a b":     false,
+		"":        false,
+		"x²":      false, // superscript two is a Unicode number but not a decimal digit
+		"x٣":      true,  // Arabic-Indic digit three is a decimal digit (Nd)
+	} {
+		assert.Equal(t, want, IsGoIdentity(in), "IsGoIdentity(%q)", in)
+	}
+}
+
+func TestIsValidGoIdentity(t *testing.T) {
+	t.Parallel()
+
+	for in, want := range map[string]bool{
+		"foo":  true,
+		"_x":   true,
+		"Foo1": true,
+		"func": false,
+		"int":  false,
+		"a-b":  false,
+		"1abc": false,
+		"a b":  false,
+		"":     false,
+	} {
+		assert.Equal(t, want, IsValidGoIdentity(in), "IsValidGoIdentity(%q)", in)
+	}
+}
+
+// TestSanitizeGoIdentity also pins the empty name, which has always been
+// passed through (an enum value can derive no Go name at all) and must not
+// start to panic.
+func TestSanitizeGoIdentity(t *testing.T) {
+	t.Parallel()
+
+	for in, want := range map[string]string{
+		"foo":  "foo",
+		"a-b":  "a_b",
+		"1abc": "_abc",
+		"func": "_func",
+		"int":  "_int",
+		"":     "",
+		"x²":   "x_",
+	} {
+		assert.Equal(t, want, SanitizeGoIdentity(in), "SanitizeGoIdentity(%q)", in)
 	}
 }
 

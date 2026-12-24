@@ -5,6 +5,8 @@ package spec_other_fiber
 
 import (
 	"context"
+	"encoding"
+	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -27,6 +29,11 @@ type ServerInterface interface {
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
+//
+// Fiber returns strings that alias buffers it reuses for the next request
+// (unless the app sets Immutable), so every parameter value read from the Fiber
+// context is copied with strings.Clone. The arguments passed to the handler
+// therefore stay valid after it returns.
 type ServerInterfaceWrapper struct {
 	Handler            ServerInterface
 	HandlerMiddlewares []HandlerMiddlewareFunc
@@ -197,7 +204,21 @@ func (response GetOtherExample407JSONResponse) VisitGetOtherExampleResponse(ctx 
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(407)
 
-	return ctx.JSON(&response)
+	// The response type doesn't have the methods of uuid.UUID, so marshal it as uuid.UUID,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted uuid.UUID
+	var body any = (*uuid.UUID)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
 }
 
 type GetOtherExample408JSONResponse support.GenericResponse[string]
@@ -206,7 +227,21 @@ func (response GetOtherExample408JSONResponse) VisitGetOtherExampleResponse(ctx 
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(408)
 
-	return ctx.JSON(&response)
+	// The response type doesn't have the methods of support.GenericResponse[string], so marshal it as support.GenericResponse[string],
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted support.GenericResponse[string]
+	var body any = (*support.GenericResponse[string])(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
 }
 
 type GetOtherExample409ApplicationoctetStreamResponse struct {

@@ -119,6 +119,13 @@ func (o Configuration) Validate() error {
 		}
 	}
 
+	// compatibility.old-enum-conflicts names enum constants along a code path
+	// of its own, which joins the pieces of a name with underscores and
+	// relies on the normalizer to remove them again.
+	if o.Compatibility.OldEnumConflicts && o.OutputOptions.Naming.EnumValues.KeepUnderscores {
+		errs = append(errs, errors.New("`output-options.naming.enum-values.keep-underscores` cannot be combined with `compatibility.old-enum-conflicts`"))
+	}
+
 	// import-mapping keys are the paths of $ref'd documents (a relative
 	// file path or URL). A JSON pointer key can never match anything —
 	// references within the same document always resolve to the package
@@ -258,32 +265,7 @@ func (oo GenerateOptions) Validate() map[string]string {
 }
 
 func (oo GenerateOptions) Warnings() map[string]string {
-	warnings := make(map[string]string)
-
-	if oo.StdHTTPServer {
-		if warning := oo.warningForStdHTTP(); warning != "" {
-			warnings["std-http-server"] = warning
-		}
-	}
-
-	return warnings
-}
-
-func (oo GenerateOptions) warningForStdHTTP() string {
-	pathToGoMod, mod, err := findAndParseGoModuleForDepth(".", maximumDepthToSearchForGoMod)
-	if err != nil {
-		return fmt.Sprintf("Encountered an error while trying to find a `go.mod` or a `tools.mod` in this directory, or %d levels above it: %v", maximumDepthToSearchForGoMod, err)
-	}
-
-	if mod == nil {
-		return fmt.Sprintf("Failed to find a `go.mod` or a `tools.mod` in this directory, or %d levels above it, so unable to validate that you're using Go 1.22+. If you start seeing API interactions resulting in a `404 page not found`, the Go directive (implying source compatibility for this module) needs to be bumped. See also: https://www.jvt.me/posts/2024/03/04/go-net-http-why-404/", maximumDepthToSearchForGoMod)
-	}
-
-	if !hasMinimalMinorGoDirective(minimumGoVersionForGenerateStdHTTPServer, mod) {
-		return fmt.Sprintf("Found a `go.mod` or a `tools.mod` at path %v, but it only had a version of %v, whereas the minimum required is 1.%d. It's very likely API interactions will result in a `404 page not found`. The Go directive (implying source compatibility for this module) needs to be bumped. See also: https://www.jvt.me/posts/2024/03/04/go-net-http-why-404/", pathToGoMod, mod.Go.Version, minimumGoVersionForGenerateStdHTTPServer)
-	}
-
-	return ""
+	return make(map[string]string)
 }
 
 // CompatibilityOptions specifies backward compatibility settings for the
@@ -579,6 +561,11 @@ type OutputOptions struct {
 	// NameNormalizer is the method used to normalize Go names and types, for instance converting the text `MyApi` to `MyAPI`. Corresponds with the constants defined for `codegen.NameNormalizerFunction`
 	NameNormalizer string `yaml:"name-normalizer,omitempty"`
 
+	// Naming holds opt-in adjustments to how the name normalizer derives the
+	// names of enum constants and struct fields, and whether it applies to
+	// names the spec states itself.
+	Naming NamingOptions `yaml:"naming,omitempty"`
+
 	// Overlay defines configuration for the OpenAPI Overlay (https://github.com/OAI/Overlay-Specification) to manipulate the OpenAPI specification before generation. This allows modifying the specification without needing to apply changes directly to it, making it easier to keep it up-to-date.
 	Overlay OutputOptionsOverlay `yaml:"overlay"`
 
@@ -706,6 +693,10 @@ func (oo OutputOptions) Validate() map[string]string {
 		return map[string]string{
 			"additional-initialisms": "You have specified `additional-initialisms`, but the `name-normalizer` is not set to `ToCamelCaseWithInitialisms`. Please specify `name-normalizer: ToCamelCaseWithInitialisms` or remove the `additional-initialisms` configuration",
 		}
+	}
+
+	if problems := oo.Naming.Validate(); problems != nil {
+		return problems
 	}
 
 	if _, err := compileStreamingContentTypes(oo.StreamingContentTypes); err != nil {

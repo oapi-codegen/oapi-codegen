@@ -828,35 +828,39 @@ func IsPredeclaredGoIdentifier(str string) bool {
 }
 
 // IsGoIdentity checks if the given string can be used as an identity
-// in the generated code like a type name or constant name.
+// in the generated code like a type name or constant name: it is not empty,
+// is made of valid identifier runes and is not a keyword.
 //
 // See https://golang.org/ref/spec#Identifiers
 func IsGoIdentity(str string) bool {
+	if str == "" {
+		return false
+	}
+
 	for i, c := range str {
 		if !isValidRuneForGoID(i, c) {
 			return false
 		}
 	}
 
-	return IsGoKeyword(str)
+	return !IsGoKeyword(str)
 }
 
+// isValidRuneForGoID follows the spec: identifiers are made of letters, '_'
+// and decimal digits (unicode.IsDigit, category Nd), which may not come
+// first. unicode.IsNumber would also accept runes such as '²' that Go rejects.
 func isValidRuneForGoID(index int, char rune) bool {
-	if index == 0 && unicode.IsNumber(char) {
+	if index == 0 && unicode.IsDigit(char) {
 		return false
 	}
 
-	return unicode.IsLetter(char) || char == '_' || unicode.IsNumber(char)
+	return unicode.IsLetter(char) || char == '_' || unicode.IsDigit(char)
 }
 
 // IsValidGoIdentity checks if the given string can be used as a
 // name of variable, constant, or type.
 func IsValidGoIdentity(str string) bool {
-	if IsGoIdentity(str) {
-		return false
-	}
-
-	return !IsPredeclaredGoIdentifier(str)
+	return IsGoIdentity(str) && !IsPredeclaredGoIdentifier(str)
 }
 
 // SanitizeGoIdentifier replaces illegal runes in the given string so that
@@ -888,7 +892,9 @@ func SanitizeGoIdentity(str string) string {
 		str = "_" + str
 	}
 
-	if !IsValidGoIdentity(str) {
+	// An empty name (for example an enum value that derives no Go name) has
+	// always been passed through unchanged.
+	if str != "" && !IsValidGoIdentity(str) {
 		panic("here is a bug")
 	}
 
@@ -905,34 +911,65 @@ func SanitizeEnumNames(enumNames, enumValues []string) map[string]string {
 // sanitizeEnumNamesInOrder keeps names and values in declaration order so a
 // caller applying another naming transformation can resolve any new collisions.
 func sanitizeEnumNamesInOrder(enumNames, enumValues []string) (names, values []string) {
+	names, values, _ = sanitizeEnumNamesKeeping(enumNames, enumValues, nil)
+	return names, values
+}
+
+// sanitizeEnumNamesKeeping is sanitizeEnumNamesInOrder for an enum some of
+// whose names are emitted as written: verbatim[i] marks enumNames[i] as one.
+// Such a name is neither converted nor renamed, and the names derived for the
+// other values are kept clear of it. The returned kept marks the same names in
+// the result, which is shorter than the input when duplicates were dropped.
+func sanitizeEnumNamesKeeping(enumNames, enumValues []string, verbatim []bool) (names, values []string, kept []bool) {
 	names = make([]string, 0, len(enumValues))
 	values = make([]string, 0, len(enumValues))
+	kept = make([]bool, 0, len(enumValues))
 	seen := make(map[string]struct{}, len(enumValues))
 	for i, value := range enumValues {
 		name := value
 		if i < len(enumNames) {
 			name = enumNames[i]
 		}
-		if _, duplicate := seen[name]; duplicate {
-			continue
+		keep := i < len(verbatim) && verbatim[i]
+		if !keep {
+			if _, duplicate := seen[name]; duplicate {
+				continue
+			}
+			seen[name] = struct{}{}
+			name = SanitizeGoIdentity(enumValueNameToGoName(name))
 		}
-		seen[name] = struct{}{}
-		names = append(names, SanitizeGoIdentity(SchemaNameToTypeName(name)))
+		names = append(names, name)
 		values = append(values, value)
+		kept = append(kept, keep)
 	}
-	disambiguateEnumNames(names)
-	return names, values
+	disambiguateEnumNamesKeeping(names, kept)
+	return names, values, kept
 }
 
 // disambiguateEnumNames assigns numeric suffixes without using names that
 // another declaration already has, including declarations later in the list.
 func disambiguateEnumNames(names []string) {
+	disambiguateEnumNamesKeeping(names, nil)
+}
+
+// disambiguateEnumNamesKeeping is disambiguateEnumNames for a list in which
+// keep[i] marks names[i] as one that may not change. Every other name that
+// matches a kept one gets a suffix, wherever in the list it comes.
+func disambiguateEnumNamesKeeping(names []string, keep []bool) {
+	kept := func(i int) bool { return i < len(keep) && keep[i] }
+
 	used := make(map[string]struct{}, len(names))
-	for _, name := range names {
-		used[name] = struct{}{}
-	}
 	nextSuffix := make(map[string]int, len(names))
+	for i, name := range names {
+		used[name] = struct{}{}
+		if kept(i) {
+			nextSuffix[name] = 1
+		}
+	}
 	for i, base := range names {
+		if kept(i) {
+			continue
+		}
 		suffix := nextSuffix[base]
 		if suffix == 0 {
 			nextSuffix[base] = 1
@@ -1286,6 +1323,10 @@ func ParseGoImportExtension(v *openapi3.SchemaRef) (*goImport, error) {
 	for k, v := range importI {
 		if strings.EqualFold(k, "name") {
 			if vs, ok := v.(string); ok {
+				// The name is written into the import block as it is.
+				if err := checkGoImportName(vs, "the name of the import"); err != nil {
+					return nil, err
+				}
 				gi.Name = vs
 			} else {
 				return nil, fmt.Errorf("failed to convert type: %T", v)

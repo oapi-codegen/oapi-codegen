@@ -59,6 +59,10 @@ With `oapi-codegen`, there are a few [Key Design Decisions](#key-design-decision
   - [<code>additionalProperties</code> with an object](#additionalproperties-with-an-object)
 - [Globally skipping the &quot;optional pointer&quot;](#globally-skipping-the-optional-pointer)
 - [Changing the names of generated types](#changing-the-names-of-generated-types)
+  - [Adjusting how names are normalized](#adjusting-how-names-are-normalized)
+    - [<code>enum-values.keep-underscores</code>](#enum-valueskeep-underscores)
+    - [<code>properties.leading-underscore</code>](#propertiesleading-underscore)
+    - [<code>explicit-names</code>](#explicit-names)
 - [Examples](#examples)
   - [Blog posts](#blog-posts)
 - [Frequently Asked Questions (FAQs)](#frequently-asked-questions-faqs)
@@ -173,7 +177,7 @@ For full details of what is supported, check out the [oapi-codegen configuration
 We also have [a JSON Schema](configuration-schema.json) that can be used by IDEs/editors with the Language Server Protocol (LSP) to perform intelligent suggestions, i.e.:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 package: api
 # ...
 ```
@@ -548,7 +552,7 @@ You can see a little more detail of the generated code in the ["What does it loo
 > To configure the strict server generation, you must specify another server to be generated. For instance:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 package: api
 generate:
   # NOTE another server must be added!
@@ -626,7 +630,7 @@ components:
 And a `cfg.yaml`:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 package: client
 output: client.gen.go
 generate:
@@ -787,7 +791,7 @@ servers:
 It is possible to opt-in to the generation of these Server URLs with the following configuration:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 package: serverurls
 output: gen.go
 generate:
@@ -872,7 +876,7 @@ components:
 If you were to generate with this configuration:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 package: client
 output: client.gen.go
 generate:
@@ -898,7 +902,7 @@ This would then result in `go build` failures:
 To fix this, use the `response-type-suffix` Output Option:
 
 ```diff
- # yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+ # yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
  package: client
  output: client.gen.go
  generate:
@@ -988,7 +992,7 @@ components:
 And a `cfg.yaml`:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 package: onlymodels
 output: only-models.gen.go
 generate:
@@ -1017,7 +1021,7 @@ type Client struct {
 If you wish to also generate the `Unreferenced` type, you would need the following `cfg.yaml`:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 package: onlymodels
 output: only-models.gen.go
 generate:
@@ -1141,7 +1145,7 @@ $ go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen -config cfg-us
 This therefore means that we need multiple configuration files, such as `cfg-api.yaml`:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 package: samepackage
 output: server.gen.go
 generate:
@@ -1158,7 +1162,7 @@ import-mapping:
 And then our `cfg-user.yaml`:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 package: samepackage
 output: user.gen.go
 generate:
@@ -1188,7 +1192,7 @@ To get `oapi-codegen`'s multi-package support working, we need to set up our dir
 We could start with our configuration file for our admin API spec:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 # admin/cfg.yaml
 package: admin
 output: server.gen.go
@@ -1210,7 +1214,7 @@ error generating code: error creating operation definitions: error generating re
 This is because `oapi-codegen` requires the `import-mapping`:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 package: admin
 output: server.gen.go
 generate:
@@ -1332,7 +1336,7 @@ actions:
 And our configuration file for `oapi-codegen`:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 package: api
 output: ping.gen.go
 generate:
@@ -1644,12 +1648,15 @@ You can specify, through your configuration file, the `output-options.user-templ
 > [!NOTE]
 > Filenames given to the `user-templates` configuration must **exactly** match the filename that `oapi-codegen` is looking for
 
+> [!NOTE]
+> The names and other text from your spec that a template reads, such as `.ParamName`, `.JsonFieldName`, `.Style`, `.SchemaType`, `.SchemaFormat` and a response header's `.Name`, are already escaped for use between double quotes. Write `"{{.ParamName}}"`, as the inbuilt templates do. Do not also pipe these values through `toGoString` or `printf "%q"`: that escapes a name with a backslash in it a second time.
+
 ### Local paths
 
 Within your configuration file, you can specify relative or absolute paths to a file to reference for the template, such as:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 # ...
 output-options:
   user-templates:
@@ -1677,7 +1684,7 @@ It is also possible to use HTTPS URLs.
 To use it, you can use the following configuration:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 # ...
 output-options:
   user-templates:
@@ -1699,7 +1706,7 @@ output-options:
 It's also possible to set the templates inline in the configuration file:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 # ...
 output-options:
   user-templates:
@@ -2097,7 +2104,7 @@ In both cases, there is control on a per-field level to set `x-go-type-skip-opti
 For example, when combining both options:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 package: preferskipoptionalpointerwithomitzero
 output: gen.go
 generate:
@@ -2367,6 +2374,58 @@ type ClientInterface interface {
 
 
 For more details of what the resulting code looks like, check out [the test cases](internal/test/options/name_normalizer/).
+
+### Adjusting how names are normalized
+
+The `name-normalizer` applies to every name in the spec. A few of its behaviors can be changed one at a time with `output-options.naming`, which leaves everything else as the normalizer you chose produces it. All of these are opt-in: without them, generated names do not change.
+
+```yaml
+output-options:
+  naming:
+    enum-values:
+      keep-underscores: true
+    properties:
+      leading-underscore: drop
+    explicit-names: verbatim
+```
+
+#### `enum-values.keep-underscores`
+
+By default an underscore in an enum value separates two words and is removed from the name of the constant. With `keep-underscores: true` the words are still normalized, but the underscore between them stays:
+
+| Enum value | Default | With `keep-underscores` |
+|---|---|---|
+| `SOME_ENUM_NAME` | `SOMEENUMNAME` | `SOME_ENUM_NAME` |
+| `some_enum_name` | `SomeEnumName` | `Some_Enum_Name` |
+| `ABC-DEF` | `ABCDEF` | `ABCDEF` |
+| `_FOO` | `UnderscoreFOO` | `Underscore_FOO` |
+
+This applies to the names given in `x-enum-varnames` as well, and works with every `name-normalizer`. It cannot be combined with `compatibility.old-enum-conflicts`.
+
+#### `properties.leading-underscore`
+
+By default the underscores at the start of a property name are spelled out in the name of its struct field. With `leading-underscore: drop` they contribute nothing:
+
+| Property | Default | With `leading-underscore: drop` |
+|---|---|---|
+| `_id` | `UnderscoreId` | `Id` |
+| `_UPPER_SNAKE_CASE` | `UnderscoreUPPERSNAKECASE` | `UPPERSNAKECASE` |
+| `__meta` | `UnderscoreUnderscoreMeta` | `Meta` |
+
+The same goes for an operation's query, header and cookie parameters, which are the fields of its parameters struct: a query parameter `_id` becomes `params.Id`. Path parameters are function arguments rather than fields and are not affected.
+
+An object that has both `_id` and `id` then has two properties that want the same field name, which is reported as an error. Rename one of them with `x-go-name`, or set `output-options.resolve-type-name-collisions` to have them renamed automatically.
+
+#### `explicit-names`
+
+By default a Go name that the spec states itself is normalized like any other name, so `x-go-name: HARD_CODED_ID` on a property becomes the field `HARDCODEDID`. With `explicit-names: verbatim` such a name is emitted exactly as written. This applies to:
+
+- `x-go-name` on a property or a parameter
+- `x-enum-varnames` and `x-enumNames`
+
+(`x-go-name` on a schema, response, request body or server, and `x-go-type-name`, are already used as written.)
+
+A verbatim name has to be a valid Go identifier, and nothing else about it is checked or changed: it is not capitalized, not renamed when it collides with another name, and an enum constant does not get the type name prefix that the enum's other constants may get. Whether it is exported, unique and otherwise usable is up to you, and the Go compiler will tell you if it is not.
 
 ## Examples
 
@@ -2674,7 +2733,7 @@ By default, `oapi-codegen` will generate everything from the specification.
 If you'd like to reduce what's generated, you can use one of a few options in [the configuration file](#usage) to tune the generation of the resulting output:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.8.2/configuration-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/v2.9.0/configuration-schema.json
 output-options:
   include-tags: []
   exclude-tags: []
@@ -2740,16 +2799,6 @@ We are also generously sponsored by the following folks, each of whom provide sp
 <p align="center">
 	<a href="https://cybozu.co.jp/?utm_source=oapi-codegen+repo&utm_medium=github+sponsorship">
 		<img alt="Cybozu logo" src=".github/sponsors/cybozu.svg" height="100px">
-	</a>
-</p>
-
-<p align="center">
-	<a href="https://elastic.co?utm_source=oapi-codegen+repo&utm_medium=github+sponsorship">
-		<picture>
-		  <source media="(prefers-color-scheme: light)" srcset=".github/sponsors/elastic-light.svg">
-		  <source media="(prefers-color-scheme: dark)" srcset=".github/sponsors/elastic-dark.svg">
-		  <img alt="Elastic logo" src=".github/sponsors/elastic-dark.svg" height="100px">
-		</picture>
 	</a>
 </p>
 

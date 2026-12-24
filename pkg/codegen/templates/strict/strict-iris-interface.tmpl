@@ -2,7 +2,7 @@
     {{$opid := .OperationId -}}
     type {{$opid | ucFirst}}RequestObject struct {
         {{range .PathParams -}}
-            {{.GoName | ucFirst}} {{.TypeDef}} {{.JsonTag}}
+            {{.GoName}} {{.TypeDef}} {{.JsonTag}}
         {{end -}}
         {{if .RequiresParamObject -}}
             Params {{$opid}}Params
@@ -11,7 +11,7 @@
             ContentType string
         {{end -}}
         {{$multipleBodies := gt (len .Bodies) 1 -}}
-        {{range .Bodies -}}
+        {{range .RequestObjectBodies -}}
             {{if $multipleBodies}}{{.NameTag}}{{end}}Body {{if .IsMultipart}}*multipart.Reader{{else if .IsSupported}}*{{$opid}}{{.NameTag}}RequestBody{{else}}io.Reader{{end}}
         {{end -}}
     }
@@ -94,7 +94,14 @@
                 {{$hasBodyVar := or ($hasHeaders) (not $fixedStatusCode) (not .CanUseDirectResponseType)}}
                 {{if .IsJSON -}}
                     {{/* See strict-interface.tmpl: encode a $ref response's embedded envelope, not the wrapper. */ -}}
-                    return ctx.JSON(&{{if $hasBodyVar}}response.Body{{else if $isRef}}response.{{$ref | withoutPkgName}}{{.NameTagOrContentType}}Response{{else}}response{{end}})
+                    {{$envelope := "response" -}}
+                    {{if $isRef}}{{$envelope = printf "response.%s%sResponse" ($ref | withoutPkgName) .NameTagOrContentType}}{{end -}}
+                    {{if and (not $hasBodyVar) (.ConvertsJSONEnvelope $isRef $isExternalRef) -}}
+                        {{template "strict.jsonBody" (dict "Expr" $envelope "TypeDecl" .Schema.TypeDecl)}}
+                        return ctx.JSON(body)
+                    {{else -}}
+                        return ctx.JSON(&{{if $hasBodyVar}}response.Body{{else}}{{$envelope}}{{end}})
+                    {{end -}}
                 {{else if .IsText -}}
                     _, err := ctx.WriteString(fmt.Sprint({{if $hasBodyVar}}response.Body{{else}}response{{end}}))
                     return err

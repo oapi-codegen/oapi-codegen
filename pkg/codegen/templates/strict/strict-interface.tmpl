@@ -2,7 +2,7 @@
     {{$opid := .OperationId -}}
     type {{$opid | ucFirst}}RequestObject struct {
         {{range .PathParams -}}
-            {{.GoName | ucFirst}} {{.TypeDef}} {{.JsonTag}}
+            {{.GoName}} {{.TypeDef}} {{.JsonTag}}
         {{end -}}
         {{if .RequiresParamObject -}}
             Params {{$opid}}Params
@@ -11,7 +11,7 @@
             ContentType string
         {{end -}}
         {{$multipleBodies := gt (len .Bodies) 1 -}}
-        {{range .Bodies -}}
+        {{range .RequestObjectBodies -}}
             {{if $multipleBodies}}{{.NameTag}}{{end}}Body {{if .IsMultipart}}*multipart.Reader{{else if .IsSupported}}*{{$opid}}{{.NameTag}}RequestBody{{else}}io.Reader{{end}}
         {{end -}}
     }
@@ -89,9 +89,18 @@
                     {{/* A $ref response without headers embeds the component's envelope, and a
                     non-struct envelope (an array, map or primitive body) embedded in a struct
                     encodes as a field named after its type, so encode the envelope itself. */ -}}
-                    if err := runtime.JSONMarshalWrite(&buf, response{{if $hasBodyVar}}.Body{{else if $isRef}}.{{$ref | withoutPkgName}}{{.NameTagOrContentType}}Response{{end}}); err != nil {
-                        return err
-                    }
+                    {{$envelope := "response" -}}
+                    {{if $isRef}}{{$envelope = printf "response.%s%sResponse" ($ref | withoutPkgName) .NameTagOrContentType}}{{end -}}
+                    {{if and (not $hasBodyVar) (.ConvertsJSONEnvelope $isRef $isExternalRef) -}}
+                        {{template "strict.jsonBody" (dict "Expr" $envelope "TypeDecl" .Schema.TypeDecl)}}
+                        if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+                            return err
+                        }
+                    {{else -}}
+                        if err := runtime.JSONMarshalWrite(&buf, {{if $hasBodyVar}}response.Body{{else}}{{$envelope}}{{end}}); err != nil {
+                            return err
+                        }
+                    {{end -}}
                     w.Header().Set("Content-Type", {{if .HasFixedContentType }}{{.ContentType | toGoString}}{{else}}response.ContentType{{end}})
                     {{template "strict.responseHeaders" (dict "Headers" $headers "Setter" "w.Header().Set") -}}
                     w.WriteHeader({{if $fixedStatusCode}}{{$statusCode}}{{else}}response.StatusCode{{end}})

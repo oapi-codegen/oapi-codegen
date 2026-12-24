@@ -4,6 +4,8 @@
 // application/json; profile="Foo"/"Bar").
 //
 // issue #1529 (strict-iris): client + models + embedded-spec + iris-server + strict-server.
+// issue #1858: a request body with two media types that the strict server passes
+// on as an io.Reader (image/jpeg and image/png) declares one Body field.
 package serversstrictmulticontentiris
 
 //go:generate go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen --config=config.yaml spec.yaml
