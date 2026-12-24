@@ -8,6 +8,8 @@ package serversstrictbuffering
 import (
 	"bytes"
 	"context"
+	"encoding"
+	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -336,7 +338,21 @@ type JsonEndpoint200JSONResponse Response
 func (response JsonEndpoint200JSONResponse) VisitJsonEndpointResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	// The response type doesn't have the methods of Response, so marshal it as Response,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Response
+	var body any = (*Response)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")

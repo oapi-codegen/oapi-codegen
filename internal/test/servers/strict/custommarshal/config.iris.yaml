@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../../../configuration-schema.json
+package: custommarshaliris
+generate:
+  iris-server: true
+  strict-server: true
+  models: true
+import-mapping:
+  ./ext.yaml: github.com/oapi-codegen/oapi-codegen/v2/internal/test/servers/strict/custommarshal/ext
+output: iris/server.gen.go
