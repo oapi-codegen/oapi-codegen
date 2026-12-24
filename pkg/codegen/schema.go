@@ -2179,7 +2179,7 @@ func resolvePropertyGoFieldNameCollisions(schema *Schema, path []string) error {
 			// derives nothing, and the field would be generated as an
 			// embedded one that encoding/json ignores.
 			return fmt.Errorf("%s: property '%s' derives an empty Go field name; please use x-go-name to give it one",
-				where, p.JsonFieldName)
+				where, p.SpecName)
 		}
 		if name == "_" {
 			// A struct may declare any number of blank fields.
