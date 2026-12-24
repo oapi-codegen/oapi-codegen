@@ -5,4 +5,4 @@ generate:
   chi-server: true
   models: true
 output-options:
-  skip-unimplemented: true
+  skip-chi-unimplemented-stubs: true

@@ -16,7 +16,7 @@ with an HTTP 501 response. To omit this type and its methods, set:
 
 ```yaml
 output-options:
-  skip-unimplemented: true
+  skip-chi-unimplemented-stubs: true
 ```
 
 The server interface, parameter types, and route handlers are still generated.

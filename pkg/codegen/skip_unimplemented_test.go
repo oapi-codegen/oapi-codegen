@@ -39,8 +39,8 @@ paths:
 		skip   bool
 	}{
 		{name: "default"},
-		{name: "skip", option: "output-options:\n  skip-unimplemented: true\n", skip: true},
-		{name: "explicit false", option: "output-options:\n  skip-unimplemented: false\n"},
+		{name: "skip", option: "output-options:\n  skip-chi-unimplemented-stubs: true\n", skip: true},
+		{name: "explicit false", option: "output-options:\n  skip-chi-unimplemented-stubs: false\n"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var cfg Configuration

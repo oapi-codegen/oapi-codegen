@@ -165,7 +165,7 @@
           "type": "boolean",
           "description": "Whether to skip pruning unused components on the generated code"
         },
-        "skip-unimplemented": {
+        "skip-chi-unimplemented-stubs": {
           "type": "boolean",
           "description": "Disables generation of the Unimplemented server stub, which is currently only generated for Chi servers."
         },
