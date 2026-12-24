@@ -393,7 +393,7 @@ func TestApplyRegexFunctionsOnMissingMembers(t *testing.T) {
     remove: true
   - target: $.paths[?match(@.missing, '.*')]
     remove: true
-  - target: $.paths[?search(@.operationId, '^int')]
+  - target: $.paths[?match(@.operationId, 'int.*')]
     update: {x-matched: true}
 `)
 	doc := `{"paths": {"/a": {"operationId": "internalPing"}, "/b": {}}}`
@@ -405,6 +405,34 @@ func TestApplyRegexFunctionsOnMissingMembers(t *testing.T) {
 	var unmatched *UnmatchedTargetsError
 	require.True(t, errors.As(err, &unmatched), "got %v", err)
 	assert.Len(t, unmatched.Actions, 2, "neither search() nor match() selects a node without the member")
+}
+
+// TestApplyRegexHasNoAnchors pins down that ^ and $ are ordinary characters in
+// search() and match(), as RFC 9535 says, and the rewrites the README suggests
+// for targets that used them as anchors.
+func TestApplyRegexHasNoAnchors(t *testing.T) {
+	doc := `{"p": {"prefix": {"x": "abc"}, "suffix": {"x": "cab"}, "exact": {"x": "ab"}, "literal": {"x": "^ab$"}}}`
+	for filter, want := range map[string][]string{
+		"search(@.x, '^ab')":  {"literal"},
+		"search(@.x, 'ab$')":  {"literal"},
+		"!search(@.x, '^ab')": {"prefix", "suffix", "exact"},
+		"match(@.x, 'ab.*')":  {"prefix", "exact"},
+		"match(@.x, '.*ab')":  {"suffix", "exact"},
+		"match(@.x, 'ab')":    {"exact"},
+	} {
+		t.Run(filter, func(t *testing.T) {
+			o := mustParse(t, "actions:\n  - target: \"$.p[?"+filter+"]\"\n    update: {matched: true}\n")
+			got, err := o.Apply(mustDecode(t, doc), Options{Strict: true})
+			require.NoError(t, err)
+			var matched []string
+			for name, node := range got.(map[string]any)["p"].(map[string]any) {
+				if _, ok := node.(map[string]any)["matched"]; ok {
+					matched = append(matched, name)
+				}
+			}
+			assert.ElementsMatch(t, want, matched)
+		})
+	}
 }
 
 func TestApplyKeepsNumbers(t *testing.T) {
