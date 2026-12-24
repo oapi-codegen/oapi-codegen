@@ -1323,6 +1323,10 @@ func ParseGoImportExtension(v *openapi3.SchemaRef) (*goImport, error) {
 	for k, v := range importI {
 		if strings.EqualFold(k, "name") {
 			if vs, ok := v.(string); ok {
+				// The name is written into the import block as it is.
+				if err := checkGoImportName(vs, "the name of the import"); err != nil {
+					return nil, err
+				}
 				gi.Name = vs
 			} else {
 				return nil, fmt.Errorf("failed to convert type: %T", v)

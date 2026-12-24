@@ -557,7 +557,8 @@ func TestValidateSpec_ImplicitDiscriminatorMappingKey(t *testing.T) {
 func TestValidateSpec_WholeDocumentRefIsWalked(t *testing.T) {
 	// A $ref without a fragment ("./other.yaml") is inlined by code generation,
 	// so the document it points at reaches the generated source and is walked.
-	// A ref with a fragment is not: it is a type reference.
+	// A schema's ref to a schema of another document, or to a component of
+	// this one, is not: it is a type reference.
 	str := &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}}
 	badName := "a`b"
 	external := &openapi3.Schema{
@@ -652,5 +653,129 @@ func TestValidateSpec_WholeDocumentRefIsWalked(t *testing.T) {
 		a.Properties["b"] = &openapi3.SchemaRef{Ref: "./b.yaml", Value: b}
 		b.Properties["a"] = &openapi3.SchemaRef{Ref: "./a.yaml", Value: a}
 		require.NoError(t, ValidateSpec(spec(&openapi3.Components{Schemas: openapi3.Schemas{"A": {Value: a}}})))
+	})
+}
+
+func TestValidateSpec_RefsOutsideComponentsAreWalked(t *testing.T) {
+	// A $ref can point anywhere in a document, not only at a component:
+	// at an extension, for one, which nothing else visits. Code generation
+	// resolves such a ref and generates what it finds in place.
+	const badName = "a`b"
+	load := func(t *testing.T, doc string) *openapi3.T {
+		t.Helper()
+		swagger, err := openapi3.NewLoader().LoadFromData([]byte(doc))
+		require.NoError(t, err)
+		return swagger
+	}
+	document := func(extra string) string {
+		return `{"openapi": "3.0.3", "info": {"title": "t", "version": "1"}, ` + extra + `}`
+	}
+	const badSchema = `{"type": "object", "properties": {"a` + "`" + `b": {"type": "string"}}}`
+
+	t.Run("allOf member in a top-level extension", func(t *testing.T) {
+		err := ValidateSpec(load(t, document(`
+			"paths": {},
+			"x-defs": {"Base": `+badSchema+`},
+			"components": {"schemas": {"Good": {"allOf": [{"$ref": "#/x-defs/Base"}, {"type": "object"}]}}}`)))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "property name")
+		assert.Contains(t, err.Error(), "backtick")
+	})
+
+	t.Run("allOf member in an extension of components", func(t *testing.T) {
+		// The ref starts like one to a component, and is not one.
+		err := ValidateSpec(load(t, document(`
+			"paths": {},
+			"components": {
+				"x-defs": {"Base": `+badSchema+`},
+				"schemas": {"Good": {"allOf": [{"$ref": "#/components/x-defs/Base"}, {"type": "object"}]}}
+			}`)))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "property name")
+	})
+
+	t.Run("property", func(t *testing.T) {
+		err := ValidateSpec(load(t, document(`
+			"paths": {},
+			"x-defs": {"Base": `+badSchema+`},
+			"components": {"schemas": {"Good": {"type": "object", "properties": {"p": {"$ref": "#/x-defs/Base"}}}}}`)))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "property name")
+	})
+
+	t.Run("parameter", func(t *testing.T) {
+		err := ValidateSpec(load(t, document(`
+			"x-defs": {"P": {"name": "a`+"`"+`b", "in": "query", "schema": {"type": "string"}}},
+			"paths": {"/a": {"get": {"parameters": [{"$ref": "#/x-defs/P"}], "responses": {"200": {"description": "ok"}}}}}`)))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "parameter name")
+	})
+
+	t.Run("request body", func(t *testing.T) {
+		err := ValidateSpec(load(t, document(`
+			"x-defs": {"B": {"content": {"application/json": {"schema": `+badSchema+`}}}},
+			"paths": {"/a": {"post": {"requestBody": {"$ref": "#/x-defs/B"}, "responses": {"200": {"description": "ok"}}}}}`)))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "property name")
+	})
+
+	t.Run("response", func(t *testing.T) {
+		err := ValidateSpec(load(t, document(`
+			"x-defs": {"R": {"description": "ok", "content": {"application/json": {"schema": `+badSchema+`}}}},
+			"paths": {"/a": {"get": {"responses": {"200": {"$ref": "#/x-defs/R"}}}}}`)))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "property name")
+	})
+
+	t.Run("extension-derived Go code behind the ref", func(t *testing.T) {
+		err := ValidateSpec(load(t, document(`
+			"paths": {},
+			"x-defs": {"Base": {"type": "object", "properties": {"a": {"type": "string", "x-go-type": "string; func init() {}"}}}},
+			"components": {"schemas": {"Good": {"allOf": [{"$ref": "#/x-defs/Base"}, {"type": "object"}]}}}`)))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "x-go-type")
+	})
+
+	t.Run("a schema that refers to itself ends", func(t *testing.T) {
+		require.NoError(t, ValidateSpec(load(t, document(`
+			"paths": {},
+			"x-defs": {"Node": {"type": "object", "properties": {"next": {"$ref": "#/x-defs/Node"}}}},
+			"components": {"schemas": {"Good": {"allOf": [{"$ref": "#/x-defs/Node"}, {"type": "object"}]}}}`))))
+	})
+
+	// A parameter, request body, response or header of another document is
+	// generated in place too. A schema of another document is not: it is a
+	// type of another package (see TestValidateSpec_WholeDocumentRefIsWalked),
+	// also as a member of an allOf, which is merged only sometimes.
+	str := &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}}
+	external := &openapi3.Schema{Type: &openapi3.Types{"object"}, Properties: openapi3.Schemas{badName: str}}
+	spec := func(components *openapi3.Components) *openapi3.T {
+		return &openapi3.T{OpenAPI: "3.0.3", Info: &openapi3.Info{Title: "t", Version: "0"}, Components: components}
+	}
+
+	t.Run("allOf member in another document is a type reference", func(t *testing.T) {
+		require.NoError(t, ValidateSpec(spec(&openapi3.Components{Schemas: openapi3.Schemas{"Good": {Value: &openapi3.Schema{
+			AllOf: openapi3.SchemaRefs{{Ref: "other.yaml#/components/schemas/Base", Value: external}},
+		}}}})))
+	})
+
+	t.Run("parameter in another document", func(t *testing.T) {
+		err := ValidateSpec(spec(&openapi3.Components{Parameters: openapi3.ParametersMap{
+			"P": {Ref: "other.yaml#/components/parameters/P", Value: &openapi3.Parameter{Name: badName, In: "query", Schema: str}},
+		}}))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "parameter name")
+	})
+
+	t.Run("response in another document", func(t *testing.T) {
+		desc := "d"
+		err := ValidateSpec(spec(&openapi3.Components{Responses: openapi3.ResponseBodies{
+			"R": {Ref: "other.yaml#/components/responses/R", Value: &openapi3.Response{
+				Description: &desc,
+				Content:     openapi3.Content{"application/json": {Schema: &openapi3.SchemaRef{Value: external}}},
+			}},
+		}}))
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "property name")
 	})
 }
