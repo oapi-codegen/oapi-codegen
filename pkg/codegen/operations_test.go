@@ -1627,6 +1627,11 @@ func TestResponseContentCanUseDirectResponseType(t *testing.T) {
 			expected: true,
 		},
 		{
+			name:     "multipart wildcard needs ContentType",
+			content:  ResponseContentDefinition{ContentType: "multipart/*"},
+			expected: false,
+		},
+		{
 			name:     "unsupported reader",
 			content:  ResponseContentDefinition{ContentType: "application/octet-stream"},
 			expected: false,
