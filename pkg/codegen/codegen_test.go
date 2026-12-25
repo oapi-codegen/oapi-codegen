@@ -1568,3 +1568,99 @@ webhooks:
 		assert.Contains(t, code, `fmt.Errorf("header parameter X-Signature is required, but not found")`)
 	})
 }
+
+// TestSkipDescriptionNamePrefix checks that skip-description-name-prefix leaves
+// the Go name out of comments taken from a description, and that the name is
+// still there by default.
+func TestSkipDescriptionNamePrefix(t *testing.T) {
+	const spec = `
+openapi: 3.0.1
+info:
+  title: descriptions
+  version: 1.0.0
+paths:
+  /ping:
+    get:
+      operationId: ping
+      security:
+        - bearer: []
+      responses:
+        "204":
+          description: ok
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    Filter:
+      name: filter
+      in: query
+      description: Filter is an expression.
+      content:
+        text/plain:
+          schema:
+            type: string
+    Blank:
+      name: blank
+      in: query
+      description: " "
+      content:
+        text/plain:
+          schema:
+            type: string
+  schemas:
+    Error:
+      type: object
+      description: Error is a failure.
+      properties:
+        code:
+          type: string
+          description: Code is an error code.
+`
+
+	for _, tc := range []struct {
+		name string
+		skip bool
+		want []string
+	}{
+		{
+			name: "default",
+			skip: false,
+			want: []string{
+				"\n// Error Error is a failure.\ntype Error struct",
+				"\n\t// Code Code is an error code.\n\tCode ",
+				"\n// Filter // Filter is an expression.\ntype Filter ",
+				"\n// Blank defines model for Blank.\ntype Blank ",
+				"\n// bearerContextKey is the context key for bearer security scheme\ntype bearerContextKey ",
+			},
+		},
+		{
+			name: "enabled",
+			skip: true,
+			want: []string{
+				"\n// Error is a failure.\ntype Error struct",
+				"\n\t// Code is an error code.\n\tCode ",
+				"\n// Filter is an expression.\ntype Filter ",
+				"\n// Blank defines model for Blank.\ntype Blank ",
+				"\n// bearerContextKey is the context key for bearer security scheme\ntype bearerContextKey ",
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			swagger, err := openapi3.NewLoader().LoadFromData([]byte(spec))
+			require.NoError(t, err)
+			code, err := Generate(swagger, Configuration{
+				PackageName:   "api",
+				Generate:      GenerateOptions{Models: true},
+				Compatibility: CompatibilityOptions{EnableAuthScopesOnContext: true},
+				OutputOptions: OutputOptions{SkipPrune: true, SkipDescriptionNamePrefix: tc.skip},
+			})
+			require.NoError(t, err)
+
+			for _, want := range tc.want {
+				assert.Contains(t, code, want)
+			}
+		})
+	}
+}

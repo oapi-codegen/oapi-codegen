@@ -544,12 +544,22 @@ func (t TypeDefinition) DeprecationComment() string {
 	return DeprecationComment(reason)
 }
 
+// descriptionToGoComment renders the description of a type or struct field as
+// its Go doc comment. The comment starts with goName, unless the
+// `skip-description-name-prefix` output option is set.
+func descriptionToGoComment(description, goName string) string {
+	if globalState.options.OutputOptions.SkipDescriptionNamePrefix {
+		return StringToGoComment(description)
+	}
+	return StringWithTypeNameToGoComment(description, goName)
+}
+
 // DocComment returns the full Go doc comment for the type, including the
 // deprecation notice as a separate paragraph when the type is deprecated.
 func (t TypeDefinition) DocComment() string {
 	var comment string
 	if t.Schema.Description != "" {
-		comment = StringWithTypeNameToGoComment(t.Schema.Description, t.TypeName)
+		comment = descriptionToGoComment(t.Schema.Description, t.TypeName)
 	} else {
 		comment = fmt.Sprintf("// %s defines model for %s.", t.TypeName, goCommentText(t.JsonName))
 	}
@@ -2116,7 +2126,7 @@ func GenFieldsFromProperties(props []Property) []string {
 			if i != 0 {
 				field += "\n"
 			}
-			field += fmt.Sprintf("%s\n", StringWithTypeNameToGoComment(p.Description, p.GoFieldName()))
+			field += fmt.Sprintf("%s\n", descriptionToGoComment(p.Description, goFieldName))
 		}
 
 		if p.Deprecated {
@@ -2368,6 +2378,19 @@ func GenStructFromSchema(schema Schema) string {
 	return strings.Join(objectParts, "\n")
 }
 
+// undecodedParamDescription returns the schema description for a parameter whose
+// content isn't decoded, and which is a plain string. The description already
+// holds comment markers, which end up behind the type's name in its doc comment:
+// "// Name // text". Without the name that would be "// // text", so
+// `skip-description-name-prefix` uses the description as the spec has it. A blank
+// description is empty either way, so that the type gets the default comment.
+func undecodedParamDescription(param *openapi3.Parameter) string {
+	if globalState.options.OutputOptions.SkipDescriptionNamePrefix && strings.TrimSpace(param.Description) != "" {
+		return param.Description
+	}
+	return StringToGoComment(param.Description)
+}
+
 // This constructs a Go type for a parameter, looking at either the schema or
 // the content, whichever is available
 func paramToGoType(param *openapi3.Parameter, path []string) (Schema, error) {
@@ -2386,7 +2409,7 @@ func paramToGoType(param *openapi3.Parameter, path []string) (Schema, error) {
 	if len(param.Content) > 1 {
 		return Schema{
 			GoType:      "string",
-			Description: StringToGoComment(param.Description),
+			Description: undecodedParamDescription(param),
 		}, nil
 	}
 
@@ -2396,7 +2419,7 @@ func paramToGoType(param *openapi3.Parameter, path []string) (Schema, error) {
 		// If we don't have json, it's a string
 		return Schema{
 			GoType:      "string",
-			Description: StringToGoComment(param.Description),
+			Description: undecodedParamDescription(param),
 		}, nil
 	}
 

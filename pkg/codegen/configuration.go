@@ -513,6 +513,14 @@ type OutputOptions struct {
 	// named constants. Set this to true to fall through to the standard union
 	// generator instead.
 	SkipEnumViaOneOf bool `yaml:"skip-enum-via-oneof,omitempty"`
+	// SkipDescriptionNamePrefix leaves the Go name out of the doc comments
+	// generated from the `description` of a schema, property or parameter. By
+	// default the comment on a type or struct field starts with its Go name, so
+	// a description that already does, such as "Code is an error code.",
+	// becomes "Code Code is an error code.". Comments generated from an
+	// operation's `summary`, and those that aren't taken from the spec, keep
+	// the name.
+	SkipDescriptionNamePrefix bool `yaml:"skip-description-name-prefix,omitempty"`
 	// LenientUnionAccessors makes a union's As* methods ignore the properties
 	// a variant with `additionalProperties: false` doesn't declare, as they
 	// do for any other variant. By default, with schema-merging-behavior v3,
