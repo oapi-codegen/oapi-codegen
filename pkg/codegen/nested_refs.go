@@ -245,6 +245,8 @@ func (r *nestedRefResolver) visitSchema(ref *openapi3.SchemaRef, replace bool) {
 	if ref.Ref != "" {
 		target := r.follow(ref.Ref)
 		if target == nil {
+			// The keywords next to a $ref to a component are a part of this document.
+			r.visitSchema(refSiblingSchema(ref, r.spec.IsOpenAPI31OrLater()), true)
 			return
 		}
 		if replace {

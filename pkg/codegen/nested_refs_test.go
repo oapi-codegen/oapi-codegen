@@ -294,7 +294,7 @@ components:
         renamed: {$ref: "#/components/schemas/Order/properties/renamed"}
         moved: {$ref: "#/components/schemas/Order/properties/address", description: Where it goes, x-go-name: Destination}
         described: {$ref: "#/components/schemas/Order/properties/code", description: Described}
-        abroad: {$ref: "#/components/schemas/Address", properties: {country: {type: string}}}
+        abroad: {$ref: "#/components/schemas/Address", properties: {country: {type: string}, code: {$ref: "#/components/schemas/Order/properties/code"}}}
         country: {$ref: "#/components/schemas/Refund/properties/abroad/properties/country"}
         annotated:
           $ref: "#/components/schemas/Order/properties/code"
