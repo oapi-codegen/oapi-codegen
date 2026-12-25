@@ -276,7 +276,17 @@ type GetWildcardMultipartdefaultMultipartResponse struct {
 func (response GetWildcardMultipartdefaultMultipartResponse) VisitGetWildcardMultipartResponse(w http.ResponseWriter) error {
 	writer := multipart.NewWriter(w)
 
-	w.Header().Set("Content-Type", mime.FormatMediaType(response.ContentType, map[string]string{"boundary": writer.Boundary()}))
+	mediaType, params, parseErr := mime.ParseMediaType(response.ContentType)
+	if parseErr != nil || mediaType == "" {
+		mediaType = "multipart/*"
+		params = map[string]string{}
+	}
+	if params == nil {
+		params = map[string]string{}
+	}
+	params["boundary"] = writer.Boundary()
+	multipartContentType := mime.FormatMediaType(mediaType, params)
+	w.Header().Set("Content-Type", multipartContentType)
 	w.WriteHeader(response.StatusCode)
 
 	defer writer.Close()
@@ -298,7 +308,17 @@ type GetWildcardMultipartFixedStatus200MultipartResponse struct {
 func (response GetWildcardMultipartFixedStatus200MultipartResponse) VisitGetWildcardMultipartFixedStatusResponse(w http.ResponseWriter) error {
 	writer := multipart.NewWriter(w)
 
-	w.Header().Set("Content-Type", mime.FormatMediaType(response.ContentType, map[string]string{"boundary": writer.Boundary()}))
+	mediaType, params, parseErr := mime.ParseMediaType(response.ContentType)
+	if parseErr != nil || mediaType == "" {
+		mediaType = "multipart/*"
+		params = map[string]string{}
+	}
+	if params == nil {
+		params = map[string]string{}
+	}
+	params["boundary"] = writer.Boundary()
+	multipartContentType := mime.FormatMediaType(mediaType, params)
+	w.Header().Set("Content-Type", multipartContentType)
 	w.WriteHeader(200)
 
 	defer writer.Close()

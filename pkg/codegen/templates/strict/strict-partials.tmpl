@@ -48,6 +48,31 @@ the already-dereferenced Go expression holding the header value.
 {{- end -}}
 
 {{/*
+"strict.multipartContentType" builds the Content-Type value for a multipart
+response whose spec media type is not fixed, such as multipart/*. The handler
+supplies response.ContentType, which may be empty, invalid, or include
+parameters. Empty or unparsable values fall back to the spec media type.
+Existing parameters are preserved and the multipart writer boundary is always
+set. The formatted value is stored in multipartContentType.
+
+The current template context must be the response content definition so that
+.ContentType is the spec media type. Invoke this partial only after writer has
+been created.
+*/}}
+{{define "strict.multipartContentType" -}}
+mediaType, params, parseErr := mime.ParseMediaType(response.ContentType)
+if parseErr != nil || mediaType == "" {
+    mediaType = {{.ContentType | toGoString}}
+    params = map[string]string{}
+}
+if params == nil {
+    params = map[string]string{}
+}
+params["boundary"] = writer.Boundary()
+multipartContentType := mime.FormatMediaType(mediaType, params)
+{{- end -}}
+
+{{/*
 "strict.jsonBody" declares `body`, the value a Visit*Response method encodes for
 a JSON response whose envelope is a defined type over a named Go type (see
 ResponseContentDefinition.ConvertsJSONEnvelope). A defined type has none of its
