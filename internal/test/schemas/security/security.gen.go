@@ -169,6 +169,11 @@ func (sh *strictHandler) GetHello(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(GetHelloResponseObject); ok {
 		if err := validResponse.VisitGetHelloResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

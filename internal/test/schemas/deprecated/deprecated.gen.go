@@ -2076,6 +2076,51 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// strictResponseWriter records whether the response has been committed.
+type strictResponseWriter struct {
+	http.ResponseWriter
+	committed bool
+}
+
+func (w *strictResponseWriter) WriteHeader(statusCode int) {
+	// Informational 1xx responses other than 101 Switching Protocols do not
+	// commit net/http, so a later error can still become a 500.
+	if statusCode < 100 || statusCode >= 200 || statusCode == http.StatusSwitchingProtocols {
+		w.committed = true
+	}
+	w.ResponseWriter.WriteHeader(statusCode)
+}
+
+func (w *strictResponseWriter) Write(b []byte) (int, error) {
+	w.committed = true
+	return w.ResponseWriter.Write(b)
+}
+
+func (w *strictResponseWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+func (w *strictResponseWriter) Flush() {
+	_ = w.FlushError()
+}
+
+func (w *strictResponseWriter) FlushError() error {
+	var err error
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	} else if f, ok := w.ResponseWriter.(interface{ FlushError() error }); ok {
+		err = f.FlushError()
+	} else {
+		// Use the inner writer so this method is not selected again.
+		err = http.NewResponseController(w.ResponseWriter).Flush()
+	}
+	if err == nil {
+		// A successful flush writes headers when needed, which commits the response.
+		w.committed = true
+	}
+	return err
+}
+
 // PostClients operation middleware
 func (sh *strictHandler) PostClients(w http.ResponseWriter, r *http.Request) {
 	var request PostClientsRequestObject
@@ -2099,7 +2144,13 @@ func (sh *strictHandler) PostClients(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PostClientsResponseObject); ok {
-		if err := validResponse.VisitPostClientsResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitPostClientsResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2123,7 +2174,13 @@ func (sh *strictHandler) GetDeprecatedEndpoint(w http.ResponseWriter, r *http.Re
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDeprecatedEndpointResponseObject); ok {
-		if err := validResponse.VisitGetDeprecatedEndpointResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetDeprecatedEndpointResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2154,7 +2211,13 @@ func (sh *strictHandler) PostDeprecatedEndpointWithNonDeprecatedBody(w http.Resp
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PostDeprecatedEndpointWithNonDeprecatedBodyResponseObject); ok {
-		if err := validResponse.VisitPostDeprecatedEndpointWithNonDeprecatedBodyResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitPostDeprecatedEndpointWithNonDeprecatedBodyResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2180,7 +2243,13 @@ func (sh *strictHandler) GetDeprecatedField(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDeprecatedFieldResponseObject); ok {
-		if err := validResponse.VisitGetDeprecatedFieldResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetDeprecatedFieldResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2207,7 +2276,13 @@ func (sh *strictHandler) GetDeprecatedParamsOldId(w http.ResponseWriter, r *http
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDeprecatedParamsOldIdResponseObject); ok {
-		if err := validResponse.VisitGetDeprecatedParamsOldIdResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetDeprecatedParamsOldIdResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2238,7 +2313,13 @@ func (sh *strictHandler) PostDeprecatedRequestBody(w http.ResponseWriter, r *htt
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PostDeprecatedRequestBodyResponseObject); ok {
-		if err := validResponse.VisitPostDeprecatedRequestBodyResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitPostDeprecatedRequestBodyResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2262,7 +2343,13 @@ func (sh *strictHandler) GetLegacy(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetLegacyResponseObject); ok {
-		if err := validResponse.VisitGetLegacyResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetLegacyResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

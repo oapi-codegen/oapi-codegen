@@ -381,7 +381,15 @@ func (sh *strictHandler) TestGet(ctx echo.Context) error {
 	if err != nil {
 		return err
 	} else if validResponse, ok := response.(TestGetResponseObject); ok {
-		return validResponse.VisitTestGetResponse(ctx.Response())
+		if err := validResponse.VisitTestGetResponse(ctx.Response()); err != nil {
+			if ctx.Response().Committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
+			return err
+		}
+		return nil
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}

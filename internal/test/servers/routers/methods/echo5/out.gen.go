@@ -254,7 +254,18 @@ func (sh *strictHandler) ListItems(ctx *echo.Context) error {
 	if err != nil {
 		return err
 	} else if validResponse, ok := response.(ListItemsResponseObject); ok {
-		return validResponse.VisitListItemsResponse(ctx.Response())
+		if err := validResponse.VisitListItemsResponse(ctx.Response()); err != nil {
+			if func() bool {
+				resp, err := echo.UnwrapResponse(ctx.Response())
+				return err == nil && resp.Committed
+			}() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
+			return err
+		}
+		return nil
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}
@@ -300,7 +311,18 @@ func (sh *strictHandler) QueryItems(ctx *echo.Context) error {
 	if err != nil {
 		return err
 	} else if validResponse, ok := response.(QueryItemsResponseObject); ok {
-		return validResponse.VisitQueryItemsResponse(ctx.Response())
+		if err := validResponse.VisitQueryItemsResponse(ctx.Response()); err != nil {
+			if func() bool {
+				resp, err := echo.UnwrapResponse(ctx.Response())
+				return err == nil && resp.Committed
+			}() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
+			return err
+		}
+		return nil
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}
@@ -326,7 +348,18 @@ func (sh *strictHandler) PurgeItem(ctx *echo.Context, id string, params PurgeIte
 	if err != nil {
 		return err
 	} else if validResponse, ok := response.(PurgeItemResponseObject); ok {
-		return validResponse.VisitPurgeItemResponse(ctx.Response())
+		if err := validResponse.VisitPurgeItemResponse(ctx.Response()); err != nil {
+			if func() bool {
+				resp, err := echo.UnwrapResponse(ctx.Response())
+				return err == nil && resp.Committed
+			}() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
+			return err
+		}
+		return nil
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}

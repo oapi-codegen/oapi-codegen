@@ -299,6 +299,11 @@ func (sh *strictHandler) ListItems(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ListItemsResponseObject); ok {
 		if err := validResponse.VisitListItemsResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -341,6 +346,11 @@ func (sh *strictHandler) QueryItems(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(QueryItemsResponseObject); ok {
 		if err := validResponse.VisitQueryItemsResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -368,6 +378,11 @@ func (sh *strictHandler) PurgeItem(ctx *gin.Context, id string, params PurgeItem
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(PurgeItemResponseObject); ok {
 		if err := validResponse.VisitPurgeItemResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

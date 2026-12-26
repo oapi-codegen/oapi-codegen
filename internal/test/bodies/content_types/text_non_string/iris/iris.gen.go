@@ -74,9 +74,9 @@ type GetPingResponseObject interface {
 type GetPing200TextResponse StatusStrTextResponse
 
 func (response GetPing200TextResponse) VisitGetPingResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "text/plain")
 	ctx.StatusCode(200)
-
 	_, err := ctx.WriteString(fmt.Sprint(response))
 	return err
 }
@@ -84,9 +84,9 @@ func (response GetPing200TextResponse) VisitGetPingResponse(ctx iris.Context) er
 type GetPing201TextResponse StatusIntTextResponse
 
 func (response GetPing201TextResponse) VisitGetPingResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "text/plain")
 	ctx.StatusCode(201)
-
 	_, err := ctx.WriteString(fmt.Sprint(response))
 	return err
 }
@@ -94,9 +94,9 @@ func (response GetPing201TextResponse) VisitGetPingResponse(ctx iris.Context) er
 type GetPing202TextResponse StatusBoolTextResponse
 
 func (response GetPing202TextResponse) VisitGetPingResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "text/plain")
 	ctx.StatusCode(202)
-
 	_, err := ctx.WriteString(fmt.Sprint(response))
 	return err
 }
@@ -141,8 +141,14 @@ func (sh *strictHandler) GetPing(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetPingResponseObject); ok {
 		if err := validResponse.VisitGetPingResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))

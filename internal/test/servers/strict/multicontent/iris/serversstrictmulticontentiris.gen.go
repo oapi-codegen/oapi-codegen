@@ -482,9 +482,9 @@ type TestResponseObject interface {
 type Test200JSONResponse Test
 
 func (response Test200JSONResponse) VisitTestResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of Test, so marshal it as Test,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Test
@@ -505,9 +505,9 @@ func (response Test200JSONResponse) VisitTestResponse(ctx iris.Context) error {
 type Test200ApplicationJSONProfileBarResponse Test
 
 func (response Test200ApplicationJSONProfileBarResponse) VisitTestResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json; profile=\"Bar\"")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of Test, so marshal it as Test,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Test
@@ -528,9 +528,9 @@ func (response Test200ApplicationJSONProfileBarResponse) VisitTestResponse(ctx i
 type Test200ApplicationJSONProfileFooResponse Test
 
 func (response Test200ApplicationJSONProfileFooResponse) VisitTestResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json; profile=\"Foo\"")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of Test, so marshal it as Test,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Test
@@ -608,8 +608,14 @@ func (sh *strictHandler) Test(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(TestResponseObject); ok {
 		if err := validResponse.VisitTestResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -643,8 +649,14 @@ func (sh *strictHandler) Upload(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(UploadResponseObject); ok {
 		if err := validResponse.VisitUploadResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
