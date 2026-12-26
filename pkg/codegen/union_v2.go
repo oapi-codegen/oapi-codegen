@@ -48,6 +48,9 @@ func generateUnionsV2(ctx genContext, outSchema *Schema, schema *openapi3.Schema
 
 func generateUnionV2(ctx genContext, outSchema *Schema, elements openapi3.SchemaRefs, discriminator *openapi3.Discriminator, path []string, alone bool) error {
 	if discriminator != nil {
+		if err := checkDiscriminatorPropertyName(discriminator.PropertyName, "discriminator propertyName"); err != nil {
+			return err
+		}
 		outSchema.Discriminator = &Discriminator{
 			Property:  discriminator.PropertyName,
 			Mapping:   make(map[string]string),

@@ -19,6 +19,7 @@ import (
 	"cmp"
 	"fmt"
 	"go/ast"
+	"go/token"
 	"hash/fnv"
 	"maps"
 	"slices"
@@ -33,17 +34,27 @@ import (
 )
 
 type ParameterDefinition struct {
-	ParamName string // The original json parameter name, eg param_name
-	In        string // Where the parameter is defined - path, header, cookie, query
-	Required  bool   // Is this a required parameter?
-	Spec      *openapi3.Parameter
-	Schema    Schema
+	// SpecName is the parameter's name as the spec has it, e.g. param_name.
+	// Templates read ParamName instead.
+	SpecName string
+	In       string // Where the parameter is defined - path, header, cookie, query
+	Required bool   // Is this a required parameter?
+	Spec     *openapi3.Parameter
+	Schema   Schema
 
 	// Shared is true for a parameter declared at the path-item level, which
 	// is inherited by every method on the path. Its helper types are declared
 	// once for the path item rather than once per operation, so operation type
 	// collection skips them (issue #2090).
 	Shared bool
+}
+
+// ParamName returns the parameter's name for the templates, which write it
+// between the double quotes of a string literal and in line comments: it is
+// the contents of a string literal whose value is the name (see
+// goStringContent). Go code that needs the name itself reads SpecName.
+func (pd ParameterDefinition) ParamName() string {
+	return goStringContent(pd.SpecName)
 }
 
 // TypeDef is here as an adapter after a large refactoring so that I don't
@@ -94,7 +105,7 @@ func (pd ParameterDefinition) ZeroValueIsNil() bool {
 // at the parameter or schema level (parameter-level takes precedence).
 func (pd *ParameterDefinition) JsonTag() string {
 	fieldTags := paramFieldTagGenerator().generateTagsMap(StructTagInfo{
-		FieldName:  pd.ParamName,
+		FieldName:  pd.SpecName,
 		IsOptional: !pd.Required,
 		OmitEmpty:  !pd.Required,
 	})
@@ -120,12 +131,7 @@ func (pd *ParameterDefinition) JsonTag() string {
 		}
 	}
 
-	keys := SortedMapKeys(fieldTags)
-	tags := make([]string, len(keys))
-	for i, k := range keys {
-		tags[i] = fmt.Sprintf(`%s:"%s"`, k, fieldTags[k])
-	}
-	return "`" + strings.Join(tags, " ") + "`"
+	return structTag(fieldTags)
 }
 
 func (pd *ParameterDefinition) IsJson() bool {
@@ -156,6 +162,8 @@ func (pd *ParameterDefinition) IsStyled() bool {
 	return p.Schema != nil
 }
 
+// Style returns the parameter's serialization style for the templates, as
+// the contents of a string literal (see goStringContent).
 func (pd *ParameterDefinition) Style() string {
 	style := pd.Spec.Style
 	if style == "" {
@@ -169,7 +177,7 @@ func (pd *ParameterDefinition) Style() string {
 			panic("unknown parameter format")
 		}
 	}
-	return style
+	return goStringContent(style)
 }
 
 func (pd *ParameterDefinition) Explode() bool {
@@ -190,12 +198,14 @@ func (pd *ParameterDefinition) Explode() bool {
 // SchemaType returns the single OpenAPI type of this parameter's schema
 // (e.g. "string", "integer") with the OpenAPI 3.1 "null" nullability marker
 // stripped, or empty string when the schema declares no type or a
-// multi-type union (unions are carried by SchemaTypes instead).
+// multi-type union (unions are carried by SchemaTypes instead). Like
+// SchemaFormat, it is for the templates, which write it between the double
+// quotes of a string literal (see goStringContent).
 func (pd *ParameterDefinition) SchemaType() string {
 	if pd.Spec.Schema != nil && pd.Spec.Schema.Value != nil && pd.Spec.Schema.Value.Type != nil {
 		t := schemaPrimaryType(pd.Spec.Schema.Value.Type)
 		if s := t.Slice(); len(s) == 1 {
-			return s[0]
+			return goStringContent(s[0])
 		}
 	}
 	return ""
@@ -218,7 +228,7 @@ func (pd *ParameterDefinition) SchemaTypes() []string {
 // or empty string if unavailable.
 func (pd *ParameterDefinition) SchemaFormat() string {
 	if pd.Spec.Schema != nil && pd.Spec.Schema.Value != nil {
-		return pd.Spec.Schema.Value.Format
+		return goStringContent(pd.Spec.Schema.Value.Format)
 	}
 	return ""
 }
@@ -228,7 +238,7 @@ func (pd *ParameterDefinition) SchemaFormat() string {
 // wildcards (e.g. {name}) must be valid Go identifiers. For the original
 // OpenAPI parameter name (e.g. for error messages or JSON tags), use ParamName.
 func (pd ParameterDefinition) SanitizedParamName() string {
-	return SanitizeGoIdentifier(pd.ParamName)
+	return SanitizeGoIdentifier(pd.SpecName)
 }
 
 func (pd ParameterDefinition) GoVariableName() string {
@@ -253,13 +263,14 @@ func (pd ParameterDefinition) GoVariableName() string {
 // turn it into an argument the generated functions already have, such as ctx.
 func (pd ParameterDefinition) GoName() string {
 	if pd.In != "path" {
-		return goFieldName(pd.ParamName, pd.Spec.Extensions)
+		return goFieldName(pd.SpecName, pd.Spec.Extensions)
 	}
 
-	goName := pd.ParamName
+	goName := pd.SpecName
 	if extension, ok := pd.Spec.Extensions[extGoName]; ok {
 		if extGoFieldName, err := extParseGoFieldName(extension); err == nil {
-			if explicitNamesVerbatim() {
+			// Kept as it is only when it is an identifier.
+			if explicitNamesVerbatim() && token.IsIdentifier(extGoFieldName) {
 				return extGoFieldName
 			}
 			goName = extGoFieldName
@@ -283,7 +294,7 @@ type ParameterDefinitions []ParameterDefinition
 
 func (p ParameterDefinitions) FindByName(name string) *ParameterDefinition {
 	for _, param := range p {
-		if param.ParamName == name {
+		if param.SpecName == name {
 			return &param
 		}
 	}
@@ -334,11 +345,11 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		}
 
 		pd := ParameterDefinition{
-			ParamName: param.Name,
-			In:        param.In,
-			Required:  param.Required,
-			Spec:      param,
-			Schema:    goType,
+			SpecName: param.Name,
+			In:       param.In,
+			Required: param.Required,
+			Spec:     param,
+			Schema:   goType,
 		}
 
 		// A parameter-level `x-go-type-skip-optional-pointer` overrides the
@@ -725,12 +736,15 @@ func (o *OperationDefinition) MiddlewareKey() string {
 // IsCallback, or empty otherwise. Templates use this to label the
 // emitted handler uniformly without branching on which kind of source
 // the operation came from.
+//
+// The templates write it in line comments, so it is returned as text for
+// one (see goCommentText).
 func (o OperationDefinition) SourceName() string {
 	if o.IsWebhook {
-		return o.WebhookName
+		return goCommentText(o.WebhookName)
 	}
 	if o.IsCallback {
-		return o.CallbackName
+		return goCommentText(o.CallbackName)
 	}
 	return ""
 }
@@ -1565,6 +1579,50 @@ func (r ResponseContentDefinition) CanUseDirectResponseType() bool {
 	return r.IsSupported() && !r.NeedsBodyWrapper
 }
 
+// ConvertsJSONEnvelope reports whether a strict-server visitor that encodes
+// this JSON content from its envelope type (the operation's direct response
+// type, or the embedded components/responses envelope when isRef) should
+// convert the envelope back to the schema's Go type before encoding it.
+// isRef and isExternalRef describe the response the content belongs to.
+//
+// The envelope is declared as a defined type over the schema's type (`type
+// X time.Time`), so it has none of that type's methods, and encoding it drops
+// a MarshalJSON or MarshalText the type has
+// (https://github.com/oapi-codegen/oapi-codegen/issues/2705). Converting is
+// only worthwhile, and only emitted, when it can recover something:
+//
+//   - The schema's Go type is a named type that can carry methods; and
+//   - The envelope is not an alias of that type, which shares its methods already; and
+//   - The envelope doesn't have a generated MarshalJSON delegating to the
+//     type (see HasCustomMarshalJSON), which already encodes it.
+//
+// An envelope that lives in another package was declared there over that
+// package's view of the schema, so the conversion is only emitted when the
+// type means the same thing in this package: when every type it names is
+// qualified with a package or predeclared.
+//
+// The visitor still encodes the envelope itself when the envelope has a
+// MarshalJSON or MarshalText of its own, so one a user has declared on it is
+// honored; that check is made by the generated code, at run time.
+func (r ResponseContentDefinition) ConvertsJSONEnvelope(isRef, isExternalRef bool) bool {
+	if !r.IsJSON() {
+		return false
+	}
+	// strict-interface.tmpl aliases a direct envelope over a local $ref;
+	// strict-responses.tmpl aliases a reusable envelope over any $ref.
+	if r.Schema.IsRef() && (isRef || !r.Schema.IsExternalRef()) {
+		return false
+	}
+	decl := r.Schema.TypeDecl()
+	if !goTypeIsNamed(decl) {
+		return false
+	}
+	if isExternalRef && !goTypeIsPackageQualified(decl) {
+		return false
+	}
+	return !r.Schema.HasCustomMarshalJSON()
+}
+
 // HasFixedContentType returns true if content type has fixed content type, i.e. contains no "*" symbol
 func (r ResponseContentDefinition) HasFixedContentType() bool {
 	return !strings.Contains(r.ContentType, "*")
@@ -1614,13 +1672,16 @@ func (r ResponseContentDefinition) IsStreamingContentType() bool {
 }
 
 type ResponseHeaderDefinition struct {
-	Name   string
-	GoName string
-	Schema Schema
-	// Style and Explode mirror the serialization controls on the OpenAPI header
+	// SpecName is the header's name as the spec has it. Templates read Name
+	// instead.
+	SpecName string
+	GoName   string
+	Schema   Schema
+	// SpecStyle and Explode mirror the serialization controls on the OpenAPI header
 	// object. A response header is always serialized as if it were `in: header`,
-	// so these default to "simple" / false when the spec omits them.
-	Style             string
+	// so these default to "simple" / false when the spec omits them. Templates
+	// read Style instead of SpecStyle.
+	SpecStyle         string
 	Explode           bool
 	Required          bool
 	Nullable          bool
@@ -1629,6 +1690,20 @@ type ResponseHeaderDefinition struct {
 }
 
 // DeprecationComment returns a Go-style deprecation comment if the header is deprecated, otherwise returns an empty string.
+// Name returns the header's name for the templates, which write it between
+// the double quotes of a string literal: it is the contents of a string
+// literal whose value is the name (see goStringContent). Go code that needs
+// the name itself reads SpecName.
+func (h ResponseHeaderDefinition) Name() string {
+	return goStringContent(h.SpecName)
+}
+
+// Style returns the header's serialization style for the templates, as the
+// contents of a string literal (see goStringContent).
+func (h ResponseHeaderDefinition) Style() string {
+	return goStringContent(h.SpecStyle)
+}
+
 func (h ResponseHeaderDefinition) DeprecationComment() string {
 	if !h.Deprecated {
 		return ""
@@ -1675,12 +1750,14 @@ func (h ResponseHeaderDefinition) IsNullable() bool {
 // SchemaType returns the single OpenAPI type of this header's schema
 // (e.g. "string", "integer") with the OpenAPI 3.1 "null" nullability marker
 // stripped, or empty string when the schema declares no type or a
-// multi-type union (unions are carried by SchemaTypes instead).
+// multi-type union (unions are carried by SchemaTypes instead). Like
+// SchemaFormat, it is for the templates, which write it between the double
+// quotes of a string literal (see goStringContent).
 func (h ResponseHeaderDefinition) SchemaType() string {
 	if h.Schema.OAPISchema != nil && h.Schema.OAPISchema.Type != nil {
 		t := schemaPrimaryType(h.Schema.OAPISchema.Type)
 		if s := t.Slice(); len(s) == 1 {
-			return s[0]
+			return goStringContent(s[0])
 		}
 	}
 	return ""
@@ -1700,7 +1777,7 @@ func (h ResponseHeaderDefinition) SchemaTypes() []string {
 // (e.g. "date-time", "duration"), or empty string if unavailable.
 func (h ResponseHeaderDefinition) SchemaFormat() string {
 	if h.Schema.OAPISchema != nil {
-		return h.Schema.OAPISchema.Format
+		return goStringContent(h.Schema.OAPISchema.Format)
 	}
 	return ""
 }
@@ -1768,6 +1845,10 @@ func OperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, error) {
 	}
 
 	for _, requestPath := range SortedMapKeys(swagger.Paths.Map()) {
+		// The path is written into line comments as it is.
+		if err := checkNoControlCharacters(requestPath, "OpenAPI path"); err != nil {
+			return nil, err
+		}
 		pathItem := swagger.Paths.Value(requestPath)
 		// Source line of this path's key, so route registration can follow
 		// spec declaration order (issue #1887). Zero when unavailable.
@@ -2003,7 +2084,7 @@ func WebhookOperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, er
 			// requests to a URL that still contains the placeholder.
 			if pathParams := FilterParameterDefinitionByType(allParams, "path"); len(pathParams) > 0 {
 				return nil, fmt.Errorf("webhook %q operation %s declares path parameter %q: path parameters are not supported for webhooks",
-					webhookName, opName, pathParams[0].ParamName)
+					webhookName, opName, pathParams[0].SpecName)
 			}
 
 			bodyDefinitions, typeDefinitions, err := GenerateBodyDefinitions(operationId, op.RequestBody, pathItem.Ref)
@@ -2154,7 +2235,7 @@ func CallbackOperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, e
 						// silently.
 						if pathParams := FilterParameterDefinitionByType(allParams, "path"); len(pathParams) > 0 {
 							return nil, fmt.Errorf("callback %q operation %s declares path parameter %q: path parameters are not supported for callbacks",
-								callbackName, opName, pathParams[0].ParamName)
+								callbackName, opName, pathParams[0].SpecName)
 						}
 
 						bodyDefinitions, typeDefinitions, err := GenerateBodyDefinitions(operationId, op.RequestBody, cbPathItem.Ref)
@@ -2244,6 +2325,10 @@ func GenerateBodyDefinitions(operationID string, bodyOrRef *openapi3.RequestBody
 	var typeDefinitions []TypeDefinition
 
 	for _, contentType := range SortedMapKeys(body.Content) {
+		// The content type is written into line comments as it is.
+		if err := checkNoControlCharacters(contentType, "content type of the request body of "+operationID); err != nil {
+			return nil, nil, err
+		}
 		content := body.Content[contentType]
 
 		// application/json stays the unsuffixed default body even when
@@ -2367,12 +2452,21 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 		// operation, which would read as a leading ".".
 		responseLabel := statusCode
 		if operationID != "" {
+			// The key is written as code: it is the right-hand side of the
+			// client's status comparison, and part of type names.
+			if err := checkResponseKey(statusCode, "response key in "+operationID); err != nil {
+				return nil, err
+			}
 			responseLabel = operationID + "." + statusCode
 		}
 
 		var responseContentDefinitions []ResponseContentDefinition
 
 		for _, contentType := range SortedMapKeys(response.Content) {
+			// The content type is written into line comments as it is.
+			if err := checkNoControlCharacters(contentType, fmt.Sprintf("content type of response %q", responseLabel)); err != nil {
+				return nil, err
+			}
 			content := response.Content[contentType]
 
 			// The content-types mapping (defaults merged with
@@ -2462,7 +2556,7 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 						TypeName: responseBodyTypeName,
 						JsonName: responseBodyTypeName,
 						Schema:   contentSchema,
-						Comment:  fmt.Sprintf("// %s defines the %s response body for %s for %s ContentType.", responseBodyTypeName, statusCode, operationID, contentType),
+						Comment:  fmt.Sprintf("// %s defines the %s response body for %s for %s ContentType.", responseBodyTypeName, goCommentText(statusCode), operationID, contentType),
 					})
 					contentSchema.RefType = responseBodyTypeName
 				}
@@ -2525,13 +2619,13 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 				explode = *header.Value.Explode
 			}
 			headerDefinition := ResponseHeaderDefinition{
-				Name:     headerName,
-				GoName:   SchemaNameToTypeName(headerName),
-				Schema:   contentSchema,
-				Style:    style,
-				Explode:  explode,
-				Required: header.Value.Required || globalState.options.Compatibility.HeadersImplicitlyRequired,
-				Nullable: nullable,
+				SpecName:  headerName,
+				GoName:    SchemaNameToTypeName(headerName),
+				Schema:    contentSchema,
+				SpecStyle: style,
+				Explode:   explode,
+				Required:  header.Value.Required || globalState.options.Compatibility.HeadersImplicitlyRequired,
+				Nullable:  nullable,
 			}
 			if header.Value.Deprecated {
 				headerDefinition.Deprecated = true
@@ -2634,7 +2728,7 @@ func withModelComments(typeDefs []TypeDefinition) []TypeDefinition {
 	out := make([]TypeDefinition, len(typeDefs))
 	for i, td := range typeDefs {
 		if td.Comment == "" {
-			td.Comment = fmt.Sprintf("// %s defines model for %s.", td.TypeName, td.JsonName)
+			td.Comment = fmt.Sprintf("// %s defines model for %s.", td.TypeName, goCommentText(td.JsonName))
 		}
 		out[i] = td
 	}
@@ -2675,13 +2769,13 @@ func GenerateParamsTypes(op OperationDefinition) []TypeDefinition {
 		}
 		maps.Copy(extensions, param.Spec.Extensions)
 		prop := Property{
-			Description:   param.Spec.Description,
-			JsonFieldName: param.ParamName,
-			Required:      param.Required,
-			Schema:        pSchema,
-			NeedsFormTag:  param.Style() == "form",
-			Extensions:    extensions,
-			Deprecated:    param.Spec.Deprecated,
+			Description:  param.Spec.Description,
+			SpecName:     param.SpecName,
+			Required:     param.Required,
+			Schema:       pSchema,
+			NeedsFormTag: param.Style() == "form",
+			Extensions:   extensions,
+			Deprecated:   param.Spec.Deprecated,
 			// The field is read as params.<GoName> by the client and the
 			// servers, so that is its name. Deriving it again from the
 			// property would not always give the same one: the extensions
@@ -3104,22 +3198,22 @@ func CombineOperationParameters(globalParams []ParameterDefinition, localParams 
 		if dupCheck[p.In] == nil {
 			dupCheck[p.In] = make(map[string]string)
 		}
-		if _, exist := dupCheck[p.In][p.ParamName]; !exist {
-			dupCheck[p.In][p.ParamName] = "local"
+		if _, exist := dupCheck[p.In][p.SpecName]; !exist {
+			dupCheck[p.In][p.SpecName] = "local"
 			allParams = append(allParams, p)
 		} else {
-			return nil, fmt.Errorf("duplicate local parameter %s/%s", p.In, p.ParamName)
+			return nil, fmt.Errorf("duplicate local parameter %s/%s", p.In, p.SpecName)
 		}
 	}
 	for _, p := range globalParams {
 		if dupCheck[p.In] == nil {
 			dupCheck[p.In] = make(map[string]string)
 		}
-		if t, exist := dupCheck[p.In][p.ParamName]; !exist {
-			dupCheck[p.In][p.ParamName] = "global"
+		if t, exist := dupCheck[p.In][p.SpecName]; !exist {
+			dupCheck[p.In][p.SpecName] = "global"
 			allParams = append(allParams, p)
 		} else if t == "global" {
-			return nil, fmt.Errorf("duplicate global parameter %s/%s", p.In, p.ParamName)
+			return nil, fmt.Errorf("duplicate global parameter %s/%s", p.In, p.SpecName)
 		}
 	}
 

@@ -160,6 +160,9 @@ func jsonTagKey(tag, goFieldName string) (string, bool) {
 // driven overrides (x-go-json-ignore, x-oapi-codegen-extra-tags) are
 // applied by the callers on top of this map.
 func (g *structTagGenerator) generateTagsMap(info StructTagInfo) map[string]string {
+	// The templates write the name between the double quotes of a tag's
+	// value, so it is passed to them written for that place.
+	info.FieldName = structTagValue(info.FieldName)
 	result := make(map[string]string, len(g.templates))
 	for _, t := range g.templates {
 		var buf bytes.Buffer

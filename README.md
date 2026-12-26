@@ -217,7 +217,7 @@ At a high level, `oapi-codegen` supports:
 
 ## What does it look like?
 
-Below we can see a trimmed down example taken from the OpenAPI Petstore [example](examples/petstore-expanded/stdhttp/api/petstore.gen.go):
+Below we can see a trimmed down example taken from the OpenAPI Petstore [example](examples/petstore-expanded/stdhttp/api/petstore-server.gen.go):
 
 ```go
 // generated code
@@ -1274,10 +1274,21 @@ This takes advantage of the [OpenAPI Overlay specification](https://github.com/O
 >
 > - a filter selects the children of the node it follows that match it, so drop one `.*` before it: `$.paths.*.*[?(@.x-internal)]` becomes `$.paths.*[?@['x-internal']]`
 > - names that contain `-` or `/`, or start with a digit, must be bracketed: `.x-internal` becomes `['x-internal']`
-> - `X =~ /re/` becomes `search(X, 're')`
+> - `X =~ /re/` becomes `search(X, 're')`. `^` and `$` are ordinary characters in RFC 9535 regular expressions, not anchors, so use `match()`, which matches the whole string, instead: `X =~ /^re/` becomes `match(X, 're.*')`
 > - `X[*] == v` becomes `X[?@ == v]`
 >
 > The setting is all-or-nothing: by default every target in the overlay is read as RFC 9535, including targets that are valid in both dialects but mean something different in each. For instance `$.paths.*.*[?(!@.servers)]` used to select operations without `servers`, and now selects the children of operations without `servers`; oapi-codegen does not try to detect which dialect a target was written in. Check your targets, or keep the previous behaviour for the whole overlay by setting `compatibility.overlays-use-yaml-jsonpath: true`.
+
+> [!WARNING]
+> In v2.9.0, `^` and `$` worked as anchors in the regular expressions of `search()` and `match()`. Later versions follow RFC 9535, where they are ordinary characters, so `search(@.operationId, '^debug')` only matches an `operationId` that contains the text `^debug`. If your overlay uses anchors, rewrite them with `match()`, which matches the whole string:
+>
+> - `search(X, '^re')` becomes `match(X, 're.*')`
+> - `search(X, 're$')` becomes `match(X, '.*re')`
+> - `search(X, '^re$')` becomes `match(X, 're')`
+>
+> Check negated filters in particular. `$.paths.*[?!search(@.operationId, '^public')]` used to select the operations whose `operationId` does not start with `public`, and now selects every operation, which strict mode does not report.
+>
+> Overlays that set `compatibility.overlays-use-yaml-jsonpath: true` are not affected: `^` and `$` are still anchors in `X =~ /re/`.
 
 For instance, let's say that we have the following OpenAPI specification, which provides insight into an internal endpoint that we should not be generating any code for (denoted by `x-internal`):
 
@@ -1647,6 +1658,9 @@ You can specify, through your configuration file, the `output-options.user-templ
 
 > [!NOTE]
 > Filenames given to the `user-templates` configuration must **exactly** match the filename that `oapi-codegen` is looking for
+
+> [!NOTE]
+> The names and other text from your spec that a template reads, such as `.ParamName`, `.JsonFieldName`, `.Style`, `.SchemaType`, `.SchemaFormat` and a response header's `.Name`, are already escaped for use between double quotes. Write `"{{.ParamName}}"`, as the inbuilt templates do. Do not also pipe these values through `toGoString` or `printf "%q"`: that escapes a name with a backslash in it a second time.
 
 ### Local paths
 

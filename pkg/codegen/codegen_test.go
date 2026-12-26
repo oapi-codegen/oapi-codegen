@@ -1504,3 +1504,67 @@ components:
 		})
 	}
 }
+
+// TestRequiredHeaderWrappedErrorIsLowercase checks that the error wrapped in
+// RequiredHeaderError for a missing required header starts with a lowercase
+// letter, as Go error strings should (staticcheck ST1005). The message
+// returned by RequiredHeaderError.Error() is unchanged.
+func TestRequiredHeaderWrappedErrorIsLowercase(t *testing.T) {
+	loader := openapi3.NewLoader()
+	swagger, err := loader.LoadFromData([]byte(`
+openapi: 3.1.0
+info:
+  title: required header
+  version: 1.0.0
+paths:
+  /ping:
+    get:
+      operationId: ping
+      parameters:
+        - name: X-Request-Id
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ok
+webhooks:
+  event:
+    post:
+      operationId: onEvent
+      parameters:
+        - name: X-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ok
+`))
+	require.NoError(t, err)
+
+	servers := map[string]GenerateOptions{
+		"chi":      {ChiServer: true, Models: true},
+		"gorilla":  {GorillaServer: true, Models: true},
+		"std-http": {StdHTTPServer: true, Models: true},
+	}
+	for name, generate := range servers {
+		t.Run(name, func(t *testing.T) {
+			code, err := Generate(swagger, Configuration{PackageName: "api", Generate: generate})
+			require.NoError(t, err)
+
+			assert.Contains(t, code, `fmt.Errorf("header parameter X-Request-Id is required, but not found")`)
+			assert.NotContains(t, code, `fmt.Errorf("Header parameter`)
+			// The message returned by the error type is unchanged.
+			assert.Contains(t, code, `return fmt.Sprintf("Header parameter %s is required, but not found", e.ParamName)`)
+		})
+	}
+
+	t.Run("std-http webhook receiver", func(t *testing.T) {
+		code, err := Generate(swagger, Configuration{PackageName: "api", Generate: GenerateOptions{StdHTTPServer: true, Models: true}})
+		require.NoError(t, err)
+		assert.Contains(t, code, `fmt.Errorf("header parameter X-Signature is required, but not found")`)
+	})
+}

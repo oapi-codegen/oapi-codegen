@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../../../configuration-schema.json
+package: custommarshalstdhttp
+generate:
+  std-http-server: true
+  strict-server: true
+  models: true
+import-mapping:
+  ./ext.yaml: github.com/oapi-codegen/oapi-codegen/v2/internal/test/servers/strict/custommarshal/ext
+output: stdhttp/server.gen.go

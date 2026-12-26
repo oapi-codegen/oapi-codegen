@@ -761,26 +761,26 @@ func TestRequestBodyDefinition_GenerateFunctionComment(t *testing.T) {
 func TestJsonTag(t *testing.T) {
 	t.Run("required param with no extra tags", func(t *testing.T) {
 		pd := ParameterDefinition{
-			ParamName: "foo",
-			Required:  true,
-			Spec:      &openapi3.Parameter{},
+			SpecName: "foo",
+			Required: true,
+			Spec:     &openapi3.Parameter{},
 		}
 		assert.Equal(t, "`json:\"foo\"`", pd.JsonTag())
 	})
 
 	t.Run("optional param with no extra tags", func(t *testing.T) {
 		pd := ParameterDefinition{
-			ParamName: "foo",
-			Required:  false,
-			Spec:      &openapi3.Parameter{},
+			SpecName: "foo",
+			Required: false,
+			Spec:     &openapi3.Parameter{},
 		}
 		assert.Equal(t, "`json:\"foo,omitempty\"`", pd.JsonTag())
 	})
 
 	t.Run("extra tags at parameter level", func(t *testing.T) {
 		pd := ParameterDefinition{
-			ParamName: "foo",
-			Required:  true,
+			SpecName: "foo",
+			Required: true,
 			Spec: &openapi3.Parameter{
 				Extensions: map[string]any{
 					"x-oapi-codegen-extra-tags": map[string]any{
@@ -795,8 +795,8 @@ func TestJsonTag(t *testing.T) {
 
 	t.Run("extra tags at schema level", func(t *testing.T) {
 		pd := ParameterDefinition{
-			ParamName: "foo",
-			Required:  true,
+			SpecName: "foo",
+			Required: true,
 			Spec: &openapi3.Parameter{
 				Schema: &openapi3.SchemaRef{
 					Value: &openapi3.Schema{
@@ -814,8 +814,8 @@ func TestJsonTag(t *testing.T) {
 
 	t.Run("parameter level takes precedence over schema level", func(t *testing.T) {
 		pd := ParameterDefinition{
-			ParamName: "foo",
-			Required:  true,
+			SpecName: "foo",
+			Required: true,
 			Spec: &openapi3.Parameter{
 				Extensions: map[string]any{
 					"x-oapi-codegen-extra-tags": map[string]any{
@@ -925,7 +925,7 @@ func TestNewInitiatorTemplateDataRejectsPathParams(t *testing.T) {
 	_, err := NewInitiatorTemplateData("Webhook", []OperationDefinition{
 		{
 			OperationId: "PetUpdated",
-			PathParams:  []ParameterDefinition{{ParamName: "petId"}},
+			PathParams:  []ParameterDefinition{{SpecName: "petId"}},
 		},
 	})
 	require.ErrorContains(t, err, "path parameters")
@@ -1634,6 +1634,109 @@ func TestResponseContentCanUseDirectResponseType(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.expected, tt.content.CanUseDirectResponseType())
+		})
+	}
+}
+
+func TestResponseContentConvertsJSONEnvelope(t *testing.T) {
+	jsonContent := func(schema Schema) ResponseContentDefinition {
+		return ResponseContentDefinition{ContentType: "application/json", NameTag: "JSON", Schema: schema}
+	}
+	for _, tt := range []struct {
+		name          string
+		content       ResponseContentDefinition
+		isRef         bool
+		isExternalRef bool
+		expected      bool
+	}{
+		{
+			name:     "format type",
+			content:  jsonContent(Schema{GoType: "time.Time"}),
+			expected: true,
+		},
+		{
+			name:     "x-go-type in this package",
+			content:  jsonContent(Schema{GoType: "CustomEvent"}),
+			expected: true,
+		},
+		{
+			name:     "generic x-go-type",
+			content:  jsonContent(Schema{GoType: "Box[Pet]"}),
+			expected: true,
+		},
+		{
+			name:     "external $ref schema, declared as a defined type",
+			content:  jsonContent(Schema{RefType: "externalRef0.Pet"}),
+			expected: true,
+		},
+		{
+			name:     "local $ref schema, declared as an alias",
+			content:  jsonContent(Schema{RefType: "Pet"}),
+			expected: false,
+		},
+		{
+			name:     "components/responses envelope over an external $ref, an alias",
+			content:  jsonContent(Schema{RefType: "externalRef0.Pet"}),
+			isRef:    true,
+			expected: false,
+		},
+		{
+			name:     "components/responses envelope over a format type",
+			content:  jsonContent(Schema{GoType: "time.Time"}),
+			isRef:    true,
+			expected: true,
+		},
+		{
+			name:          "external components/responses envelope over a qualified type",
+			content:       jsonContent(Schema{GoType: "time.Time"}),
+			isRef:         true,
+			isExternalRef: true,
+			expected:      true,
+		},
+		{
+			name:          "external components/responses envelope over a type of its own package",
+			content:       jsonContent(Schema{GoType: "CustomEvent"}),
+			isRef:         true,
+			isExternalRef: true,
+			expected:      false,
+		},
+		{
+			name:     "inline object",
+			content:  jsonContent(Schema{GoType: "struct {\n\tName *string `json:\"name,omitempty\"`\n}"}),
+			expected: false,
+		},
+		{
+			name:     "array",
+			content:  jsonContent(Schema{GoType: "[]time.Time"}),
+			expected: false,
+		},
+		{
+			name:     "map",
+			content:  jsonContent(Schema{GoType: "map[string]any"}),
+			expected: false,
+		},
+		{
+			name:     "predeclared type",
+			content:  jsonContent(Schema{GoType: "string"}),
+			expected: false,
+		},
+		{
+			name:     "generated MarshalJSON delegator",
+			content:  jsonContent(Schema{GoType: "Foo", HasAdditionalProperties: true}),
+			expected: false,
+		},
+		{
+			name: "not JSON",
+			content: ResponseContentDefinition{
+				ContentType: "text/plain",
+				NameTag:     "Text",
+				Schema:      Schema{GoType: "time.Time"},
+			},
+			expected: false,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.expected, tt.content.ConvertsJSONEnvelope(tt.isRef, tt.isExternalRef))
 		})
 	}
 }
