@@ -7,5 +7,10 @@
 // assign the raw string to `*Note`, and the client pass `*Note` where a string
 // was expected, so the code did not compile.
 //
-// The generated file compiling as part of this package is the guard.
+// The generated file compiling as part of this package is the guard. The
+// oldaliasing package generates the same spec under
+// `compatibility.old-aliasing`, where the component's type is a defined type
+// rather than an alias of string, so that nothing else can make the two agree.
 package parameterspassthrough
+
+//go:generate go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen --config=config.yaml spec.yaml

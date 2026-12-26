@@ -34,6 +34,24 @@ type Object struct {
 	Role      string `json:"role"`
 }
 
+// PassThroughCookie defines model for PassThroughCookie.
+type PassThroughCookie string
+
+// PassThroughHeader defines model for PassThroughHeader.
+type PassThroughHeader string
+
+// PassThroughPath defines model for PassThroughPath.
+type PassThroughPath string
+
+// PassThroughQuery defines model for PassThroughQuery.
+type PassThroughQuery string
+
+// PassThroughQueryMulti // more than one media type, so it is not decoded either
+type PassThroughQueryMulti string
+
+// PassThroughQueryRequired defines model for PassThroughQueryRequired.
+type PassThroughQueryRequired string
+
 // GetCookieParams defines parameters for GetCookie.
 type GetCookieParams struct {
 	// P primitive
@@ -152,4 +170,15 @@ type GetQueryFormParams struct {
 
 	// N1s name starting with number
 	N1s *string `form:"1s,omitempty" json:"1s,omitempty"`
+}
+
+// GetRefPassThroughParams defines parameters for GetRefPassThrough.
+type GetRefPassThroughParams struct {
+	RefNote         *string `form:"refNote,omitempty" json:"refNote,omitempty"`
+	RefNoteRequired string  `form:"refNoteRequired" json:"refNoteRequired"`
+
+	// RefMulti more than one media type, so it is not decoded either
+	RefMulti        *string `form:"refMulti,omitempty" json:"refMulti,omitempty"`
+	XRefPassThrough *string `json:"X-Ref-Pass-Through,omitempty"`
+	RefCookie       *string `form:"refCookie,omitempty" json:"refCookie,omitempty"`
 }

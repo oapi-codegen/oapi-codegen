@@ -14,6 +14,7 @@
 package codegen
 
 import (
+	"fmt"
 	"go/format"
 	"net/http"
 	"net/url"
@@ -1901,4 +1902,140 @@ components:
 	assert.Contains(t, code, "func (t Filter) AsFilter0() (Filter0, error)")
 	assert.Contains(t, code, "Filter *Filter")
 	assert.NotContains(t, code, "N0")
+}
+
+func TestIsPassThrough(t *testing.T) {
+	suite := []struct {
+		name       string
+		mediaTypes []string
+		want       bool
+	}{
+		{name: "no content is not pass-through", want: false},
+		{name: "JSON content is decoded", mediaTypes: []string{"application/json"}, want: false},
+		{name: "a JSON suffix is decoded too", mediaTypes: []string{"application/vnd.api+json"}, want: false},
+		{name: "non-JSON content is pass-through", mediaTypes: []string{"text/plain"}, want: true},
+		{name: "a media type that merely ends in json is pass-through", mediaTypes: []string{"application/notjson"}, want: true},
+		{name: "several media types are pass-through, JSON or not", mediaTypes: []string{"application/json", "application/vnd.api+json"}, want: true},
+	}
+	for _, test := range suite {
+		t.Run(test.name, func(t *testing.T) {
+			pd := ParameterDefinition{Spec: &openapi3.Parameter{}}
+			for _, mediaType := range test.mediaTypes {
+				if pd.Spec.Content == nil {
+					pd.Spec.Content = openapi3.Content{}
+				}
+				pd.Spec.Content[mediaType] = nil
+			}
+			assert.Equal(t, test.want, pd.IsPassThrough())
+			// Exactly one of the three ways of reading a parameter with
+			// content applies, which the templates rely on.
+			if len(test.mediaTypes) > 0 {
+				assert.NotEqual(t, pd.IsJson(), pd.IsPassThrough())
+			}
+		})
+	}
+}
+
+// A pass-through parameter is assigned the raw string by the server templates
+// and read as one by the client's, so a reference to one in components cannot
+// be typed by the component's name the way other referenced parameters are
+// (issue #2731). Parameters which are decoded keep the component's name.
+func TestReferencedPassThroughParameter(t *testing.T) {
+	const spec = `openapi: 3.0.0
+info: {title: repro, version: "1.0.0"}
+paths:
+  /things/{filter}:
+    get:
+      operationId: getThings
+      parameters:
+        - $ref: '#/components/parameters/Filter'
+        - $ref: '#/components/parameters/Note'
+        - $ref: '#/components/parameters/NoteRequired'
+        - $ref: '#/components/parameters/Multi'
+        - $ref: '#/components/parameters/Trace'
+        - $ref: '#/components/parameters/Session'
+        - $ref: '#/components/parameters/Decoded'
+        - $ref: '#/components/parameters/Styled'
+      responses:
+        '200': {description: ok}
+components:
+  schemas:
+    Thing:
+      type: object
+      properties:
+        name: {type: string}
+  parameters:
+    Filter:
+      name: filter
+      in: path
+      required: true
+      content:
+        text/plain:
+          schema: {type: string}
+    Note:
+      name: note
+      in: query
+      content:
+        text/plain:
+          schema: {type: string}
+    NoteRequired:
+      name: noteRequired
+      in: query
+      required: true
+      content:
+        text/plain:
+          schema: {type: string}
+    Multi:
+      name: multi
+      in: query
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Thing'}
+        application/xml:
+          schema: {$ref: '#/components/schemas/Thing'}
+    Trace:
+      name: X-Trace
+      in: header
+      content:
+        text/plain:
+          schema: {type: string}
+    Session:
+      name: session
+      in: cookie
+      content:
+        text/plain:
+          schema: {type: string}
+    Decoded:
+      name: decoded
+      in: query
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Thing'}
+    Styled:
+      name: styled
+      in: query
+      schema: {type: string}
+`
+	for _, oldAliasing := range []bool{false, true} {
+		t.Run(fmt.Sprintf("old-aliasing=%v", oldAliasing), func(t *testing.T) {
+			code := generateSpec(t, spec, func(cfg *Configuration) {
+				cfg.Generate.Client = true
+				cfg.Generate.StdHTTPServer = true
+				cfg.Compatibility.OldAliasing = oldAliasing
+			})
+
+			assertField(t, code, "Note", "*string")
+			assertField(t, code, "NoteRequired", "string")
+			assertField(t, code, "Multi", "*string")
+			assertField(t, code, "XTrace", "*string")
+			assertField(t, code, "Session", "*string")
+			assert.Contains(t, code, "GetThings(w http.ResponseWriter, r *http.Request, filter string, params GetThingsParams)")
+			assert.Contains(t, code, "func NewGetThingsRequest(server string, filter string, params *GetThingsParams) (*http.Request, error)")
+
+			// Decoded parameters are bound through a pointer to the
+			// field, whatever its type, so they keep the component's.
+			assertField(t, code, "Decoded", "*Decoded")
+			assertField(t, code, "Styled", "*Styled")
+		})
+	}
 }

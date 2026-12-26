@@ -14,14 +14,11 @@ import (
 // Pinning the signatures here keeps that contract explicit. The generated
 // package compiling is the main guard.
 func TestPassthroughParameterTypes(t *testing.T) {
-	var params SearchParams
-	var note *string = params.Note
-	if note != nil {
-		t.Fatalf("want a nil query default, got %q", *note)
-	}
+	// Neither call compiles unless the field and the path argument are
+	// strings.
+	wantNote := func(*string) {}
+	wantNote(SearchParams{}.Note)
 
-	var search func(context.Context, string, *SearchParams, ...RequestEditorFn) (*http.Response, error) = (*Client)(nil).Search
-	if search == nil {
-		t.Fatal("unreachable: the assignment above fails to compile if filter is not a string")
-	}
+	wantSearch := func(func(context.Context, string, *SearchParams, ...RequestEditorFn) (*http.Response, error)) {}
+	wantSearch((*Client)(nil).Search)
 }

@@ -147,14 +147,7 @@ func (pd *ParameterDefinition) IsJson() bool {
 }
 
 func (pd *ParameterDefinition) IsPassThrough() bool {
-	p := pd.Spec
-	if len(p.Content) > 1 {
-		return true
-	}
-	if len(p.Content) == 1 {
-		return !pd.IsJson()
-	}
-	return false
+	return isPassThroughParameter(pd.Spec)
 }
 
 func (pd *ParameterDefinition) IsStyled() bool {
@@ -385,8 +378,9 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 	return outParams, nil
 }
 
-// isPassThroughParameter reports whether the parameter carries a non-JSON
-// `content` and is therefore read as an opaque string rather than decoded.
+// isPassThroughParameter reports whether the parameter is read as an opaque
+// string rather than decoded: its `content` is not JSON, or it lists more
+// than one media type, in which case there is no telling which to decode.
 func isPassThroughParameter(param *openapi3.Parameter) bool {
 	if param == nil {
 		return false
@@ -394,10 +388,8 @@ func isPassThroughParameter(param *openapi3.Parameter) bool {
 	if len(param.Content) > 1 {
 		return true
 	}
-	if len(param.Content) == 1 {
-		for mediaType := range param.Content {
-			return !util.IsMediaTypeJson(mediaType)
-		}
+	for mediaType := range param.Content {
+		return !util.IsMediaTypeJson(mediaType)
 	}
 	return false
 }
