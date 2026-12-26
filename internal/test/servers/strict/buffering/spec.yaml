@@ -86,6 +86,7 @@ paths:
       responses:
         "200":
           description: OK
+          # From issue-1647: a binary download may set Content-Disposition.
           headers:
             Content-Disposition:
               schema:
@@ -95,6 +96,7 @@ paths:
               schema:
                 type: string
                 format: binary
+  # From issue-1647: a text/event-stream download must delay headers until the first read.
   /stream:
     get:
       operationId: StreamEndpoint
