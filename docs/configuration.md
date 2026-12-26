@@ -158,6 +158,11 @@ output-options:
   # User entries are merged on top of these defaults by key replacement
   # (an empty list disables a key); unmatched media types keep the
   # remaining built-in behavior.
+  # The patterns under JSON also decide what is JSON: a media type matching
+  # one is typed by its schema and encoded and decoded as JSON, in request
+  # bodies, responses and parameters with `content`. application/json and
+  # media types with a +json suffix are JSON under any short name, or none.
+  # See <a href="content-types.md">content-types.md</a>
   content-types:
     JSON:      ['^application/json$']
     Formdata:  ['^application/x-www-form-urlencoded$']
