@@ -581,7 +581,7 @@ func PetMovedWebhookHandler(si WebhookReceiverInterface, errHandler func(w http.
 			params.XSource = XSource
 
 		} else {
-			err := fmt.Errorf("Header parameter X-Source is required, but not found")
+			err := fmt.Errorf("header parameter X-Source is required, but not found")
 			errHandler(w, r, &RequiredHeaderError{ParamName: "X-Source", Err: err})
 			return
 		}
