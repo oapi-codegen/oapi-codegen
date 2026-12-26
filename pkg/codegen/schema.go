@@ -344,7 +344,14 @@ func (p Property) GoTypeDef() string {
 
 // RequiresNilCheck indicates whether the generated property should have a nil check performed on it before other checks.
 // This should be used in templates when performing `nil` checks, but NOT when i.e. determining if there should be an optional pointer given to the type - in that case, use `HasOptionalPointer`
+//
+// The custom MarshalJSON methods leave a property that requires the check off
+// the wire when it is nil. A required, nullable array or map doesn't require
+// it: its key must be there, as null, unless its JSON tag omits it.
 func (p Property) RequiresNilCheck() bool {
+	if p.ZeroValueIsNil() && p.Required && p.Nullable {
+		return jsonTagOmitsEmpty(structFieldTags(p)["json"])
+	}
 	return p.ZeroValueIsNil() || p.HasOptionalPointer()
 }
 

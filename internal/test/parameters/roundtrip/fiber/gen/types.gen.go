@@ -100,6 +100,15 @@ type GetHeaderParams struct {
 	N1StartingWithNumber *string `json:"1-Starting-With-Number,omitempty"`
 }
 
+// GetQueryContentParams defines parameters for GetQueryContent.
+type GetQueryContentParams struct {
+	// Co complex object
+	Co ComplexObject `form:"co" json:"co"`
+
+	// Note pass-through string
+	Note *string `form:"note,omitempty" json:"note,omitempty"`
+}
+
 // GetDeepObjectParams defines parameters for GetDeepObject.
 type GetDeepObjectParams struct {
 	// DeepObj deep object

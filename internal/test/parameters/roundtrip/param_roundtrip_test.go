@@ -332,6 +332,16 @@ func testImpl(t *testing.T, handler http.Handler, routesEncodedSlash bool) {
 	// Query Parameters
 	// =========================================================================
 	t.Run("query", func(t *testing.T) {
+		t.Run("content only", func(t *testing.T) {
+			note := "50% & more"
+			params := paramclient.GetQueryContentParams{Co: expectedComplexObject, Note: &note}
+			req, err := paramclient.NewGetQueryContentRequest(server, &params)
+			require.NoError(t, err)
+			var got paramclient.GetQueryContentParams
+			doRoundTrip(t, req, &got)
+			assert.Equal(t, params, got)
+		})
+
 		t.Run("form", func(t *testing.T) {
 			expectedArray2 := []int32{6, 7, 8}
 			expectedObject2 := paramclient.Object{FirstName: "Marcin", Role: "annoyed_at_swagger"}

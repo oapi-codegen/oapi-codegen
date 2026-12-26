@@ -38,6 +38,7 @@ func (s *Server) GetMatrixPrimitive(w http.ResponseWriter, r *http.Request, id i
 func (s *Server) GetPassThrough(w http.ResponseWriter, r *http.Request, param string) { writeJSON(w, param) }
 func (s *Server) GetSimpleString(w http.ResponseWriter, r *http.Request, param string) { writeJSON(w, param) }
 func (s *Server) GetDeepObject(w http.ResponseWriter, r *http.Request, params gen.GetDeepObjectParams) { writeJSON(w, params) }
+func (s *Server) GetQueryContent(w http.ResponseWriter, r *http.Request, params gen.GetQueryContentParams) { writeJSON(w, params) }
 func (s *Server) GetQueryDelimited(w http.ResponseWriter, r *http.Request, params gen.GetQueryDelimitedParams) { writeJSON(w, params) }
 func (s *Server) GetQueryForm(w http.ResponseWriter, r *http.Request, params gen.GetQueryFormParams) { writeJSON(w, params) }
 func (s *Server) GetSimpleExplodeArray(w http.ResponseWriter, r *http.Request, param []int32) { writeJSON(w, param) }

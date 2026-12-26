@@ -6,6 +6,7 @@ package gin
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -44,6 +45,18 @@ type PetStatusEvent struct {
 
 // PetStatusEventStatus defines model for PetStatusEvent.Status.
 type PetStatusEventStatus string
+
+// Place defines model for Place.
+type Place struct {
+	City string `json:"city"`
+}
+
+// PetMovedParams defines parameters for PetMoved.
+type PetMovedParams struct {
+	Place   Place   `form:"place" json:"place"`
+	XNote   *string `json:"X-Note,omitempty"`
+	XSource string  `json:"X-Source"`
+}
 
 // PetStatusChangedJSONRequestBody defines body for PetStatusChanged for application/json ContentType.
 type PetStatusChangedJSONRequestBody = PetStatusEvent
@@ -234,10 +247,25 @@ func (p *WebhookInitiator) applyWebhookEditors(ctx context.Context, req *http.Re
 
 // WebhookInitiatorInterface is the interface specification for the webhook initiator.
 type WebhookInitiatorInterface interface {
+	// PetMoved fires the petMoved webhook
+	PetMoved(ctx context.Context, targetURL string, params *PetMovedParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PetStatusChangedWithBody fires the petStatusChanged webhook with any body
 	PetStatusChangedWithBody(ctx context.Context, targetURL string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	PetStatusChanged(ctx context.Context, targetURL string, body PetStatusChangedJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+func (p *WebhookInitiator) PetMoved(ctx context.Context, targetURL string, params *PetMovedParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPetMovedWebhookRequest(targetURL, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := p.applyWebhookEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return p.Client.Do(req)
 }
 
 func (p *WebhookInitiator) PetStatusChangedWithBody(ctx context.Context, targetURL string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -262,6 +290,57 @@ func (p *WebhookInitiator) PetStatusChanged(ctx context.Context, targetURL strin
 		return nil, err
 	}
 	return p.Client.Do(req)
+}
+
+// NewPetMovedWebhookRequest builds a POST request for the petMoved webhook
+func NewPetMovedWebhookRequest(targetURL string, params *PetMovedParams) (*http.Request, error) {
+	var err error
+	_ = err
+
+	reqURL, err := url.Parse(targetURL)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := reqURL.Query()
+		var rawQueryFragments []string
+
+		if queryParamBuf, err := runtime.JSONMarshal(params.Place); err != nil {
+			return nil, err
+		} else {
+			queryValues.Add("place", string(queryParamBuf))
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		reqURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, reqURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XNote != nil {
+			var headerParam0 string
+
+			headerParam0 = *params.XNote
+
+			req.Header.Set("X-Note", headerParam0)
+		}
+
+		var headerParam1 string
+
+		headerParam1 = params.XSource
+
+		req.Header.Set("X-Source", headerParam1)
+
+	}
+	return req, nil
 }
 
 // NewPetStatusChangedWebhookRequest builds a application/json POST request for the petStatusChanged webhook
@@ -331,9 +410,78 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // webhook gin.HandlerFunc returned by {Op}WebhookHandler at
 // whatever URL path they advertise to senders.
 type WebhookReceiverInterface interface {
+	// Notifies subscribers that a pet moved.
+	// HandlePetMovedWebhook handles the POST webhook for petMoved.
+	HandlePetMovedWebhook(c *gin.Context, params PetMovedParams)
 	// Notifies subscribers that a pet's status changed.
 	// HandlePetStatusChangedWebhook handles the POST webhook for petStatusChanged.
 	HandlePetStatusChangedWebhook(c *gin.Context)
+}
+
+// PetMovedWebhookHandler returns the gin.HandlerFunc for the petMoved webhook.
+// Mount this at the URL path advertised to webhook senders.
+// Parameter-binding errors abort the request with 400 and a JSON body
+// of the form {"error": "..."}. Engine-level middleware can be applied
+// via gin.Engine.Use(); per-handler middleware is not generated here
+// (gin's idiom prefers route-group / engine .Use composition).
+func PetMovedWebhookHandler(si WebhookReceiverInterface) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var err error
+		_ = err
+
+		// Parameter object where we will unmarshal all parameters from the context.
+		var params PetMovedParams
+
+		// ------------- Required query parameter "place" -------------
+
+		if paramValue := c.Query("place"); paramValue != "" {
+
+			var value Place
+			err = runtime.JSONUnmarshal([]byte(paramValue), &value)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Invalid format for parameter place: %s", err)})
+				return
+			}
+			params.Place = value
+
+		} else {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Query parameter place is required, but not found"})
+			return
+		}
+
+		// ------------- Optional header parameter "X-Note" -------------
+		if valueList, found := c.Request.Header[http.CanonicalHeaderKey("X-Note")]; found {
+			var XNote string
+			n := len(valueList)
+			if n != 1 {
+				c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Expected one value for X-Note, got %d", n)})
+				return
+			}
+
+			XNote = valueList[0]
+
+			params.XNote = &XNote
+		}
+
+		// ------------- Required header parameter "X-Source" -------------
+		if valueList, found := c.Request.Header[http.CanonicalHeaderKey("X-Source")]; found {
+			var XSource string
+			n := len(valueList)
+			if n != 1 {
+				c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Expected one value for X-Source, got %d", n)})
+				return
+			}
+
+			XSource = valueList[0]
+
+			params.XSource = XSource
+		} else {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Header parameter X-Source is required, but not found"})
+			return
+		}
+
+		si.HandlePetMovedWebhook(c, params)
+	}
 }
 
 // PetStatusChangedWebhookHandler returns the gin.HandlerFunc for the petStatusChanged webhook.
