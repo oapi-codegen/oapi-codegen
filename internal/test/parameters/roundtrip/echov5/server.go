@@ -33,10 +33,12 @@ func (s *Server) GetMatrixNoExplodeObject(ctx *echo.Context, id gen.Object) erro
 func (s *Server) GetMatrixPrimitive(ctx *echo.Context, id int32) error                           { return (*ctx).JSON(http.StatusOK, id) }
 func (s *Server) GetPassThrough(ctx *echo.Context, param string) error                           { return (*ctx).JSON(http.StatusOK, param) }
 func (s *Server) GetRefPassThroughPath(ctx *echo.Context, param string) error                           { return (*ctx).JSON(http.StatusOK, param) }
+func (s *Server) GetVendorJsonPath(ctx *echo.Context, param gen.ComplexObject) error                           { return (*ctx).JSON(http.StatusOK, param) }
 func (s *Server) GetSimpleString(ctx *echo.Context, param string) error                           { return (*ctx).JSON(http.StatusOK, param) }
 func (s *Server) GetDeepObject(ctx *echo.Context, params gen.GetDeepObjectParams) error          { return (*ctx).JSON(http.StatusOK, params) }
 func (s *Server) GetQueryContent(ctx *echo.Context, params gen.GetQueryContentParams) error                  { return (*ctx).JSON(http.StatusOK, params) }
 func (s *Server) GetRefPassThrough(ctx *echo.Context, params gen.GetRefPassThroughParams) error                  { return (*ctx).JSON(http.StatusOK, params) }
+func (s *Server) GetVendorJson(ctx *echo.Context, params gen.GetVendorJsonParams) error                  { return (*ctx).JSON(http.StatusOK, params) }
 func (s *Server) GetQueryDelimited(ctx *echo.Context, params gen.GetQueryDelimitedParams) error  { return (*ctx).JSON(http.StatusOK, params) }
 func (s *Server) GetQueryForm(ctx *echo.Context, params gen.GetQueryFormParams) error            { return (*ctx).JSON(http.StatusOK, params) }
 func (s *Server) GetSimpleExplodeArray(ctx *echo.Context, param []int32) error                   { return (*ctx).JSON(http.StatusOK, param) }

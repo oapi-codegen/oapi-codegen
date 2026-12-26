@@ -287,3 +287,71 @@ func TestContentTypeNameTagsTagFor(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Multipart", tag)
 }
+
+// A media type is JSON if it is application/json or has a +json suffix,
+// whatever short name it has, or if it is listed under the JSON short name.
+func TestIsJSONMediaType(t *testing.T) {
+	tests := []struct {
+		name      string
+		mapping   map[string][]string
+		mediaType string
+		want      bool
+	}{
+		{name: "application/json", mediaType: "application/json", want: true},
+		{name: "with a charset", mediaType: "application/json; charset=utf-8", want: true},
+		{name: "+json suffix", mediaType: "application/vnd.api+json", want: true},
+		{name: "not JSON", mediaType: "application/x-thing", want: false},
+		{name: "text/plain", mediaType: "text/plain", want: false},
+		{name: "text/json", mediaType: "text/json", want: false},
+		{name: "JSON lines", mediaType: "application/jsonl", want: false},
+		{
+			name:      "listed under JSON",
+			mapping:   map[string][]string{"JSON": {`^application/json$`, `^application/x-thing$`}},
+			mediaType: "application/x-thing",
+			want:      true,
+		},
+		{
+			name:      "listed under another short name",
+			mapping:   map[string][]string{"Thing": {`^application/x-thing$`}},
+			mediaType: "application/x-thing",
+			want:      false,
+		},
+		{
+			// Emptying the JSON short name renames the types of
+			// application/json; it is JSON all the same.
+			name:      "application/json under another short name",
+			mapping:   map[string][]string{"JSON": {}, "Json": {`^application/json$`}},
+			mediaType: "application/json",
+			want:      true,
+		},
+		{
+			name:      "+json suffix under another short name",
+			mapping:   map[string][]string{"V1": {`^application/vnd\.mycompany\.v1\+json$`}},
+			mediaType: "application/vnd.mycompany.v1+json",
+			want:      true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			resetGlobalState(t)
+			tags, err := compileContentTypeNameTags(tt.mapping)
+			require.NoError(t, err)
+			globalState.contentTypeNameTags = tags
+
+			assert.Equal(t, tt.want, isJSONMediaType(tt.mediaType))
+		})
+	}
+}
+
+// A media type cannot be listed under JSON and under a short name of its
+// own: matching under two short names is an error, whichever they are.
+func TestContentTypeListedUnderJSONAndAnotherShortName(t *testing.T) {
+	tags, err := compileContentTypeNameTags(map[string][]string{
+		"JSON":  {`^application/json$`, `^application/x-thing$`},
+		"Thing": {`^application/x-thing$`},
+	})
+	require.NoError(t, err)
+
+	_, err = tags.TagFor("application/x-thing")
+	require.ErrorContains(t, err, "multiple short names: JSON, Thing")
+}

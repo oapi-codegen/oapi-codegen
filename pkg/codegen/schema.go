@@ -2387,22 +2387,30 @@ func paramToGoType(param *openapi3.Parameter, path []string) (Schema, error) {
 		return GenerateGoSchema(param.Schema, path)
 	}
 
-	// At this point, we have a content type. We know how to deal with
-	// application/json, but if multiple formats are present, we can't do anything,
-	// so we'll return the parameter as a string, not bothering to decode it.
-	if len(param.Content) > 1 {
+	// At this point, we have content. One JSON media type is decoded into the
+	// type of its schema. Any other media type, and more than one of them,
+	// which leaves no telling which to decode, is passed along as a string.
+	//
+	// The templates decide whether to decode by ParameterDefinition.IsJson
+	// and IsPassThrough, so the type has to follow the same rule: a JSON
+	// media type which was typed as a string here was still decoded, and
+	// any value but a JSON string was answered with 400 (issue #2732).
+	if isPassThroughParameter(param) {
 		return passThroughParamSchema(param), nil
 	}
-
-	// Otherwise, look for application/json in there
-	mt, found := param.Content["application/json"]
-	if !found {
-		// If we don't have json, it's a string
-		return passThroughParamSchema(param), nil
+	if globalState.options.Compatibility.OldParamTypeMapping {
+		// Only application/json itself used to be typed by its schema.
+		if _, found := param.Content["application/json"]; !found {
+			return passThroughParamSchema(param), nil
+		}
+	}
+	for _, mt := range param.Content {
+		// For json, we go through the standard schema mechanism
+		return GenerateGoSchema(mt.Schema, path)
 	}
 
-	// For json, we go through the standard schema mechanism
-	return GenerateGoSchema(mt.Schema, path)
+	// Content is present but empty.
+	return passThroughParamSchema(param), nil
 }
 
 // passThroughParamSchema is the schema of a parameter which is not decoded,

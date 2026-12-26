@@ -1,0 +1,56 @@
+openapi: 3.0.3
+info:
+  title: options/content_types_json
+  version: "1"
+paths:
+  /things:
+    post:
+      operationId: postThing
+      parameters:
+        - name: filter
+          in: query
+          required: true
+          content:
+            application/x-thing:
+              schema:
+                $ref: "#/components/schemas/Thing"
+        - $ref: "#/components/parameters/Trace"
+      requestBody:
+        required: true
+        content:
+          application/x-thing:
+            schema:
+              $ref: "#/components/schemas/Thing"
+      responses:
+        "200":
+          description: the thing in the body, the filter and the trace
+          content:
+            application/x-thing:
+              schema:
+                $ref: "#/components/schemas/Things"
+components:
+  parameters:
+    Trace:
+      name: X-Trace
+      in: header
+      content:
+        application/x-thing:
+          schema:
+            $ref: "#/components/schemas/Thing"
+  schemas:
+    Thing:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+    Things:
+      type: object
+      required: [body, filter]
+      properties:
+        body:
+          $ref: "#/components/schemas/Thing"
+        filter:
+          $ref: "#/components/schemas/Thing"
+        trace:
+          $ref: "#/components/schemas/Thing"

@@ -65,7 +65,7 @@ compatibility:
   enable-auth-scopes-on-context: false
   sort-handler-registrations: false
   overlays-use-yaml-jsonpath: false  # read every overlay target in the pre-v2.9.0 JSONPath dialect instead of RFC 9535 (whole overlay, no per-target detection)
-  old-param-type-mapping: false      # type $ref'd parameters with non-JSON content by their component's name, as before #2731; clients and servers for them do not compile
+  old-param-type-mapping: false      # type parameters with `content` as before #2731 and #2732: $ref'd ones that are not JSON by their component's name (clients and servers for them do not compile), and JSON media types other than application/json as strings
 
 # Output modification options
 # See <a href="https://pkg.go.dev/github.com/oapi-codegen/oapi-codegen/v2/pkg/codegen#OutputOptions">OutputOptions</a>
@@ -158,6 +158,11 @@ output-options:
   # User entries are merged on top of these defaults by key replacement
   # (an empty list disables a key); unmatched media types keep the
   # remaining built-in behavior.
+  # The patterns under JSON also decide what is JSON: a media type matching
+  # one is typed by its schema and encoded and decoded as JSON, in request
+  # bodies, responses and parameters with `content`. application/json and
+  # media types with a +json suffix are JSON under any short name, or none.
+  # See <a href="content-types.md">content-types.md</a>
   content-types:
     JSON:      ['^application/json$']
     Formdata:  ['^application/x-www-form-urlencoded$']

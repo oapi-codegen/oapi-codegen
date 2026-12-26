@@ -37,8 +37,6 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"golang.org/x/tools/imports"
-
-	"github.com/oapi-codegen/oapi-codegen/v2/pkg/util"
 )
 
 // Embed the templates directory
@@ -1364,7 +1362,7 @@ func GenerateTypesForResponses(t *template.Template, responses openapi3.Response
 		SortedMapKeys := SortedMapKeys(content)
 		for _, mediaType := range SortedMapKeys {
 			response := response.Content[mediaType]
-			if !util.IsMediaTypeJson(mediaType) {
+			if !isJSONMediaType(mediaType) {
 				continue
 			}
 
@@ -1419,7 +1417,7 @@ func GenerateTypesForRequestBodies(t *template.Template, bodies map[string]*open
 		response := requestBodyRef.Value
 		for _, mediaType := range SortedMapKeys(response.Content) {
 			body := response.Content[mediaType]
-			if !util.IsMediaTypeJson(mediaType) {
+			if !isJSONMediaType(mediaType) {
 				continue
 			}
 
@@ -2179,7 +2177,7 @@ func GetRequestBodiesImports(bodies map[string]*openapi3.RequestBodyRef) (map[st
 	for _, r := range bodies {
 		response := r.Value
 		for mediaType, body := range response.Content {
-			if !util.IsMediaTypeJson(mediaType) {
+			if !isJSONMediaType(mediaType) {
 				continue
 			}
 
@@ -2198,7 +2196,7 @@ func GetResponsesImports(responses map[string]*openapi3.ResponseRef) (map[string
 	for _, r := range responses {
 		response := r.Value
 		for mediaType, body := range response.Content {
-			if !util.IsMediaTypeJson(mediaType) {
+			if !isJSONMediaType(mediaType) {
 				continue
 			}
 
