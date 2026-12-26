@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../../../configuration-schema.json
+package: nested
+generate:
+  models: true
+  client: true
+  std-http-server: true
+  embedded-spec: true
+output: nested.gen.go

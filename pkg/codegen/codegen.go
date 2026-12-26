@@ -179,6 +179,30 @@ func Generate(spec *openapi3.T, opts Configuration) (string, error) {
 // it off, to show that the output is well-formed whatever the text is, and
 // not only for the text the validation lets through.
 func generate(spec *openapi3.T, opts Configuration, validate bool) (string, error) {
+	restore := unchanged(spec)
+	code, err := generateAsWritten(spec, opts, validate)
+	// Only this error shows that a nested $ref needs a Go type.
+	if !errors.Is(err, errNestedRef) {
+		return code, err
+	}
+	restore()
+	resolveNestedRefs(spec)
+	filterAndPrune(spec, opts)
+	if err := checkNoNestedRefs(spec); err != nil {
+		return "", err
+	}
+	return generateAsWritten(spec, opts, validate)
+}
+
+func filterAndPrune(spec *openapi3.T, opts Configuration) {
+	filterOperationsByTag(spec, opts)
+	filterOperationsByOperationID(spec, opts)
+	if !opts.OutputOptions.SkipPrune {
+		pruneUnusedComponents(spec)
+	}
+}
+
+func generateAsWritten(spec *openapi3.T, opts Configuration, validate bool) (string, error) {
 	// Validate() already rejects these, but Generate is also called directly.
 	if _, err := opts.Compatibility.schemaMergingVersion(); err != nil {
 		return "", fmt.Errorf("invalid `compatibility` configuration: %w", err)
@@ -211,11 +235,7 @@ func generate(spec *openapi3.T, opts Configuration, validate bool) (string, erro
 	}
 	globalState.paramFieldTagGenerator = paramTagGen
 
-	filterOperationsByTag(spec, opts)
-	filterOperationsByOperationID(spec, opts)
-	if !opts.OutputOptions.SkipPrune {
-		pruneUnusedComponents(spec)
-	}
+	filterAndPrune(spec, opts)
 
 	// Reject spec values that cannot be represented in the generated Go source
 	// (names, media types, enum values, extension hints containing quotes,

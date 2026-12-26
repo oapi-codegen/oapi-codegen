@@ -1,0 +1,97 @@
+openapi: 3.0.3
+info:
+  title: References to nested schemas
+  version: 1.0.0
+paths:
+  /invoices:
+    post:
+      operationId: createInvoice
+      parameters:
+        - name: city
+          in: query
+          schema:
+            $ref: '#/components/schemas/Address/properties/city'
+        - name: currency
+          in: query
+          schema:
+            $ref: '#/components/schemas/Invoice/properties/currency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInvoice'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+  /invoices/{id}/lines:
+    get:
+      operationId: listLines
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Invoice/properties/id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice/properties/lines'
+components:
+  schemas:
+    Address:
+      type: object
+      required: [city]
+      properties:
+        city:
+          type: string
+    Invoice:
+      type: object
+      required: [id, status, address, lines]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [open, paid]
+          x-go-type-name: InvoiceStatus
+        currency:
+          type: string
+          enum: [EUR, USD]
+        address:
+          $ref: '#/components/schemas/Address'
+        lines:
+          type: array
+          items:
+            type: object
+            required: [text, amount]
+            properties:
+              text:
+                type: string
+              amount:
+                type: integer
+    CreateInvoice:
+      type: object
+      required: [address, firstLine, status]
+      properties:
+        # Both structs use the Go type InvoiceStatus.
+        status:
+          $ref: '#/components/schemas/Invoice/properties/status'
+        # This is the component Address, as the target is a $ref to it.
+        address:
+          $ref: '#/components/schemas/Invoice/properties/address'
+        firstLine:
+          $ref: '#/components/schemas/Invoice/properties/lines/items'
+        billingCity:
+          $ref: '#/components/schemas/Address/properties/city'
+        # This target is a nested $ref itself.
+        shippingCity:
+          $ref: '#/components/schemas/CreateInvoice/properties/billingCity'

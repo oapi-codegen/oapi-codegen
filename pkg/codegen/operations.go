@@ -312,7 +312,7 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		paramPath := append(slices.Clone(path), param.Name)
 		goType, err := paramToGoType(param, paramPath)
 		if err != nil {
-			return nil, fmt.Errorf("error generating type for param (%s): %s",
+			return nil, fmt.Errorf("error generating type for param (%s): %w",
 				param.Name, err)
 		}
 
@@ -371,7 +371,7 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		if IsGoTypeReference(paramOrRef.Ref) && !keepString {
 			goType, err := RefPathToGoType(paramOrRef.Ref)
 			if err != nil {
-				return nil, fmt.Errorf("error dereferencing (%s) for param (%s): %s",
+				return nil, fmt.Errorf("error dereferencing (%s) for param (%s): %w",
 					paramOrRef.Ref, param.Name, err)
 			}
 			pd.Schema.GoType = goType
@@ -1941,7 +1941,7 @@ func OperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, error) {
 			// we're iterating over.
 			localParams, err := DescribeParameters(op.Parameters, []string{operationId + "Params"})
 			if err != nil {
-				return nil, fmt.Errorf("error describing global parameters for %s/%s: %s",
+				return nil, fmt.Errorf("error describing global parameters for %s/%s: %w",
 					opName, requestPath, err)
 			}
 			// All the parameters required by a handler are the union of the

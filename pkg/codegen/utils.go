@@ -470,12 +470,8 @@ func refPathToGoType(refPath string, local bool) (string, error) {
 func refPathToGoTypeSelf(refPath string, local bool) (string, error) {
 	pathParts := strings.Split(refPath, "/")
 	depth := len(pathParts)
-	if local {
-		if depth != 4 {
-			return "", fmt.Errorf("unexpected reference depth: %d for ref: %s local: %t", depth, refPath, local)
-		}
-	} else if depth != 4 && depth != 2 {
-		return "", fmt.Errorf("unexpected reference depth: %d for ref: %s local: %t", depth, refPath, local)
+	if depth != 4 && (local || depth != 2) {
+		return "", fmt.Errorf("%s %w", refPath, errNestedRef)
 	}
 
 	// When multi-pass name resolution is active, the resolved name takes
