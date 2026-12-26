@@ -895,6 +895,27 @@ func schemaIsNullable(s *openapi3.Schema) bool {
 	return schemaIsNullableRec(s, nil)
 }
 
+// refSiblingNullable reports whether a `nullable: true` sits next to a $ref.
+// kin-openapi (v0.154.0) leaves the referenced schema untouched in OpenAPI
+// 3.0 and keeps such siblings only on the reference, so p.Value does not
+// show them. The marshaled reference is the public way to read them. The
+// result is never folded into the shared component schema.
+func refSiblingNullable(p *openapi3.SchemaRef) bool {
+	if p == nil || p.Ref == "" {
+		return false
+	}
+	out, err := p.MarshalYAML()
+	if err != nil {
+		return false
+	}
+	m, ok := out.(map[string]any)
+	if !ok {
+		return false
+	}
+	nullable, _ := m["nullable"].(bool)
+	return nullable
+}
+
 // schemaIsNullableRec is schemaIsNullable's implementation, carrying a
 // `seen` set of already-visited schema values so that a cyclic allOf (a
 // $ref member resolving back to an ancestor — the same cycles
@@ -1724,7 +1745,7 @@ func generateGoSchema(ctx genContext, sref *openapi3.SchemaRef, path []string) (
 					Schema:      pSchema,
 					Required:    required,
 					Description: description,
-					Nullable:    schemaIsNullable(p.Value),
+					Nullable:    schemaIsNullable(p.Value) || refSiblingNullable(p),
 					ReadOnly:    p.Value.ReadOnly,
 					WriteOnly:   p.Value.WriteOnly,
 					Extensions:  combinedSchemaExtensions(p),
