@@ -81,7 +81,6 @@ func {{$opid}}{{$.Prefix}}Handler(si {{$.Prefix}}ReceiverInterface, errHandler f
             }
             {{if .IsPassThrough}}
             {{.GoName}} = valueList[0]
-            params.{{.GoName}} = {{if .HasOptionalPointer}}&{{end}}{{.GoName}}
             {{end}}
             {{if .IsJson}}
             err = runtime.JSONUnmarshal([]byte(valueList[0]), &{{.GoName}})
@@ -89,7 +88,6 @@ func {{$opid}}{{$.Prefix}}Handler(si {{$.Prefix}}ReceiverInterface, errHandler f
                 errHandler(w, r, &UnmarshalingParamError{ParamName: "{{.ParamName}}", Err: err})
                 return
             }
-            params.{{.GoName}} = {{if .HasOptionalPointer}}&{{end}}{{.GoName}}
             {{end}}
             {{if .IsStyled}}
             err = runtime.BindStyledParameterWithOptions("{{.Style}}", "{{.ParamName}}", valueList[0], &{{.GoName}}, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: {{.Explode}}, Required: {{.Required}}, Type: "{{.SchemaType}}", Format: "{{.SchemaFormat}}"{{unionTypes .SchemaTypes}}})
@@ -97,8 +95,8 @@ func {{$opid}}{{$.Prefix}}Handler(si {{$.Prefix}}ReceiverInterface, errHandler f
                 errHandler(w, r, &InvalidParamFormatError{ParamName: "{{.ParamName}}", Err: err})
                 return
             }
-            params.{{.GoName}} = {{if .HasOptionalPointer}}&{{end}}{{.GoName}}
             {{end}}
+            params.{{.GoName}} = {{if .HasOptionalPointer}}&{{end}}{{.GoName}}
         }{{if .Required}} else {
             err := fmt.Errorf("header parameter {{.ParamName}} is required, but not found")
             errHandler(w, r, &RequiredHeaderError{ParamName: "{{.ParamName}}", Err: err})

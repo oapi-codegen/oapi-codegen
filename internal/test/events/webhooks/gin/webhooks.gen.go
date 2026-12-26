@@ -459,8 +459,8 @@ func PetMovedWebhookHandler(si WebhookReceiverInterface) gin.HandlerFunc {
 			}
 
 			XNote = valueList[0]
-			params.XNote = &XNote
 
+			params.XNote = &XNote
 		}
 
 		// ------------- Required header parameter "X-Source" -------------
@@ -473,8 +473,8 @@ func PetMovedWebhookHandler(si WebhookReceiverInterface) gin.HandlerFunc {
 			}
 
 			XSource = valueList[0]
-			params.XSource = XSource
 
+			params.XSource = XSource
 		} else {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Header parameter X-Source is required, but not found"})
 			return

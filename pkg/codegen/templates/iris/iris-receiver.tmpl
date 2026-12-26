@@ -70,7 +70,6 @@ func {{$opid}}{{$.Prefix}}Handler(si {{$.Prefix}}ReceiverInterface) iris.Handler
             }
             {{if .IsPassThrough}}
             {{.GoName}} = valueList[0]
-            params.{{.GoName}} = {{if .HasOptionalPointer}}&{{end}}{{.GoName}}
             {{end}}
             {{if .IsJson}}
             err = runtime.JSONUnmarshal([]byte(valueList[0]), &{{.GoName}})
@@ -79,7 +78,6 @@ func {{$opid}}{{$.Prefix}}Handler(si {{$.Prefix}}ReceiverInterface) iris.Handler
                 _, _ = ctx.WriteString(fmt.Sprintf("Invalid format for parameter {{.ParamName}}: %s", err))
                 return
             }
-            params.{{.GoName}} = {{if .HasOptionalPointer}}&{{end}}{{.GoName}}
             {{end}}
             {{if .IsStyled}}
             err = runtime.BindStyledParameterWithOptions("{{.Style}}", "{{.ParamName}}", valueList[0], &{{.GoName}}, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: {{.Explode}}, Required: {{.Required}}, Type: "{{.SchemaType}}", Format: "{{.SchemaFormat}}"{{unionTypes .SchemaTypes}}})
@@ -88,8 +86,8 @@ func {{$opid}}{{$.Prefix}}Handler(si {{$.Prefix}}ReceiverInterface) iris.Handler
                 _, _ = ctx.WriteString(fmt.Sprintf("Invalid format for parameter {{.ParamName}}: %s", err))
                 return
             }
-            params.{{.GoName}} = {{if .HasOptionalPointer}}&{{end}}{{.GoName}}
             {{end}}
+            params.{{.GoName}} = {{if .HasOptionalPointer}}&{{end}}{{.GoName}}
         }{{if .Required}} else {
             ctx.StatusCode(http.StatusBadRequest)
             _, _ = ctx.WriteString("Header parameter {{.ParamName}} is required, but not found")

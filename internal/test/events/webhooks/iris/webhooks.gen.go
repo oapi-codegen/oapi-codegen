@@ -462,8 +462,8 @@ func PetMovedWebhookHandler(si WebhookReceiverInterface) iris.Handler {
 			}
 
 			XNote = valueList[0]
-			params.XNote = &XNote
 
+			params.XNote = &XNote
 		}
 
 		// ------------- Required header parameter "X-Source" -------------
@@ -477,8 +477,8 @@ func PetMovedWebhookHandler(si WebhookReceiverInterface) iris.Handler {
 			}
 
 			XSource = valueList[0]
-			params.XSource = XSource
 
+			params.XSource = XSource
 		} else {
 			ctx.StatusCode(http.StatusBadRequest)
 			_, _ = ctx.WriteString("Header parameter X-Source is required, but not found")

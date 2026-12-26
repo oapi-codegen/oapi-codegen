@@ -479,8 +479,8 @@ func PetMovedWebhookHandler(si WebhookReceiverInterface, middlewares ...echo.Mid
 			}
 
 			XNote = valueList[0]
-			params.XNote = &XNote
 
+			params.XNote = &XNote
 		}
 
 		// ------------- Required header parameter "X-Source" -------------
@@ -492,8 +492,8 @@ func PetMovedWebhookHandler(si WebhookReceiverInterface, middlewares ...echo.Mid
 			}
 
 			XSource = valueList[0]
-			params.XSource = XSource
 
+			params.XSource = XSource
 		} else {
 			return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Header parameter X-Source is required, but not found"))
 		}

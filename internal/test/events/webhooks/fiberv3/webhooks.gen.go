@@ -465,8 +465,8 @@ func PetMovedWebhookHandler(si WebhookReceiverInterface) fiber.Handler {
 			valueList[0] = strings.Clone(valueList[0])
 
 			XNote = valueList[0]
-			params.XNote = &XNote
 
+			params.XNote = &XNote
 		}
 
 		// ------------- Required header parameter "X-Source" -------------
@@ -481,8 +481,8 @@ func PetMovedWebhookHandler(si WebhookReceiverInterface) fiber.Handler {
 			valueList[0] = strings.Clone(valueList[0])
 
 			XSource = valueList[0]
-			params.XSource = XSource
 
+			params.XSource = XSource
 		} else {
 			return fiber.NewError(fiber.StatusBadRequest, "Header parameter X-Source is required, but not found")
 		}
