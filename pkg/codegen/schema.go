@@ -344,7 +344,14 @@ func (p Property) GoTypeDef() string {
 
 // RequiresNilCheck indicates whether the generated property should have a nil check performed on it before other checks.
 // This should be used in templates when performing `nil` checks, but NOT when i.e. determining if there should be an optional pointer given to the type - in that case, use `HasOptionalPointer`
+//
+// The custom MarshalJSON methods leave a property that requires the check off
+// the wire when it is nil. A required, nullable array or map doesn't require
+// it: its key must be there, as null, unless its JSON tag omits it.
 func (p Property) RequiresNilCheck() bool {
+	if p.ZeroValueIsNil() && p.Required && p.Nullable {
+		return jsonTagOmitsEmpty(structFieldTags(p)["json"])
+	}
 	return p.ZeroValueIsNil() || p.HasOptionalPointer()
 }
 
@@ -2334,22 +2341,6 @@ func structFieldTags(p Property) map[string]string {
 		}
 	}
 	return fieldTags
-}
-
-// marshalRequiredNull reports whether the additional-properties marshaler
-// should write a nil field as null under its schema key. Respect JSON tags
-// that omit the field or give it a different key.
-func marshalRequiredNull(p Property) bool {
-	if !p.Required || !p.Nullable {
-		return false
-	}
-	tag := structFieldTags(p)["json"]
-	key, ok := jsonTagKey(tag, p.GoFieldName())
-	if !ok || key != p.JsonFieldName {
-		return false
-	}
-	options := strings.Split(tag, ",")[1:]
-	return !slices.Contains(options, "omitempty") && !slices.Contains(options, "omitzero")
 }
 
 func additionalPropertiesType(schema Schema) string {

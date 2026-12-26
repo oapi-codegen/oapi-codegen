@@ -1,0 +1,41 @@
+versions: [v2, v3]
+description: >-
+  oneOf over two $ref variants next to required, nullable array and map
+  properties of the union itself. Their keys are required, so a null one stays
+  on the wire as null instead of being left out.
+subject:
+  type: object
+  required: [tags, attrs]
+  properties:
+    tags:
+      type: array
+      nullable: true
+      items: {type: string}
+    attrs:
+      type: object
+      nullable: true
+      additionalProperties: {type: integer}
+    notes:
+      type: array
+      items: {type: string}
+  oneOf:
+    - $ref: '#/components/schemas/Cat'
+    - $ref: '#/components/schemas/Dog'
+components:
+  Cat:
+    type: object
+    required: [meow]
+    properties:
+      meow: {type: string}
+  Dog:
+    type: object
+    required: [bark]
+    properties:
+      bark: {type: string}
+      tags:
+        type: array
+        items: {type: string}
+samples:
+  - '{"tags": null, "attrs": null, "meow": "purr"}'
+  - '{"tags": [], "attrs": {}, "bark": "woof"}'
+  - '{"tags": ["a"], "attrs": {"x": 1}, "notes": ["n"], "meow": "purr"}'

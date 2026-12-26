@@ -558,7 +558,6 @@ var TemplateFunctions = template.FuncMap{
 	"unionTypes":                 unionTypesFragment,
 	"withoutPkgName":             withoutPkgName,
 	"additionalPropertiesType":   additionalPropertiesType,
-	"marshalRequiredNull":        marshalRequiredNull,
 
 	"genServerURLWithVariablesFunctionParams": genServerURLWithVariablesFunctionParams,
 	"httpMethodConstant":                      httpMethodConstant,
