@@ -842,6 +842,15 @@ func (o *OperationDefinition) RequiresParamObject() bool {
 	return len(o.Params()) > 0
 }
 
+// HasStyledQueryParams reports whether any query parameter is described by a
+// schema and a style, so that the query string has to be parsed to bind it.
+// Parameters described by content are read from the request by name.
+func (o *OperationDefinition) HasStyledQueryParams() bool {
+	return slices.ContainsFunc(o.QueryParams, func(p ParameterDefinition) bool {
+		return p.IsStyled()
+	})
+}
+
 // HasBody is called by the template engine to determine whether to generate body
 // marshaling code on the client. This is true for all body types, whether
 // we generate types for them.

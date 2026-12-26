@@ -421,6 +421,30 @@ paths:
       responses:
         '200':
           $ref: "#/components/responses/SimpleResponse"
+  # From issue-2729: no parameter here has a style, so Fiber doesn't parse the query string
+  /queryContent:
+    get:
+      operationId: getQueryContent
+      parameters:
+        - name: co
+          description: complex object
+          in: query
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplexObject"
+        - name: note
+          description: pass-through string
+          in: query
+          required: false
+          content:
+            text/plain:
+              schema:
+                type: string
+      responses:
+        '200':
+          $ref: "#/components/responses/SimpleResponse"
   /queryDelimited:
     get:
       operationId: getQueryDelimited

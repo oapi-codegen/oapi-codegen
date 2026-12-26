@@ -34,6 +34,7 @@ func (s *Server) GetMatrixPrimitive(ctx iris.Context, id int32)                 
 func (s *Server) GetPassThrough(ctx iris.Context, param string)                             { _ = ctx.JSON(param) }
 func (s *Server) GetSimpleString(ctx iris.Context, param string)                             { _ = ctx.JSON(param) }
 func (s *Server) GetDeepObject(ctx iris.Context, params gen.GetDeepObjectParams)             { _ = ctx.JSON(params) }
+func (s *Server) GetQueryContent(ctx iris.Context, params gen.GetQueryContentParams)                    { _ = ctx.JSON(params) }
 func (s *Server) GetQueryDelimited(ctx iris.Context, params gen.GetQueryDelimitedParams)     { _ = ctx.JSON(params) }
 func (s *Server) GetQueryForm(ctx iris.Context, params gen.GetQueryFormParams)               { _ = ctx.JSON(params) }
 func (s *Server) GetSimpleExplodeArray(ctx iris.Context, param []int32)                     { _ = ctx.JSON(param) }

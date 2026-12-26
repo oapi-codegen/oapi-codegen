@@ -110,6 +110,15 @@ type GetHeaderParams struct {
 	N1StartingWithNumber *string `json:"1-Starting-With-Number,omitempty"`
 }
 
+// GetQueryContentParams defines parameters for GetQueryContent.
+type GetQueryContentParams struct {
+	// Co complex object
+	Co ComplexObject `form:"co" json:"co"`
+
+	// Note pass-through string
+	Note *string `form:"note,omitempty" json:"note,omitempty"`
+}
+
 // GetDeepObjectParams defines parameters for GetDeepObject.
 type GetDeepObjectParams struct {
 	// DeepObj deep object
@@ -279,6 +288,9 @@ type ClientInterface interface {
 
 	// GetPassThrough performs a GET /passThrough/{param} (the `GetPassThrough` operationId) request.
 	GetPassThrough(ctx context.Context, param string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetQueryContent performs a GET /queryContent (the `GetQueryContent` operationId) request.
+	GetQueryContent(ctx context.Context, params *GetQueryContentParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDeepObject performs a GET /queryDeepObject (the `GetDeepObject` operationId) request.
 	GetDeepObject(ctx context.Context, params *GetDeepObjectParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -525,6 +537,19 @@ func (c *Client) GetMatrixPrimitive(ctx context.Context, id int32, reqEditors ..
 // GetPassThrough performs a GET /passThrough/{param} (the `GetPassThrough` operationId) request.
 func (c *Client) GetPassThrough(ctx context.Context, param string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPassThroughRequest(c.Server, param)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetQueryContent performs a GET /queryContent (the `GetQueryContent` operationId) request.
+func (c *Client) GetQueryContent(ctx context.Context, params *GetQueryContentParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetQueryContentRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1485,6 +1510,60 @@ func NewGetPassThroughRequest(server string, param string) (*http.Request, error
 	return req, nil
 }
 
+// NewGetQueryContentRequest constructs an http.Request for the GetQueryContent method
+func NewGetQueryContentRequest(server string, params *GetQueryContentParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/queryContent"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryParamBuf, err := runtime.JSONMarshal(params.Co); err != nil {
+			return nil, err
+		} else {
+			queryValues.Add("co", string(queryParamBuf))
+		}
+
+		if params.Note != nil {
+
+			queryValues.Add("note", *params.Note)
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetDeepObjectRequest constructs an http.Request for the GetDeepObject method
 func NewGetDeepObjectRequest(server string, params *GetDeepObjectParams) (*http.Request, error) {
 	var err error
@@ -2125,6 +2204,11 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	GetPassThroughWithResponse(ctx context.Context, param string, reqEditors ...RequestEditorFn) (*GetPassThroughResponse, error)
 
+	// GetQueryContentWithResponse performs a GET /queryContent (the `GetQueryContent` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetQueryContentWithResponse(ctx context.Context, params *GetQueryContentParams, reqEditors ...RequestEditorFn) (*GetQueryContentResponse, error)
+
 	// GetDeepObjectWithResponse performs a GET /queryDeepObject (the `GetDeepObject` operationId) request.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -2759,6 +2843,40 @@ func (r GetPassThroughResponse) ContentType() string {
 	return ""
 }
 
+type GetQueryContentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r GetQueryContentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetQueryContentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetQueryContentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetQueryContentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDeepObjectResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -3320,6 +3438,17 @@ func (c *ClientWithResponses) GetPassThroughWithResponse(ctx context.Context, pa
 	return ParseGetPassThroughResponse(rsp)
 }
 
+// GetQueryContentWithResponse performs a GET /queryContent (the `GetQueryContent` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetQueryContentWithResponse(ctx context.Context, params *GetQueryContentParams, reqEditors ...RequestEditorFn) (*GetQueryContentResponse, error) {
+	rsp, err := c.GetQueryContent(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetQueryContentResponse(rsp)
+}
+
 // GetDeepObjectWithResponse performs a GET /queryDeepObject (the `GetDeepObject` operationId) request.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -3706,6 +3835,22 @@ func ParseGetPassThroughResponse(rsp *http.Response) (*GetPassThroughResponse, e
 	}
 
 	response := &GetPassThroughResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetQueryContentResponse parses an HTTP response from a GetQueryContentWithResponse call
+func ParseGetQueryContentResponse(rsp *http.Response) (*GetQueryContentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetQueryContentResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
