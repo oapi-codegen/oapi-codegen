@@ -134,9 +134,9 @@ type ListItemsResponseObject interface {
 type ListItems200JSONResponse []Item
 
 func (response ListItems200JSONResponse) VisitListItemsResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	return ctx.JSON(&response)
 }
 
@@ -151,9 +151,9 @@ type QueryItemsResponseObject interface {
 type QueryItems200JSONResponse []Item
 
 func (response QueryItems200JSONResponse) VisitQueryItemsResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	return ctx.JSON(&response)
 }
 
@@ -220,8 +220,14 @@ func (sh *strictHandler) ListItems(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(ListItemsResponseObject); ok {
 		if err := validResponse.VisitListItemsResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -265,8 +271,14 @@ func (sh *strictHandler) QueryItems(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(QueryItemsResponseObject); ok {
 		if err := validResponse.VisitQueryItemsResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -295,8 +307,14 @@ func (sh *strictHandler) PurgeItem(ctx iris.Context, id string, params PurgeItem
 		return
 	} else if validResponse, ok := response.(PurgeItemResponseObject); ok {
 		if err := validResponse.VisitPurgeItemResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))

@@ -21,3 +21,9 @@ ctx.FormParams. */}}
 {{define "strict.echo.binderVar"}}_{{end}}
 {{define "strict.echo.bindBodyCall"}}echo.BindBody{{end}}
 {{define "strict.echo.formValues"}}FormValues{{end}}
+{{/* echo v5 Context.Response returns http.ResponseWriter, so committed state
+comes from UnwrapResponse rather than a Committed field on the interface. */}}
+{{define "strict.echo.responseCommitted"}}func() bool {
+        resp, err := echo.UnwrapResponse(ctx.Response())
+        return err == nil && resp.Committed
+    }(){{end}}

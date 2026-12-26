@@ -1393,6 +1393,51 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// strictResponseWriter records whether the response has been committed.
+type strictResponseWriter struct {
+	http.ResponseWriter
+	committed bool
+}
+
+func (w *strictResponseWriter) WriteHeader(statusCode int) {
+	// Informational 1xx responses other than 101 Switching Protocols do not
+	// commit net/http, so a later error can still become a 500.
+	if statusCode < 100 || statusCode >= 200 || statusCode == http.StatusSwitchingProtocols {
+		w.committed = true
+	}
+	w.ResponseWriter.WriteHeader(statusCode)
+}
+
+func (w *strictResponseWriter) Write(b []byte) (int, error) {
+	w.committed = true
+	return w.ResponseWriter.Write(b)
+}
+
+func (w *strictResponseWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+func (w *strictResponseWriter) Flush() {
+	_ = w.FlushError()
+}
+
+func (w *strictResponseWriter) FlushError() error {
+	var err error
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	} else if f, ok := w.ResponseWriter.(interface{ FlushError() error }); ok {
+		err = f.FlushError()
+	} else {
+		// Use the inner writer so this method is not selected again.
+		err = http.NewResponseController(w.ResponseWriter).Flush()
+	}
+	if err == nil {
+		// A successful flush writes headers when needed, which commits the response.
+		w.committed = true
+	}
+	return err
+}
+
 // GetDate operation middleware
 func (sh *strictHandler) GetDate(w http.ResponseWriter, r *http.Request) {
 	var request GetDateRequestObject
@@ -1409,7 +1454,13 @@ func (sh *strictHandler) GetDate(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDateResponseObject); ok {
-		if err := validResponse.VisitGetDateResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetDateResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1433,7 +1484,13 @@ func (sh *strictHandler) GetDefaultTime(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDefaultTimeResponseObject); ok {
-		if err := validResponse.VisitGetDefaultTimeResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetDefaultTimeResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1457,7 +1514,13 @@ func (sh *strictHandler) GetEvent(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetEventResponseObject); ok {
-		if err := validResponse.VisitGetEventResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetEventResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1481,7 +1544,13 @@ func (sh *strictHandler) GetExtCustom(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetExtCustomResponseObject); ok {
-		if err := validResponse.VisitGetExtCustomResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetExtCustomResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1505,7 +1574,13 @@ func (sh *strictHandler) GetExtLocal(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetExtLocalResponseObject); ok {
-		if err := validResponse.VisitGetExtLocalResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetExtLocalResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1529,7 +1604,13 @@ func (sh *strictHandler) GetExtUn(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetExtUnResponseObject); ok {
-		if err := validResponse.VisitGetExtUnResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetExtUnResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1553,7 +1634,13 @@ func (sh *strictHandler) GetExtWhen(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetExtWhenResponseObject); ok {
-		if err := validResponse.VisitGetExtWhenResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetExtWhenResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1577,7 +1664,13 @@ func (sh *strictHandler) GetGeneric(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetGenericResponseObject); ok {
-		if err := validResponse.VisitGetGenericResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetGenericResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1601,7 +1694,13 @@ func (sh *strictHandler) GetHeadersTime(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHeadersTimeResponseObject); ok {
-		if err := validResponse.VisitGetHeadersTimeResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetHeadersTimeResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1625,7 +1724,13 @@ func (sh *strictHandler) GetLocalWhen(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetLocalWhenResponseObject); ok {
-		if err := validResponse.VisitGetLocalWhenResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetLocalWhenResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1649,7 +1754,13 @@ func (sh *strictHandler) GetObject(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetObjectResponseObject); ok {
-		if err := validResponse.VisitGetObjectResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetObjectResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1673,7 +1784,13 @@ func (sh *strictHandler) GetOverriddenJSON(w http.ResponseWriter, r *http.Reques
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetOverriddenJSONResponseObject); ok {
-		if err := validResponse.VisitGetOverriddenJSONResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetOverriddenJSONResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1697,7 +1814,13 @@ func (sh *strictHandler) GetOverriddenModel(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetOverriddenModelResponseObject); ok {
-		if err := validResponse.VisitGetOverriddenModelResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetOverriddenModelResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1721,7 +1844,13 @@ func (sh *strictHandler) GetOverriddenText(w http.ResponseWriter, r *http.Reques
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetOverriddenTextResponseObject); ok {
-		if err := validResponse.VisitGetOverriddenTextResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetOverriddenTextResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1745,7 +1874,13 @@ func (sh *strictHandler) GetPet(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPetResponseObject); ok {
-		if err := validResponse.VisitGetPetResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetPetResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1769,7 +1904,13 @@ func (sh *strictHandler) GetProblem(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetProblemResponseObject); ok {
-		if err := validResponse.VisitGetProblemResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetProblemResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1793,7 +1934,13 @@ func (sh *strictHandler) GetPtrEvent(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPtrEventResponseObject); ok {
-		if err := validResponse.VisitGetPtrEventResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetPtrEventResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1817,7 +1964,13 @@ func (sh *strictHandler) GetRaw(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRawResponseObject); ok {
-		if err := validResponse.VisitGetRawResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetRawResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1841,7 +1994,13 @@ func (sh *strictHandler) GetRefDay(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRefDayResponseObject); ok {
-		if err := validResponse.VisitGetRefDayResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetRefDayResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1865,7 +2024,13 @@ func (sh *strictHandler) GetTime(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTimeResponseObject); ok {
-		if err := validResponse.VisitGetTimeResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetTimeResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1889,7 +2054,13 @@ func (sh *strictHandler) GetUUID(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetUUIDResponseObject); ok {
-		if err := validResponse.VisitGetUUIDResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetUUIDResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

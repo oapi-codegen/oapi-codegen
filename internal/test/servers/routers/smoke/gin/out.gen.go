@@ -311,6 +311,11 @@ func (sh *strictHandler) GetGetMultibody(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(GetGetMultibodyResponseObject); ok {
 		if err := validResponse.VisitGetGetMultibodyResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -335,6 +340,11 @@ func (sh *strictHandler) GetObject(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(GetObjectResponseObject); ok {
 		if err := validResponse.VisitGetObjectResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -406,6 +416,11 @@ func (sh *strictHandler) PostPostMultibody(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(PostPostMultibodyResponseObject); ok {
 		if err := validResponse.VisitPostPostMultibodyResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -451,6 +466,11 @@ func (sh *strictHandler) PostPostObject(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(PostPostObjectResponseObject); ok {
 		if err := validResponse.VisitPostPostObjectResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

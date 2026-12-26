@@ -92,9 +92,9 @@ type GetPingResponseObject interface {
 type GetPing200TextResponse StatusStrTextResponse
 
 func (response GetPing200TextResponse) VisitGetPingResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "text/plain")
 	ctx.Status(200)
-
 	_, err := ctx.WriteString(fmt.Sprint(response))
 	return err
 }
@@ -102,9 +102,9 @@ func (response GetPing200TextResponse) VisitGetPingResponse(ctx *fiber.Ctx) erro
 type GetPing201TextResponse StatusIntTextResponse
 
 func (response GetPing201TextResponse) VisitGetPingResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "text/plain")
 	ctx.Status(201)
-
 	_, err := ctx.WriteString(fmt.Sprint(response))
 	return err
 }
@@ -112,9 +112,9 @@ func (response GetPing201TextResponse) VisitGetPingResponse(ctx *fiber.Ctx) erro
 type GetPing202TextResponse StatusBoolTextResponse
 
 func (response GetPing202TextResponse) VisitGetPingResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "text/plain")
 	ctx.Status(202)
-
 	_, err := ctx.WriteString(fmt.Sprint(response))
 	return err
 }

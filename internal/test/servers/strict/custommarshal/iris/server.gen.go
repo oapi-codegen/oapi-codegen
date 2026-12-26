@@ -328,9 +328,9 @@ type GetDateResponseObject interface {
 type GetDate200JSONResponse openapi_types.Date
 
 func (response GetDate200JSONResponse) VisitGetDateResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted openapi_types.Date
@@ -361,9 +361,9 @@ type GetDefaultTimedefaultJSONResponse struct {
 }
 
 func (response GetDefaultTimedefaultJSONResponse) VisitGetDefaultTimeResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(response.StatusCode)
-
 	return ctx.JSON(&response.Body)
 }
 
@@ -377,9 +377,9 @@ type GetEventResponseObject interface {
 type GetEvent200JSONResponse EventResponse
 
 func (response GetEvent200JSONResponse) VisitGetEventResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of EventResponse, so marshal it as EventResponse,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted EventResponse
@@ -409,9 +409,9 @@ type GetExtCustom200JSONResponse struct {
 }
 
 func (response GetExtCustom200JSONResponse) VisitGetExtCustomResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of types.CustomEvent, so marshal it as types.CustomEvent,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted types.CustomEvent
@@ -439,9 +439,9 @@ type GetExtLocalResponseObject interface {
 type GetExtLocal200JSONResponse struct{ externalRef0.LocalJSONResponse }
 
 func (response GetExtLocal200JSONResponse) VisitGetExtLocalResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	return ctx.JSON(&response.LocalJSONResponse)
 }
 
@@ -455,9 +455,9 @@ type GetExtUnResponseObject interface {
 type GetExtUn200JSONResponse struct{ externalRef0.UnJSONResponse }
 
 func (response GetExtUn200JSONResponse) VisitGetExtUnResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	return ctx.JSON(&response.UnJSONResponse)
 }
 
@@ -471,9 +471,9 @@ type GetExtWhenResponseObject interface {
 type GetExtWhen200JSONResponse struct{ externalRef0.WhenJSONResponse }
 
 func (response GetExtWhen200JSONResponse) VisitGetExtWhenResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted time.Time
@@ -501,9 +501,9 @@ type GetGenericResponseObject interface {
 type GetGeneric200JSONResponse types.Box[string]
 
 func (response GetGeneric200JSONResponse) VisitGetGenericResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of types.Box[string], so marshal it as types.Box[string],
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted types.Box[string]
@@ -538,6 +538,7 @@ type GetHeadersTime200JSONResponse struct {
 }
 
 func (response GetHeadersTime200JSONResponse) VisitGetHeadersTimeResponse(ctx iris.Context) error {
+
 	if response.Headers.XTrace != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "X-Trace", *response.Headers.XTrace, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -549,7 +550,6 @@ func (response GetHeadersTime200JSONResponse) VisitGetHeadersTimeResponse(ctx ir
 	}
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	return ctx.JSON(&response.Body)
 }
 
@@ -563,9 +563,9 @@ type GetLocalWhenResponseObject interface {
 type GetLocalWhen200JSONResponse struct{ WhenJSONResponse }
 
 func (response GetLocalWhen200JSONResponse) VisitGetLocalWhenResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted time.Time
@@ -595,9 +595,9 @@ type GetObject200JSONResponse struct {
 }
 
 func (response GetObject200JSONResponse) VisitGetObjectResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	return ctx.JSON(&response)
 }
 
@@ -611,9 +611,9 @@ type GetOverriddenJSONResponseObject interface {
 type GetOverriddenJSON200JSONResponse time.Time
 
 func (response GetOverriddenJSON200JSONResponse) VisitGetOverriddenJSONResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted time.Time
@@ -641,9 +641,9 @@ type GetOverriddenModelResponseObject interface {
 type GetOverriddenModel200JSONResponse Dog
 
 func (response GetOverriddenModel200JSONResponse) VisitGetOverriddenModelResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of Dog, so marshal it as Dog,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Dog
@@ -671,9 +671,9 @@ type GetOverriddenTextResponseObject interface {
 type GetOverriddenText200JSONResponse time.Time
 
 func (response GetOverriddenText200JSONResponse) VisitGetOverriddenTextResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted time.Time
@@ -701,9 +701,9 @@ type GetPetResponseObject interface {
 type GetPet200JSONResponse Pet
 
 func (response GetPet200JSONResponse) VisitGetPetResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of Pet, so marshal it as Pet,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Pet
@@ -731,9 +731,9 @@ type GetProblemResponseObject interface {
 type GetProblem200JSONResponse openapi_types.Date
 
 func (response GetProblem200JSONResponse) VisitGetProblemResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted openapi_types.Date
@@ -754,9 +754,9 @@ func (response GetProblem200JSONResponse) VisitGetProblemResponse(ctx iris.Conte
 type GetProblem200ApplicationProblemPlusJSONResponse openapi_types.Date
 
 func (response GetProblem200ApplicationProblemPlusJSONResponse) VisitGetProblemResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/problem+json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted openapi_types.Date
@@ -784,9 +784,9 @@ type GetPtrEventResponseObject interface {
 type GetPtrEvent200JSONResponse types.PtrEvent
 
 func (response GetPtrEvent200JSONResponse) VisitGetPtrEventResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of types.PtrEvent, so marshal it as types.PtrEvent,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted types.PtrEvent
@@ -814,9 +814,9 @@ type GetRawResponseObject interface {
 type GetRaw200JSONResponse json.RawMessage
 
 func (response GetRaw200JSONResponse) VisitGetRawResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of json.RawMessage, so marshal it as json.RawMessage,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted json.RawMessage
@@ -844,9 +844,9 @@ type GetRefDayResponseObject interface {
 type GetRefDay200JSONResponse Day
 
 func (response GetRefDay200JSONResponse) VisitGetRefDayResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of Day, so marshal it as Day,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Day
@@ -874,9 +874,9 @@ type GetTimeResponseObject interface {
 type GetTime200JSONResponse time.Time
 
 func (response GetTime200JSONResponse) VisitGetTimeResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted time.Time
@@ -904,9 +904,9 @@ type GetUUIDResponseObject interface {
 type GetUUID200JSONResponse openapi_types.UUID
 
 func (response GetUUID200JSONResponse) VisitGetUUIDResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
 	// The response type doesn't have the methods of openapi_types.UUID, so marshal it as openapi_types.UUID,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted openapi_types.UUID
@@ -1024,8 +1024,14 @@ func (sh *strictHandler) GetDate(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetDateResponseObject); ok {
 		if err := validResponse.VisitGetDateResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1051,8 +1057,14 @@ func (sh *strictHandler) GetDefaultTime(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetDefaultTimeResponseObject); ok {
 		if err := validResponse.VisitGetDefaultTimeResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1078,8 +1090,14 @@ func (sh *strictHandler) GetEvent(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetEventResponseObject); ok {
 		if err := validResponse.VisitGetEventResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1105,8 +1123,14 @@ func (sh *strictHandler) GetExtCustom(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetExtCustomResponseObject); ok {
 		if err := validResponse.VisitGetExtCustomResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1132,8 +1156,14 @@ func (sh *strictHandler) GetExtLocal(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetExtLocalResponseObject); ok {
 		if err := validResponse.VisitGetExtLocalResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1159,8 +1189,14 @@ func (sh *strictHandler) GetExtUn(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetExtUnResponseObject); ok {
 		if err := validResponse.VisitGetExtUnResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1186,8 +1222,14 @@ func (sh *strictHandler) GetExtWhen(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetExtWhenResponseObject); ok {
 		if err := validResponse.VisitGetExtWhenResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1213,8 +1255,14 @@ func (sh *strictHandler) GetGeneric(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetGenericResponseObject); ok {
 		if err := validResponse.VisitGetGenericResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1240,8 +1288,14 @@ func (sh *strictHandler) GetHeadersTime(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetHeadersTimeResponseObject); ok {
 		if err := validResponse.VisitGetHeadersTimeResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1267,8 +1321,14 @@ func (sh *strictHandler) GetLocalWhen(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetLocalWhenResponseObject); ok {
 		if err := validResponse.VisitGetLocalWhenResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1294,8 +1354,14 @@ func (sh *strictHandler) GetObject(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetObjectResponseObject); ok {
 		if err := validResponse.VisitGetObjectResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1321,8 +1387,14 @@ func (sh *strictHandler) GetOverriddenJSON(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetOverriddenJSONResponseObject); ok {
 		if err := validResponse.VisitGetOverriddenJSONResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1348,8 +1420,14 @@ func (sh *strictHandler) GetOverriddenModel(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetOverriddenModelResponseObject); ok {
 		if err := validResponse.VisitGetOverriddenModelResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1375,8 +1453,14 @@ func (sh *strictHandler) GetOverriddenText(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetOverriddenTextResponseObject); ok {
 		if err := validResponse.VisitGetOverriddenTextResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1402,8 +1486,14 @@ func (sh *strictHandler) GetPet(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetPetResponseObject); ok {
 		if err := validResponse.VisitGetPetResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1429,8 +1519,14 @@ func (sh *strictHandler) GetProblem(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetProblemResponseObject); ok {
 		if err := validResponse.VisitGetProblemResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1456,8 +1552,14 @@ func (sh *strictHandler) GetPtrEvent(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetPtrEventResponseObject); ok {
 		if err := validResponse.VisitGetPtrEventResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1483,8 +1585,14 @@ func (sh *strictHandler) GetRaw(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetRawResponseObject); ok {
 		if err := validResponse.VisitGetRawResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1510,8 +1618,14 @@ func (sh *strictHandler) GetRefDay(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetRefDayResponseObject); ok {
 		if err := validResponse.VisitGetRefDayResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1537,8 +1651,14 @@ func (sh *strictHandler) GetTime(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetTimeResponseObject); ok {
 		if err := validResponse.VisitGetTimeResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -1564,8 +1684,14 @@ func (sh *strictHandler) GetUUID(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetUUIDResponseObject); ok {
 		if err := validResponse.VisitGetUUIDResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))

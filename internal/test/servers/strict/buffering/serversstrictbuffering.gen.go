@@ -63,6 +63,9 @@ type ServerInterface interface {
 	// (POST /multipart)
 	MultipartEndpoint(w http.ResponseWriter, r *http.Request)
 
+	// (GET /stream)
+	StreamEndpoint(w http.ResponseWriter, r *http.Request)
+
 	// (POST /text)
 	TextEndpoint(w http.ResponseWriter, r *http.Request)
 }
@@ -123,6 +126,20 @@ func (siw *ServerInterfaceWrapper) MultipartEndpoint(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MultipartEndpoint(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StreamEndpoint operation middleware
+func (siw *ServerInterfaceWrapper) StreamEndpoint(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StreamEndpoint(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -271,6 +288,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/formdata", wrapper.FormdataEndpoint)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/multipart", wrapper.MultipartEndpoint)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/binary", wrapper.BinaryEndpoint)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stream", wrapper.StreamEndpoint)
 
 	return m
 }
@@ -283,23 +301,79 @@ type BinaryEndpointResponseObject interface {
 	VisitBinaryEndpointResponse(w http.ResponseWriter) error
 }
 
+type BinaryEndpoint200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
 type BinaryEndpoint200ApplicationoctetStreamResponse struct {
 	Body          io.Reader
+	Headers       BinaryEndpoint200ResponseHeaders
 	ContentLength int64
 }
 
 func (response BinaryEndpoint200ApplicationoctetStreamResponse) VisitBinaryEndpointResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "application/octet-stream")
-	if response.ContentLength != 0 {
-		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
-	}
-	w.WriteHeader(200)
-
 	if closer, ok := response.Body.(io.ReadCloser); ok {
 		defer closer.Close()
 	}
-	_, err := io.Copy(w, response.Body)
+	writeDownloadHeaders := func() error {
+		w.Header().Set("Content-Type", "application/octet-stream")
+		if response.ContentLength != 0 {
+			w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+		}
+		if response.Headers.ContentDisposition != nil {
+			{
+				v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+				if err != nil {
+					return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+				}
+				w.Header().Set("Content-Disposition", v)
+			}
+		}
+		w.WriteHeader(200)
+		return nil
+	}
+	if response.Body == nil {
+		if err := writeDownloadHeaders(); err != nil {
+			return err
+		}
+		_, err := io.Copy(w, response.Body)
+		return err
+	}
+	// Read the first useful block before mutating headers or status so a
+	// failed download can still become a clean error response.
+	buf := make([]byte, 32*1024)
+	var n int
+	var readErr error
+	emptyReads := 0
+	for {
+		n, readErr = response.Body.Read(buf)
+		if n > 0 || readErr != nil {
+			break
+		}
+		emptyReads++
+		if emptyReads >= 100 {
+			return io.ErrNoProgress
+		}
+	}
+	if n == 0 && readErr != io.EOF {
+		return readErr
+	}
+	if err := writeDownloadHeaders(); err != nil {
+		return err
+	}
+	if n > 0 {
+		if _, err := w.Write(buf[:n]); err != nil {
+			return err
+		}
+	}
+	if readErr == io.EOF {
+		return nil
+	}
+	if readErr != nil {
+		return readErr
+	}
+	_, err := io.CopyBuffer(w, response.Body, buf)
 	return err
 }
 
@@ -376,9 +450,106 @@ func (response MultipartEndpoint200MultipartResponse) VisitMultipartEndpointResp
 
 	w.Header().Set("Content-Type", writer.FormDataContentType())
 	w.WriteHeader(200)
-
 	defer writer.Close()
 	return response(writer)
+}
+
+type StreamEndpointRequestObject struct {
+}
+
+type StreamEndpointResponseObject interface {
+	VisitStreamEndpointResponse(w http.ResponseWriter) error
+}
+
+type StreamEndpoint200TexteventStreamResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response StreamEndpoint200TexteventStreamResponse) VisitStreamEndpointResponse(w http.ResponseWriter) error {
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	writeDownloadHeaders := func() error {
+		w.Header().Set("Content-Type", "text/event-stream")
+		if response.ContentLength != 0 {
+			w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+		}
+		w.WriteHeader(200)
+		return nil
+	}
+	if response.Body == nil {
+		if err := writeDownloadHeaders(); err != nil {
+			return err
+		}
+		_, err := io.Copy(w, response.Body)
+		return err
+	}
+	// Read the first useful block before mutating headers or status so a
+	// failed download can still become a clean error response.
+	buf := make([]byte, 32*1024)
+	var n int
+	var readErr error
+	emptyReads := 0
+	for {
+		n, readErr = response.Body.Read(buf)
+		if n > 0 || readErr != nil {
+			break
+		}
+		emptyReads++
+		if emptyReads >= 100 {
+			return io.ErrNoProgress
+		}
+	}
+	if n == 0 && readErr != io.EOF {
+		return readErr
+	}
+	if err := writeDownloadHeaders(); err != nil {
+		return err
+	}
+	if n > 0 {
+		if _, err := w.Write(buf[:n]); err != nil {
+			return err
+		}
+	}
+	if readErr == io.EOF {
+		return nil
+	}
+	if readErr != nil {
+		return readErr
+	}
+	flusher, ok := w.(http.Flusher)
+	if n > 0 && ok {
+		flusher.Flush()
+	}
+	if !ok {
+		_, err := io.CopyBuffer(w, response.Body, buf)
+		return err
+	}
+	emptyReads = 0
+	for {
+		n, readErr = response.Body.Read(buf)
+		if n > 0 {
+			emptyReads = 0
+			if _, writeErr := w.Write(buf[:n]); writeErr != nil {
+				return writeErr
+			}
+			flusher.Flush()
+		} else if readErr == nil {
+			emptyReads++
+			if emptyReads >= 100 {
+				return io.ErrNoProgress
+			}
+			continue
+		}
+		if readErr != nil {
+			if readErr == io.EOF {
+				return nil
+			}
+			return readErr
+		}
+	}
 }
 
 type TextEndpointRequestObject struct {
@@ -395,7 +566,6 @@ func (response TextEndpoint200TextResponse) VisitTextEndpointResponse(w http.Res
 
 	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(200)
-
 	_, err := w.Write([]byte(fmt.Sprint(response)))
 	return err
 }
@@ -414,6 +584,9 @@ type StrictServerInterface interface {
 
 	// (POST /multipart)
 	MultipartEndpoint(ctx context.Context, request MultipartEndpointRequestObject) (MultipartEndpointResponseObject, error)
+
+	// (GET /stream)
+	StreamEndpoint(ctx context.Context, request StreamEndpointRequestObject) (StreamEndpointResponseObject, error)
 
 	// (POST /text)
 	TextEndpoint(ctx context.Context, request TextEndpointRequestObject) (TextEndpointResponseObject, error)
@@ -461,6 +634,51 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// strictResponseWriter records whether the response has been committed.
+type strictResponseWriter struct {
+	http.ResponseWriter
+	committed bool
+}
+
+func (w *strictResponseWriter) WriteHeader(statusCode int) {
+	// Informational 1xx responses other than 101 Switching Protocols do not
+	// commit net/http, so a later error can still become a 500.
+	if statusCode < 100 || statusCode >= 200 || statusCode == http.StatusSwitchingProtocols {
+		w.committed = true
+	}
+	w.ResponseWriter.WriteHeader(statusCode)
+}
+
+func (w *strictResponseWriter) Write(b []byte) (int, error) {
+	w.committed = true
+	return w.ResponseWriter.Write(b)
+}
+
+func (w *strictResponseWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+func (w *strictResponseWriter) Flush() {
+	_ = w.FlushError()
+}
+
+func (w *strictResponseWriter) FlushError() error {
+	var err error
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	} else if f, ok := w.ResponseWriter.(interface{ FlushError() error }); ok {
+		err = f.FlushError()
+	} else {
+		// Use the inner writer so this method is not selected again.
+		err = http.NewResponseController(w.ResponseWriter).Flush()
+	}
+	if err == nil {
+		// A successful flush writes headers when needed, which commits the response.
+		w.committed = true
+	}
+	return err
+}
+
 // BinaryEndpoint operation middleware
 func (sh *strictHandler) BinaryEndpoint(w http.ResponseWriter, r *http.Request) {
 	var request BinaryEndpointRequestObject
@@ -479,7 +697,13 @@ func (sh *strictHandler) BinaryEndpoint(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(BinaryEndpointResponseObject); ok {
-		if err := validResponse.VisitBinaryEndpointResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitBinaryEndpointResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -514,7 +738,13 @@ func (sh *strictHandler) FormdataEndpoint(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(FormdataEndpointResponseObject); ok {
-		if err := validResponse.VisitFormdataEndpointResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitFormdataEndpointResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -545,7 +775,13 @@ func (sh *strictHandler) JsonEndpoint(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(JsonEndpointResponseObject); ok {
-		if err := validResponse.VisitJsonEndpointResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitJsonEndpointResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -576,7 +812,43 @@ func (sh *strictHandler) MultipartEndpoint(w http.ResponseWriter, r *http.Reques
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(MultipartEndpointResponseObject); ok {
-		if err := validResponse.VisitMultipartEndpointResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitMultipartEndpointResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StreamEndpoint operation middleware
+func (sh *strictHandler) StreamEndpoint(w http.ResponseWriter, r *http.Request) {
+	var request StreamEndpointRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StreamEndpoint(ctx, request.(StreamEndpointRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StreamEndpoint")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StreamEndpointResponseObject); ok {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitStreamEndpointResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -608,7 +880,13 @@ func (sh *strictHandler) TextEndpoint(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(TextEndpointResponseObject); ok {
-		if err := validResponse.VisitTextEndpointResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitTextEndpointResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -512,7 +512,6 @@ func (response MultipartExample200MultipartResponse) VisitMultipartExampleRespon
 
 	w.Header().Set("Content-Type", writer.FormDataContentType())
 	w.WriteHeader(200)
-
 	defer writer.Close()
 	return response(writer)
 }
@@ -548,7 +547,6 @@ func (response MultipartRelatedExample200MultipartResponse) VisitMultipartRelate
 
 	w.Header().Set("Content-Type", mime.FormatMediaType("multipart/related", map[string]string{"boundary": writer.Boundary()}))
 	w.WriteHeader(200)
-
 	defer writer.Close()
 	return response(writer)
 }
@@ -630,16 +628,58 @@ type MultipleRequestAndResponseTypes200ImagepngResponse struct {
 
 func (response MultipleRequestAndResponseTypes200ImagepngResponse) VisitMultipleRequestAndResponseTypesResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "image/png")
-	if response.ContentLength != 0 {
-		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
-	}
-	w.WriteHeader(200)
-
 	if closer, ok := response.Body.(io.ReadCloser); ok {
 		defer closer.Close()
 	}
-	_, err := io.Copy(w, response.Body)
+	writeDownloadHeaders := func() error {
+		w.Header().Set("Content-Type", "image/png")
+		if response.ContentLength != 0 {
+			w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+		}
+		w.WriteHeader(200)
+		return nil
+	}
+	if response.Body == nil {
+		if err := writeDownloadHeaders(); err != nil {
+			return err
+		}
+		_, err := io.Copy(w, response.Body)
+		return err
+	}
+	// Read the first useful block before mutating headers or status so a
+	// failed download can still become a clean error response.
+	buf := make([]byte, 32*1024)
+	var n int
+	var readErr error
+	emptyReads := 0
+	for {
+		n, readErr = response.Body.Read(buf)
+		if n > 0 || readErr != nil {
+			break
+		}
+		emptyReads++
+		if emptyReads >= 100 {
+			return io.ErrNoProgress
+		}
+	}
+	if n == 0 && readErr != io.EOF {
+		return readErr
+	}
+	if err := writeDownloadHeaders(); err != nil {
+		return err
+	}
+	if n > 0 {
+		if _, err := w.Write(buf[:n]); err != nil {
+			return err
+		}
+	}
+	if readErr == io.EOF {
+		return nil
+	}
+	if readErr != nil {
+		return readErr
+	}
+	_, err := io.CopyBuffer(w, response.Body, buf)
 	return err
 }
 
@@ -650,7 +690,6 @@ func (response MultipleRequestAndResponseTypes200MultipartResponse) VisitMultipl
 
 	w.Header().Set("Content-Type", writer.FormDataContentType())
 	w.WriteHeader(200)
-
 	defer writer.Close()
 	return response(writer)
 }
@@ -661,7 +700,6 @@ func (response MultipleRequestAndResponseTypes200TextResponse) VisitMultipleRequ
 
 	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(200)
-
 	_, err := w.Write([]byte(fmt.Sprint(response)))
 	return err
 }
@@ -778,7 +816,6 @@ func (response RequiredTextBody200TextResponse) VisitRequiredTextBodyResponse(w 
 
 	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(200)
-
 	_, err := w.Write([]byte(fmt.Sprint(response)))
 	return err
 }
@@ -813,7 +850,6 @@ func (response ReservedGoKeywordParameters200TextResponse) VisitReservedGoKeywor
 
 	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(200)
-
 	_, err := w.Write([]byte(fmt.Sprint(response)))
 	return err
 }
@@ -961,7 +997,6 @@ func (response TextExample200TextResponse) VisitTextExampleResponse(w http.Respo
 
 	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(200)
-
 	_, err := w.Write([]byte(fmt.Sprint(response)))
 	return err
 }
@@ -997,16 +1032,58 @@ type UnknownExample200Videomp4Response struct {
 
 func (response UnknownExample200Videomp4Response) VisitUnknownExampleResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "video/mp4")
-	if response.ContentLength != 0 {
-		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
-	}
-	w.WriteHeader(200)
-
 	if closer, ok := response.Body.(io.ReadCloser); ok {
 		defer closer.Close()
 	}
-	_, err := io.Copy(w, response.Body)
+	writeDownloadHeaders := func() error {
+		w.Header().Set("Content-Type", "video/mp4")
+		if response.ContentLength != 0 {
+			w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+		}
+		w.WriteHeader(200)
+		return nil
+	}
+	if response.Body == nil {
+		if err := writeDownloadHeaders(); err != nil {
+			return err
+		}
+		_, err := io.Copy(w, response.Body)
+		return err
+	}
+	// Read the first useful block before mutating headers or status so a
+	// failed download can still become a clean error response.
+	buf := make([]byte, 32*1024)
+	var n int
+	var readErr error
+	emptyReads := 0
+	for {
+		n, readErr = response.Body.Read(buf)
+		if n > 0 || readErr != nil {
+			break
+		}
+		emptyReads++
+		if emptyReads >= 100 {
+			return io.ErrNoProgress
+		}
+	}
+	if n == 0 && readErr != io.EOF {
+		return readErr
+	}
+	if err := writeDownloadHeaders(); err != nil {
+		return err
+	}
+	if n > 0 {
+		if _, err := w.Write(buf[:n]); err != nil {
+			return err
+		}
+	}
+	if readErr == io.EOF {
+		return nil
+	}
+	if readErr != nil {
+		return readErr
+	}
+	_, err := io.CopyBuffer(w, response.Body, buf)
 	return err
 }
 
@@ -1043,16 +1120,58 @@ type UnspecifiedContentType200VideoResponse struct {
 
 func (response UnspecifiedContentType200VideoResponse) VisitUnspecifiedContentTypeResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", response.ContentType)
-	if response.ContentLength != 0 {
-		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
-	}
-	w.WriteHeader(200)
-
 	if closer, ok := response.Body.(io.ReadCloser); ok {
 		defer closer.Close()
 	}
-	_, err := io.Copy(w, response.Body)
+	writeDownloadHeaders := func() error {
+		w.Header().Set("Content-Type", response.ContentType)
+		if response.ContentLength != 0 {
+			w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+		}
+		w.WriteHeader(200)
+		return nil
+	}
+	if response.Body == nil {
+		if err := writeDownloadHeaders(); err != nil {
+			return err
+		}
+		_, err := io.Copy(w, response.Body)
+		return err
+	}
+	// Read the first useful block before mutating headers or status so a
+	// failed download can still become a clean error response.
+	buf := make([]byte, 32*1024)
+	var n int
+	var readErr error
+	emptyReads := 0
+	for {
+		n, readErr = response.Body.Read(buf)
+		if n > 0 || readErr != nil {
+			break
+		}
+		emptyReads++
+		if emptyReads >= 100 {
+			return io.ErrNoProgress
+		}
+	}
+	if n == 0 && readErr != io.EOF {
+		return readErr
+	}
+	if err := writeDownloadHeaders(); err != nil {
+		return err
+	}
+	if n > 0 {
+		if _, err := w.Write(buf[:n]); err != nil {
+			return err
+		}
+	}
+	if readErr == io.EOF {
+		return nil
+	}
+	if readErr != nil {
+		return readErr
+	}
+	_, err := io.CopyBuffer(w, response.Body, buf)
 	return err
 }
 
@@ -1451,6 +1570,11 @@ func (sh *strictHandler) JSONExample(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(JSONExampleResponseObject); ok {
 		if err := validResponse.VisitJSONExampleResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -1482,6 +1606,11 @@ func (sh *strictHandler) MultipartExample(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(MultipartExampleResponseObject); ok {
 		if err := validResponse.VisitMultipartExampleResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -1516,6 +1645,11 @@ func (sh *strictHandler) MultipartRelatedExample(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(MultipartRelatedExampleResponseObject); ok {
 		if err := validResponse.VisitMultipartRelatedExampleResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -1598,6 +1732,11 @@ func (sh *strictHandler) MultipleRequestAndResponseTypes(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(MultipleRequestAndResponseTypesResponseObject); ok {
 		if err := validResponse.VisitMultipleRequestAndResponseTypesResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -1622,6 +1761,11 @@ func (sh *strictHandler) NoContentHeaders(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(NoContentHeadersResponseObject); ok {
 		if err := validResponse.VisitNoContentHeadersResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -1664,6 +1808,11 @@ func (sh *strictHandler) RequiredJSONBody(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(RequiredJSONBodyResponseObject); ok {
 		if err := validResponse.VisitRequiredJSONBodyResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -1696,6 +1845,11 @@ func (sh *strictHandler) RequiredTextBody(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(RequiredTextBodyResponseObject); ok {
 		if err := validResponse.VisitRequiredTextBodyResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -1722,6 +1876,11 @@ func (sh *strictHandler) ReservedGoKeywordParameters(ctx *gin.Context, pType str
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ReservedGoKeywordParametersResponseObject); ok {
 		if err := validResponse.VisitReservedGoKeywordParametersResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -1767,6 +1926,11 @@ func (sh *strictHandler) ReusableResponses(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ReusableResponsesResponseObject); ok {
 		if err := validResponse.VisitReusableResponsesResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -1802,6 +1966,11 @@ func (sh *strictHandler) ReusableURLEncodedResponse(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ReusableURLEncodedResponseResponseObject); ok {
 		if err := validResponse.VisitReusableURLEncodedResponseResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -1849,6 +2018,11 @@ func (sh *strictHandler) SameNameParamAndBodyProperty(ctx *gin.Context, name str
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(SameNameParamAndBodyPropertyResponseObject); ok {
 		if err := validResponse.VisitSameNameParamAndBodyPropertyResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -1883,6 +2057,11 @@ func (sh *strictHandler) TextExample(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(TextExampleResponseObject); ok {
 		if err := validResponse.VisitTextExampleResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -1909,6 +2088,11 @@ func (sh *strictHandler) UnknownExample(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(UnknownExampleResponseObject); ok {
 		if err := validResponse.VisitUnknownExampleResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -1937,6 +2121,11 @@ func (sh *strictHandler) UnspecifiedContentType(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(UnspecifiedContentTypeResponseObject); ok {
 		if err := validResponse.VisitUnspecifiedContentTypeResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -1972,6 +2161,11 @@ func (sh *strictHandler) URLEncodedExample(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(URLEncodedExampleResponseObject); ok {
 		if err := validResponse.VisitURLEncodedExampleResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -2019,6 +2213,11 @@ func (sh *strictHandler) HeadersExample(ctx *gin.Context, params HeadersExampleP
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(HeadersExampleResponseObject); ok {
 		if err := validResponse.VisitHeadersExampleResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {
@@ -2064,6 +2263,11 @@ func (sh *strictHandler) UnionExample(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(UnionExampleResponseObject); ok {
 		if err := validResponse.VisitUnionExampleResponse(ctx.Writer); err != nil {
+			if ctx.Writer.Written() {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

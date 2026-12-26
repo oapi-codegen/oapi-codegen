@@ -648,7 +648,15 @@ func (sh *strictHandler) Test(ctx echo.Context) error {
 	if err != nil {
 		return err
 	} else if validResponse, ok := response.(TestResponseObject); ok {
-		return validResponse.VisitTestResponse(ctx.Response())
+		if err := validResponse.VisitTestResponse(ctx.Response()); err != nil {
+			if ctx.Response().Committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
+			return err
+		}
+		return nil
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}
@@ -679,7 +687,15 @@ func (sh *strictHandler) Upload(ctx echo.Context) error {
 	if err != nil {
 		return err
 	} else if validResponse, ok := response.(UploadResponseObject); ok {
-		return validResponse.VisitUploadResponse(ctx.Response())
+		if err := validResponse.VisitUploadResponse(ctx.Response()); err != nil {
+			if ctx.Response().Committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
+			return err
+		}
+		return nil
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}

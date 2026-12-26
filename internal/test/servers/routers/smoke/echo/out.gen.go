@@ -265,7 +265,15 @@ func (sh *strictHandler) GetGetMultibody(ctx echo.Context) error {
 	if err != nil {
 		return err
 	} else if validResponse, ok := response.(GetGetMultibodyResponseObject); ok {
-		return validResponse.VisitGetGetMultibodyResponse(ctx.Response())
+		if err := validResponse.VisitGetGetMultibodyResponse(ctx.Response()); err != nil {
+			if ctx.Response().Committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
+			return err
+		}
+		return nil
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}
@@ -288,7 +296,15 @@ func (sh *strictHandler) GetObject(ctx echo.Context) error {
 	if err != nil {
 		return err
 	} else if validResponse, ok := response.(GetObjectResponseObject); ok {
-		return validResponse.VisitGetObjectResponse(ctx.Response())
+		if err := validResponse.VisitGetObjectResponse(ctx.Response()); err != nil {
+			if ctx.Response().Committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
+			return err
+		}
+		return nil
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}
@@ -366,7 +382,15 @@ func (sh *strictHandler) PostPostMultibody(ctx echo.Context) error {
 	if err != nil {
 		return err
 	} else if validResponse, ok := response.(PostPostMultibodyResponseObject); ok {
-		return validResponse.VisitPostPostMultibodyResponse(ctx.Response())
+		if err := validResponse.VisitPostPostMultibodyResponse(ctx.Response()); err != nil {
+			if ctx.Response().Committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
+			return err
+		}
+		return nil
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}
@@ -415,7 +439,15 @@ func (sh *strictHandler) PostPostObject(ctx echo.Context) error {
 	if err != nil {
 		return err
 	} else if validResponse, ok := response.(PostPostObjectResponseObject); ok {
-		return validResponse.VisitPostPostObjectResponse(ctx.Response())
+		if err := validResponse.VisitPostPostObjectResponse(ctx.Response()); err != nil {
+			if ctx.Response().Committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
+			return err
+		}
+		return nil
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}

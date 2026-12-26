@@ -189,38 +189,86 @@ type GetStream200ApplicationjsonlResponse struct {
 
 func (response GetStream200ApplicationjsonlResponse) VisitGetStreamResponse(w http.ResponseWriter) error {
 
-	w.Header().Set("Content-Type", "application/jsonl")
-	if response.ContentLength != 0 {
-		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
-	}
-	w.WriteHeader(200)
-
 	if closer, ok := response.Body.(io.ReadCloser); ok {
 		defer closer.Close()
 	}
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		// If w doesn't support flushing, fall back to io.Copy.
+	writeDownloadHeaders := func() error {
+		w.Header().Set("Content-Type", "application/jsonl")
+		if response.ContentLength != 0 {
+			w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+		}
+		w.WriteHeader(200)
+		return nil
+	}
+	if response.Body == nil {
+		if err := writeDownloadHeaders(); err != nil {
+			return err
+		}
 		_, err := io.Copy(w, response.Body)
 		return err
 	}
-	// text/event-stream messages are typically small; use a
-	// modest buffer and flush after each chunk so clients see
-	// events immediately instead of waiting on OS buffering.
-	buf := make([]byte, 4096)
+	// Read the first useful block before mutating headers or status so a
+	// failed download can still become a clean error response.
+	buf := make([]byte, 32*1024)
+	var n int
+	var readErr error
+	emptyReads := 0
 	for {
-		n, err := response.Body.Read(buf)
+		n, readErr = response.Body.Read(buf)
+		if n > 0 || readErr != nil {
+			break
+		}
+		emptyReads++
+		if emptyReads >= 100 {
+			return io.ErrNoProgress
+		}
+	}
+	if n == 0 && readErr != io.EOF {
+		return readErr
+	}
+	if err := writeDownloadHeaders(); err != nil {
+		return err
+	}
+	if n > 0 {
+		if _, err := w.Write(buf[:n]); err != nil {
+			return err
+		}
+	}
+	if readErr == io.EOF {
+		return nil
+	}
+	if readErr != nil {
+		return readErr
+	}
+	flusher, ok := w.(http.Flusher)
+	if n > 0 && ok {
+		flusher.Flush()
+	}
+	if !ok {
+		_, err := io.CopyBuffer(w, response.Body, buf)
+		return err
+	}
+	emptyReads = 0
+	for {
+		n, readErr = response.Body.Read(buf)
 		if n > 0 {
+			emptyReads = 0
 			if _, writeErr := w.Write(buf[:n]); writeErr != nil {
 				return writeErr
 			}
 			flusher.Flush()
+		} else if readErr == nil {
+			emptyReads++
+			if emptyReads >= 100 {
+				return io.ErrNoProgress
+			}
+			continue
 		}
-		if err != nil {
-			if err == io.EOF {
+		if readErr != nil {
+			if readErr == io.EOF {
 				return nil
 			}
-			return err
+			return readErr
 		}
 	}
 }
@@ -274,6 +322,51 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// strictResponseWriter records whether the response has been committed.
+type strictResponseWriter struct {
+	http.ResponseWriter
+	committed bool
+}
+
+func (w *strictResponseWriter) WriteHeader(statusCode int) {
+	// Informational 1xx responses other than 101 Switching Protocols do not
+	// commit net/http, so a later error can still become a 500.
+	if statusCode < 100 || statusCode >= 200 || statusCode == http.StatusSwitchingProtocols {
+		w.committed = true
+	}
+	w.ResponseWriter.WriteHeader(statusCode)
+}
+
+func (w *strictResponseWriter) Write(b []byte) (int, error) {
+	w.committed = true
+	return w.ResponseWriter.Write(b)
+}
+
+func (w *strictResponseWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+func (w *strictResponseWriter) Flush() {
+	_ = w.FlushError()
+}
+
+func (w *strictResponseWriter) FlushError() error {
+	var err error
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	} else if f, ok := w.ResponseWriter.(interface{ FlushError() error }); ok {
+		err = f.FlushError()
+	} else {
+		// Use the inner writer so this method is not selected again.
+		err = http.NewResponseController(w.ResponseWriter).Flush()
+	}
+	if err == nil {
+		// A successful flush writes headers when needed, which commits the response.
+		w.committed = true
+	}
+	return err
+}
+
 // GetStream operation middleware
 func (sh *strictHandler) GetStream(w http.ResponseWriter, r *http.Request) {
 	var request GetStreamRequestObject
@@ -290,7 +383,13 @@ func (sh *strictHandler) GetStream(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetStreamResponseObject); ok {
-		if err := validResponse.VisitGetStreamResponse(w); err != nil {
+		rw := &strictResponseWriter{ResponseWriter: w}
+		if err := validResponse.VisitGetStreamResponse(rw); err != nil {
+			if rw.committed {
+				// net/http recovers ErrAbortHandler and closes the connection
+				// without logging, so the client sees a truncated body.
+				panic(http.ErrAbortHandler)
+			}
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

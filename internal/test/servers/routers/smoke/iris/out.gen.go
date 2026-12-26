@@ -123,18 +123,18 @@ type GetGetMultibodyResponseObject interface {
 type GetGetMultibody200ApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsResponse string
 
 func (response GetGetMultibody200ApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsResponse) VisitGetGetMultibodyResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"")
 	ctx.StatusCode(200)
-
 	return ctx.JSON(&response)
 }
 
 type GetGetMultibody200ApplicationLdPlusJSONProfilehttpswwwW3Orgnsactivitystreams2Response string
 
 func (response GetGetMultibody200ApplicationLdPlusJSONProfilehttpswwwW3Orgnsactivitystreams2Response) VisitGetGetMultibodyResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams2\"")
 	ctx.StatusCode(200)
-
 	return ctx.JSON(&response)
 }
 
@@ -148,9 +148,9 @@ type GetObjectResponseObject interface {
 type GetObject200ApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsResponse string
 
 func (response GetObject200ApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsResponse) VisitGetObjectResponse(ctx iris.Context) error {
+
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"")
 	ctx.StatusCode(200)
-
 	return ctx.JSON(&response)
 }
 
@@ -220,8 +220,14 @@ func (sh *strictHandler) GetGetMultibody(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetGetMultibodyResponseObject); ok {
 		if err := validResponse.VisitGetGetMultibodyResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -247,8 +253,14 @@ func (sh *strictHandler) GetObject(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(GetObjectResponseObject); ok {
 		if err := validResponse.VisitGetObjectResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -321,8 +333,14 @@ func (sh *strictHandler) PostPostMultibody(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(PostPostMultibodyResponseObject); ok {
 		if err := validResponse.VisitPostPostMultibodyResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
@@ -369,8 +387,14 @@ func (sh *strictHandler) PostPostObject(ctx iris.Context) {
 		return
 	} else if validResponse, ok := response.(PostPostObjectResponseObject); ok {
 		if err := validResponse.VisitPostPostObjectResponse(ctx); err != nil {
-			ctx.StopWithError(http.StatusInternalServerError, err)
-			return
+			// Iris keeps Written at NoWritten (-1) until the first Write.
+			if ctx.ResponseWriter().Written() < 0 {
+				ctx.StopWithError(http.StatusInternalServerError, err)
+				return
+			}
+			// net/http recovers ErrAbortHandler and closes the connection
+			// without logging, so the client sees a truncated body.
+			panic(http.ErrAbortHandler)
 		}
 	} else if response != nil {
 		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))

@@ -513,9 +513,9 @@ type TestResponseObject interface {
 type Test200JSONResponse Test
 
 func (response Test200JSONResponse) VisitTestResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of Test, so marshal it as Test,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Test
@@ -536,9 +536,9 @@ func (response Test200JSONResponse) VisitTestResponse(ctx *fiber.Ctx) error {
 type Test200ApplicationJSONProfileBarResponse Test
 
 func (response Test200ApplicationJSONProfileBarResponse) VisitTestResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json; profile=\"Bar\"")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of Test, so marshal it as Test,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Test
@@ -559,9 +559,9 @@ func (response Test200ApplicationJSONProfileBarResponse) VisitTestResponse(ctx *
 type Test200ApplicationJSONProfileFooResponse Test
 
 func (response Test200ApplicationJSONProfileFooResponse) VisitTestResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json; profile=\"Foo\"")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of Test, so marshal it as Test,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Test

@@ -557,9 +557,9 @@ type JSONExampleResponseObject interface {
 type JSONExample200JSONResponse Example
 
 func (response JSONExample200JSONResponse) VisitJSONExampleResponse(ctx fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of Example, so marshal it as Example,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Example
@@ -605,9 +605,9 @@ type MultipartExample200MultipartResponse func(writer *multipart.Writer) error
 
 func (response MultipartExample200MultipartResponse) VisitMultipartExampleResponse(ctx fiber.Ctx) error {
 	writer := multipart.NewWriter(ctx.Response().BodyWriter())
+
 	ctx.Response().Header.Set("Content-Type", writer.FormDataContentType())
 	ctx.Status(200)
-
 	defer writer.Close()
 	return response(writer)
 }
@@ -640,9 +640,9 @@ type MultipartRelatedExample200MultipartResponse func(writer *multipart.Writer) 
 
 func (response MultipartRelatedExample200MultipartResponse) VisitMultipartRelatedExampleResponse(ctx fiber.Ctx) error {
 	writer := multipart.NewWriter(ctx.Response().BodyWriter())
+
 	ctx.Response().Header.Set("Content-Type", mime.FormatMediaType("multipart/related", map[string]string{"boundary": writer.Boundary()}))
 	ctx.Status(200)
-
 	defer writer.Close()
 	return response(writer)
 }
@@ -678,9 +678,9 @@ type MultipleRequestAndResponseTypesResponseObject interface {
 type MultipleRequestAndResponseTypes200JSONResponse Example
 
 func (response MultipleRequestAndResponseTypes200JSONResponse) VisitMultipleRequestAndResponseTypesResponse(ctx fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of Example, so marshal it as Example,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Example
@@ -701,9 +701,9 @@ func (response MultipleRequestAndResponseTypes200JSONResponse) VisitMultipleRequ
 type MultipleRequestAndResponseTypes200FormdataResponse Example
 
 func (response MultipleRequestAndResponseTypes200FormdataResponse) VisitMultipleRequestAndResponseTypesResponse(ctx fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	ctx.Status(200)
-
 	if form, err := runtime.MarshalForm(response, nil); err != nil {
 		return err
 	} else {
@@ -718,16 +718,60 @@ type MultipleRequestAndResponseTypes200ImagepngResponse struct {
 }
 
 func (response MultipleRequestAndResponseTypes200ImagepngResponse) VisitMultipleRequestAndResponseTypesResponse(ctx fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "image/png")
-	if response.ContentLength != 0 {
-		ctx.Response().Header.Set("Content-Length", fmt.Sprint(response.ContentLength))
-	}
-	ctx.Status(200)
 
-	if closer, ok := response.Body.(io.ReadCloser); ok {
-		defer closer.Close()
+	writeDownloadHeaders := func() error {
+		ctx.Response().Header.Set("Content-Type", "image/png")
+		if response.ContentLength != 0 {
+			ctx.Response().Header.Set("Content-Length", fmt.Sprint(response.ContentLength))
+		}
+		ctx.Status(200)
+		return nil
 	}
-	_, err := io.Copy(ctx.Response().BodyWriter(), response.Body)
+	closeReader := func() {
+		if closer, ok := response.Body.(io.ReadCloser); ok {
+			_ = closer.Close()
+		}
+	}
+	defer closeReader()
+	if response.Body == nil {
+		if err := writeDownloadHeaders(); err != nil {
+			return err
+		}
+		_, err := io.Copy(ctx.Response().BodyWriter(), response.Body)
+		return err
+	}
+	buf := make([]byte, 32*1024)
+	var n int
+	var readErr error
+	emptyReads := 0
+	for {
+		n, readErr = response.Body.Read(buf)
+		if n > 0 || readErr != nil {
+			break
+		}
+		emptyReads++
+		if emptyReads >= 100 {
+			return io.ErrNoProgress
+		}
+	}
+	if n == 0 && readErr != io.EOF {
+		return readErr
+	}
+	if err := writeDownloadHeaders(); err != nil {
+		return err
+	}
+	if n > 0 {
+		if _, err := ctx.Response().BodyWriter().Write(buf[:n]); err != nil {
+			return err
+		}
+	}
+	if readErr == io.EOF {
+		return nil
+	}
+	if readErr != nil {
+		return readErr
+	}
+	_, err := io.CopyBuffer(ctx.Response().BodyWriter(), response.Body, buf)
 	return err
 }
 
@@ -735,9 +779,9 @@ type MultipleRequestAndResponseTypes200MultipartResponse func(writer *multipart.
 
 func (response MultipleRequestAndResponseTypes200MultipartResponse) VisitMultipleRequestAndResponseTypesResponse(ctx fiber.Ctx) error {
 	writer := multipart.NewWriter(ctx.Response().BodyWriter())
+
 	ctx.Response().Header.Set("Content-Type", writer.FormDataContentType())
 	ctx.Status(200)
-
 	defer writer.Close()
 	return response(writer)
 }
@@ -745,9 +789,9 @@ func (response MultipleRequestAndResponseTypes200MultipartResponse) VisitMultipl
 type MultipleRequestAndResponseTypes200TextResponse string
 
 func (response MultipleRequestAndResponseTypes200TextResponse) VisitMultipleRequestAndResponseTypesResponse(ctx fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "text/plain")
 	ctx.Status(200)
-
 	_, err := ctx.WriteString(fmt.Sprint(response))
 	return err
 }
@@ -809,9 +853,9 @@ type RequiredJSONBodyResponseObject interface {
 type RequiredJSONBody200JSONResponse Example
 
 func (response RequiredJSONBody200JSONResponse) VisitRequiredJSONBodyResponse(ctx fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of Example, so marshal it as Example,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Example
@@ -856,9 +900,9 @@ type RequiredTextBodyResponseObject interface {
 type RequiredTextBody200TextResponse string
 
 func (response RequiredTextBody200TextResponse) VisitRequiredTextBodyResponse(ctx fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "text/plain")
 	ctx.Status(200)
-
 	_, err := ctx.WriteString(fmt.Sprint(response))
 	return err
 }
@@ -890,9 +934,9 @@ type ReservedGoKeywordParametersResponseObject interface {
 type ReservedGoKeywordParameters200TextResponse string
 
 func (response ReservedGoKeywordParameters200TextResponse) VisitReservedGoKeywordParametersResponse(ctx fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "text/plain")
 	ctx.Status(200)
-
 	_, err := ctx.WriteString(fmt.Sprint(response))
 	return err
 }
@@ -908,6 +952,7 @@ type ReusableResponsesResponseObject interface {
 type ReusableResponses200JSONResponse struct{ ReusableresponseJSONResponse }
 
 func (response ReusableResponses200JSONResponse) VisitReusableResponsesResponse(ctx fiber.Ctx) error {
+
 	{
 		v, err := runtime.StyleParamWithOptions("simple", false, "header1", response.Headers.Header1, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 		if err != nil {
@@ -924,7 +969,6 @@ func (response ReusableResponses200JSONResponse) VisitReusableResponsesResponse(
 	}
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	return ctx.JSON(&response.Body)
 }
 
@@ -957,9 +1001,9 @@ type ReusableURLEncodedResponse200FormdataResponse struct {
 }
 
 func (response ReusableURLEncodedResponse200FormdataResponse) VisitReusableURLEncodedResponseResponse(ctx fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	ctx.Status(200)
-
 	if form, err := runtime.MarshalForm(response.ReusableurlencodedresponseFormdataResponse, nil); err != nil {
 		return err
 	} else {
@@ -996,9 +1040,9 @@ type SameNameParamAndBodyPropertyResponseObject interface {
 type SameNameParamAndBodyProperty200JSONResponse SameName
 
 func (response SameNameParamAndBodyProperty200JSONResponse) VisitSameNameParamAndBodyPropertyResponse(ctx fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of SameName, so marshal it as SameName,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted SameName
@@ -1027,9 +1071,9 @@ type TextExampleResponseObject interface {
 type TextExample200TextResponse string
 
 func (response TextExample200TextResponse) VisitTextExampleResponse(ctx fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "text/plain")
 	ctx.Status(200)
-
 	_, err := ctx.WriteString(fmt.Sprint(response))
 	return err
 }
@@ -1064,16 +1108,60 @@ type UnknownExample200Videomp4Response struct {
 }
 
 func (response UnknownExample200Videomp4Response) VisitUnknownExampleResponse(ctx fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "video/mp4")
-	if response.ContentLength != 0 {
-		ctx.Response().Header.Set("Content-Length", fmt.Sprint(response.ContentLength))
-	}
-	ctx.Status(200)
 
-	if closer, ok := response.Body.(io.ReadCloser); ok {
-		defer closer.Close()
+	writeDownloadHeaders := func() error {
+		ctx.Response().Header.Set("Content-Type", "video/mp4")
+		if response.ContentLength != 0 {
+			ctx.Response().Header.Set("Content-Length", fmt.Sprint(response.ContentLength))
+		}
+		ctx.Status(200)
+		return nil
 	}
-	_, err := io.Copy(ctx.Response().BodyWriter(), response.Body)
+	closeReader := func() {
+		if closer, ok := response.Body.(io.ReadCloser); ok {
+			_ = closer.Close()
+		}
+	}
+	defer closeReader()
+	if response.Body == nil {
+		if err := writeDownloadHeaders(); err != nil {
+			return err
+		}
+		_, err := io.Copy(ctx.Response().BodyWriter(), response.Body)
+		return err
+	}
+	buf := make([]byte, 32*1024)
+	var n int
+	var readErr error
+	emptyReads := 0
+	for {
+		n, readErr = response.Body.Read(buf)
+		if n > 0 || readErr != nil {
+			break
+		}
+		emptyReads++
+		if emptyReads >= 100 {
+			return io.ErrNoProgress
+		}
+	}
+	if n == 0 && readErr != io.EOF {
+		return readErr
+	}
+	if err := writeDownloadHeaders(); err != nil {
+		return err
+	}
+	if n > 0 {
+		if _, err := ctx.Response().BodyWriter().Write(buf[:n]); err != nil {
+			return err
+		}
+	}
+	if readErr == io.EOF {
+		return nil
+	}
+	if readErr != nil {
+		return readErr
+	}
+	_, err := io.CopyBuffer(ctx.Response().BodyWriter(), response.Body, buf)
 	return err
 }
 
@@ -1109,16 +1197,60 @@ type UnspecifiedContentType200VideoResponse struct {
 }
 
 func (response UnspecifiedContentType200VideoResponse) VisitUnspecifiedContentTypeResponse(ctx fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", response.ContentType)
-	if response.ContentLength != 0 {
-		ctx.Response().Header.Set("Content-Length", fmt.Sprint(response.ContentLength))
-	}
-	ctx.Status(200)
 
-	if closer, ok := response.Body.(io.ReadCloser); ok {
-		defer closer.Close()
+	writeDownloadHeaders := func() error {
+		ctx.Response().Header.Set("Content-Type", response.ContentType)
+		if response.ContentLength != 0 {
+			ctx.Response().Header.Set("Content-Length", fmt.Sprint(response.ContentLength))
+		}
+		ctx.Status(200)
+		return nil
 	}
-	_, err := io.Copy(ctx.Response().BodyWriter(), response.Body)
+	closeReader := func() {
+		if closer, ok := response.Body.(io.ReadCloser); ok {
+			_ = closer.Close()
+		}
+	}
+	defer closeReader()
+	if response.Body == nil {
+		if err := writeDownloadHeaders(); err != nil {
+			return err
+		}
+		_, err := io.Copy(ctx.Response().BodyWriter(), response.Body)
+		return err
+	}
+	buf := make([]byte, 32*1024)
+	var n int
+	var readErr error
+	emptyReads := 0
+	for {
+		n, readErr = response.Body.Read(buf)
+		if n > 0 || readErr != nil {
+			break
+		}
+		emptyReads++
+		if emptyReads >= 100 {
+			return io.ErrNoProgress
+		}
+	}
+	if n == 0 && readErr != io.EOF {
+		return readErr
+	}
+	if err := writeDownloadHeaders(); err != nil {
+		return err
+	}
+	if n > 0 {
+		if _, err := ctx.Response().BodyWriter().Write(buf[:n]); err != nil {
+			return err
+		}
+	}
+	if readErr == io.EOF {
+		return nil
+	}
+	if readErr != nil {
+		return readErr
+	}
+	_, err := io.CopyBuffer(ctx.Response().BodyWriter(), response.Body, buf)
 	return err
 }
 
@@ -1165,9 +1297,9 @@ type URLEncodedExampleResponseObject interface {
 type URLEncodedExample200FormdataResponse Example
 
 func (response URLEncodedExample200FormdataResponse) VisitURLEncodedExampleResponse(ctx fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	ctx.Status(200)
-
 	if form, err := runtime.MarshalForm(response, nil); err != nil {
 		return err
 	} else {
@@ -1214,6 +1346,7 @@ type HeadersExample200JSONResponse struct {
 }
 
 func (response HeadersExample200JSONResponse) VisitHeadersExampleResponse(ctx fiber.Ctx) error {
+
 	{
 		v, err := runtime.StyleParamWithOptions("simple", false, "header1", response.Headers.Header1, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 		if err != nil {
@@ -1248,7 +1381,6 @@ func (response HeadersExample200JSONResponse) VisitHeadersExampleResponse(ctx fi
 	}
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	return ctx.JSON(&response.Body)
 }
 
@@ -1287,6 +1419,7 @@ type UnionExample200ApplicationAlternativePlusJSONResponse struct {
 }
 
 func (response UnionExample200ApplicationAlternativePlusJSONResponse) VisitUnionExampleResponse(ctx fiber.Ctx) error {
+
 	{
 		v, err := runtime.StyleParamWithOptions("simple", false, "header1", response.Headers.Header1, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 		if err != nil {
@@ -1303,7 +1436,6 @@ func (response UnionExample200ApplicationAlternativePlusJSONResponse) VisitUnion
 	}
 	ctx.Response().Header.Set("Content-Type", "application/alternative+json")
 	ctx.Status(200)
-
 	return ctx.JSON(&response.Body)
 }
 
@@ -1313,6 +1445,7 @@ type UnionExample200JSONResponse struct {
 }
 
 func (response UnionExample200JSONResponse) VisitUnionExampleResponse(ctx fiber.Ctx) error {
+
 	{
 		v, err := runtime.StyleParamWithOptions("simple", false, "header1", response.Headers.Header1, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 		if err != nil {
@@ -1329,7 +1462,6 @@ func (response UnionExample200JSONResponse) VisitUnionExampleResponse(ctx fiber.
 	}
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	return ctx.JSON(&response.Body)
 }
 

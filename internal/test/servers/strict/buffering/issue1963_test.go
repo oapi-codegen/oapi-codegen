@@ -26,7 +26,7 @@ import (
 // was already written.
 //
 // The fix: JSON responses are buffered via bytes.Buffer before headers are sent.
-// Non-JSON responses retain the original headers-first ordering.
+// Binary and streaming responses delay download headers until the first useful body read.
 
 // TestJsonEndpoint_Success verifies JSON responses buffer the body and set
 // Content-Type and status code correctly.
@@ -167,6 +167,10 @@ func (s *errorServer) MultipartEndpoint(_ context.Context, _ MultipartEndpointRe
 }
 
 func (s *errorServer) BinaryEndpoint(_ context.Context, _ BinaryEndpointRequestObject) (BinaryEndpointResponseObject, error) {
+	return nil, fmt.Errorf("not implemented")
+}
+
+func (s *errorServer) StreamEndpoint(_ context.Context, _ StreamEndpointRequestObject) (StreamEndpointResponseObject, error) {
 	return nil, fmt.Errorf("not implemented")
 }
 

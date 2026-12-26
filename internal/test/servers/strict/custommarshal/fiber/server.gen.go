@@ -586,9 +586,9 @@ type GetDateResponseObject interface {
 type GetDate200JSONResponse openapi_types.Date
 
 func (response GetDate200JSONResponse) VisitGetDateResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted openapi_types.Date
@@ -619,9 +619,9 @@ type GetDefaultTimedefaultJSONResponse struct {
 }
 
 func (response GetDefaultTimedefaultJSONResponse) VisitGetDefaultTimeResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(response.StatusCode)
-
 	return ctx.JSON(&response.Body)
 }
 
@@ -635,9 +635,9 @@ type GetEventResponseObject interface {
 type GetEvent200JSONResponse EventResponse
 
 func (response GetEvent200JSONResponse) VisitGetEventResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of EventResponse, so marshal it as EventResponse,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted EventResponse
@@ -667,9 +667,9 @@ type GetExtCustom200JSONResponse struct {
 }
 
 func (response GetExtCustom200JSONResponse) VisitGetExtCustomResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of types.CustomEvent, so marshal it as types.CustomEvent,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted types.CustomEvent
@@ -697,9 +697,9 @@ type GetExtLocalResponseObject interface {
 type GetExtLocal200JSONResponse struct{ externalRef0.LocalJSONResponse }
 
 func (response GetExtLocal200JSONResponse) VisitGetExtLocalResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	return ctx.JSON(&response.LocalJSONResponse)
 }
 
@@ -713,9 +713,9 @@ type GetExtUnResponseObject interface {
 type GetExtUn200JSONResponse struct{ externalRef0.UnJSONResponse }
 
 func (response GetExtUn200JSONResponse) VisitGetExtUnResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	return ctx.JSON(&response.UnJSONResponse)
 }
 
@@ -729,9 +729,9 @@ type GetExtWhenResponseObject interface {
 type GetExtWhen200JSONResponse struct{ externalRef0.WhenJSONResponse }
 
 func (response GetExtWhen200JSONResponse) VisitGetExtWhenResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted time.Time
@@ -759,9 +759,9 @@ type GetGenericResponseObject interface {
 type GetGeneric200JSONResponse types.Box[string]
 
 func (response GetGeneric200JSONResponse) VisitGetGenericResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of types.Box[string], so marshal it as types.Box[string],
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted types.Box[string]
@@ -796,6 +796,7 @@ type GetHeadersTime200JSONResponse struct {
 }
 
 func (response GetHeadersTime200JSONResponse) VisitGetHeadersTimeResponse(ctx *fiber.Ctx) error {
+
 	if response.Headers.XTrace != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "X-Trace", *response.Headers.XTrace, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -807,7 +808,6 @@ func (response GetHeadersTime200JSONResponse) VisitGetHeadersTimeResponse(ctx *f
 	}
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	return ctx.JSON(&response.Body)
 }
 
@@ -821,9 +821,9 @@ type GetLocalWhenResponseObject interface {
 type GetLocalWhen200JSONResponse struct{ WhenJSONResponse }
 
 func (response GetLocalWhen200JSONResponse) VisitGetLocalWhenResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted time.Time
@@ -853,9 +853,9 @@ type GetObject200JSONResponse struct {
 }
 
 func (response GetObject200JSONResponse) VisitGetObjectResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	return ctx.JSON(&response)
 }
 
@@ -869,9 +869,9 @@ type GetOverriddenJSONResponseObject interface {
 type GetOverriddenJSON200JSONResponse time.Time
 
 func (response GetOverriddenJSON200JSONResponse) VisitGetOverriddenJSONResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted time.Time
@@ -899,9 +899,9 @@ type GetOverriddenModelResponseObject interface {
 type GetOverriddenModel200JSONResponse Dog
 
 func (response GetOverriddenModel200JSONResponse) VisitGetOverriddenModelResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of Dog, so marshal it as Dog,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Dog
@@ -929,9 +929,9 @@ type GetOverriddenTextResponseObject interface {
 type GetOverriddenText200JSONResponse time.Time
 
 func (response GetOverriddenText200JSONResponse) VisitGetOverriddenTextResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted time.Time
@@ -959,9 +959,9 @@ type GetPetResponseObject interface {
 type GetPet200JSONResponse Pet
 
 func (response GetPet200JSONResponse) VisitGetPetResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of Pet, so marshal it as Pet,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Pet
@@ -989,9 +989,9 @@ type GetProblemResponseObject interface {
 type GetProblem200JSONResponse openapi_types.Date
 
 func (response GetProblem200JSONResponse) VisitGetProblemResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted openapi_types.Date
@@ -1012,9 +1012,9 @@ func (response GetProblem200JSONResponse) VisitGetProblemResponse(ctx *fiber.Ctx
 type GetProblem200ApplicationProblemPlusJSONResponse openapi_types.Date
 
 func (response GetProblem200ApplicationProblemPlusJSONResponse) VisitGetProblemResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/problem+json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted openapi_types.Date
@@ -1042,9 +1042,9 @@ type GetPtrEventResponseObject interface {
 type GetPtrEvent200JSONResponse types.PtrEvent
 
 func (response GetPtrEvent200JSONResponse) VisitGetPtrEventResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of types.PtrEvent, so marshal it as types.PtrEvent,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted types.PtrEvent
@@ -1072,9 +1072,9 @@ type GetRawResponseObject interface {
 type GetRaw200JSONResponse json.RawMessage
 
 func (response GetRaw200JSONResponse) VisitGetRawResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of json.RawMessage, so marshal it as json.RawMessage,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted json.RawMessage
@@ -1102,9 +1102,9 @@ type GetRefDayResponseObject interface {
 type GetRefDay200JSONResponse Day
 
 func (response GetRefDay200JSONResponse) VisitGetRefDayResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of Day, so marshal it as Day,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Day
@@ -1132,9 +1132,9 @@ type GetTimeResponseObject interface {
 type GetTime200JSONResponse time.Time
 
 func (response GetTime200JSONResponse) VisitGetTimeResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted time.Time
@@ -1162,9 +1162,9 @@ type GetUUIDResponseObject interface {
 type GetUUID200JSONResponse openapi_types.UUID
 
 func (response GetUUID200JSONResponse) VisitGetUUIDResponse(ctx *fiber.Ctx) error {
+
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
-
 	// The response type doesn't have the methods of openapi_types.UUID, so marshal it as openapi_types.UUID,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted openapi_types.UUID
