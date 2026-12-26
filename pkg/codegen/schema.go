@@ -2398,6 +2398,12 @@ func paramToGoType(param *openapi3.Parameter, path []string) (Schema, error) {
 	if isPassThroughParameter(param) {
 		return passThroughParamSchema(param), nil
 	}
+	if globalState.options.Compatibility.OldParamTypeMapping {
+		// Only application/json itself used to be typed by its schema.
+		if _, found := param.Content["application/json"]; !found {
+			return passThroughParamSchema(param), nil
+		}
+	}
 	for _, mt := range param.Content {
 		// For json, we go through the standard schema mechanism
 		return GenerateGoSchema(mt.Schema, path)
