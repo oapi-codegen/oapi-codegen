@@ -8,6 +8,7 @@ package responsescomponentinlineunion
 import (
 	"bytes"
 	"context"
+	"encoding"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -865,7 +866,21 @@ type ListThings404JSONResponse struct{ NotFoundJSONResponse }
 func (response ListThings404JSONResponse) VisitListThingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+	// The response type doesn't have the methods of Error, so marshal it as Error,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Error
+	var body any = (*Error)(&response.NotFoundJSONResponse)
+	switch any(&response.NotFoundJSONResponse).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response.NotFoundJSONResponse
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response.NotFoundJSONResponse
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")

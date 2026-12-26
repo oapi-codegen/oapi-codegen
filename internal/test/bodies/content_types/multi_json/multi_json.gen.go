@@ -7,7 +7,9 @@ import (
 	"bytes"
 	"compress/flate"
 	"context"
+	"encoding"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -600,7 +602,21 @@ type Test200ApplicationBarPlusJSONResponse Bar
 func (response Test200ApplicationBarPlusJSONResponse) VisitTestResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	// The response type doesn't have the methods of Bar, so marshal it as Bar,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Bar
+	var body any = (*Bar)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/bar+json")
@@ -614,7 +630,21 @@ type Test200ApplicationFooPlusJSONResponse Foo
 func (response Test200ApplicationFooPlusJSONResponse) VisitTestResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	// The response type doesn't have the methods of Foo, so marshal it as Foo,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Foo
+	var body any = (*Foo)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/foo+json")
@@ -630,7 +660,21 @@ type Test201ApplicationBarPlusJSONResponse struct {
 func (response Test201ApplicationBarPlusJSONResponse) VisitTestResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.BazApplicationBarPlusJSONResponse); err != nil {
+	// The response type doesn't have the methods of Bar, so marshal it as Bar,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Bar
+	var body any = (*Bar)(&response.BazApplicationBarPlusJSONResponse)
+	switch any(&response.BazApplicationBarPlusJSONResponse).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response.BazApplicationBarPlusJSONResponse
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response.BazApplicationBarPlusJSONResponse
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/bar+json")
@@ -646,7 +690,21 @@ type Test201ApplicationFooPlusJSONResponse struct {
 func (response Test201ApplicationFooPlusJSONResponse) VisitTestResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.BazApplicationFooPlusJSONResponse); err != nil {
+	// The response type doesn't have the methods of Foo, so marshal it as Foo,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Foo
+	var body any = (*Foo)(&response.BazApplicationFooPlusJSONResponse)
+	switch any(&response.BazApplicationFooPlusJSONResponse).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response.BazApplicationFooPlusJSONResponse
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response.BazApplicationFooPlusJSONResponse
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/foo+json")

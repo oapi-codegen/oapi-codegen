@@ -100,7 +100,7 @@ func {{$opid}}{{$.Prefix}}Handler(si {{$.Prefix}}ReceiverInterface, errHandler f
             params.{{.GoName}} = {{if .HasOptionalPointer}}&{{end}}{{.GoName}}
             {{end}}
         }{{if .Required}} else {
-            err := fmt.Errorf("Header parameter {{.ParamName}} is required, but not found")
+            err := fmt.Errorf("header parameter {{.ParamName}} is required, but not found")
             errHandler(w, r, &RequiredHeaderError{ParamName: "{{.ParamName}}", Err: err})
             return
         }{{end}}

@@ -6,6 +6,8 @@ package spec_other
 import (
 	"bytes"
 	"context"
+	"encoding"
+	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -333,7 +335,21 @@ type GetOtherExample407JSONResponse uuid.UUID
 func (response GetOtherExample407JSONResponse) VisitGetOtherExampleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	// The response type doesn't have the methods of uuid.UUID, so marshal it as uuid.UUID,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted uuid.UUID
+	var body any = (*uuid.UUID)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -347,7 +363,21 @@ type GetOtherExample408JSONResponse support.GenericResponse[string]
 func (response GetOtherExample408JSONResponse) VisitGetOtherExampleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	// The response type doesn't have the methods of support.GenericResponse[string], so marshal it as support.GenericResponse[string],
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted support.GenericResponse[string]
+	var body any = (*support.GenericResponse[string])(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")

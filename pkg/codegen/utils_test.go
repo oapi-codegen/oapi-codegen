@@ -505,19 +505,19 @@ func TestSortParamsByPath(t *testing.T) {
 
 	t.Run("reorders params to match path order", func(t *testing.T) {
 		params := []ParameterDefinition{
-			{ParamName: "b", In: "path", Spec: &openapi3.Parameter{Name: "b", Schema: &openapi3.SchemaRef{Value: strSchema}}},
-			{ParamName: "a", In: "path", Spec: &openapi3.Parameter{Name: "a", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "b", In: "path", Spec: &openapi3.Parameter{Name: "b", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "a", In: "path", Spec: &openapi3.Parameter{Name: "a", Schema: &openapi3.SchemaRef{Value: strSchema}}},
 		}
 		sorted, err := SortParamsByPath("/foo/{a}/bar/{b}", params)
 		require.NoError(t, err)
 		require.Len(t, sorted, 2)
-		assert.Equal(t, "a", sorted[0].ParamName)
-		assert.Equal(t, "b", sorted[1].ParamName)
+		assert.Equal(t, "a", sorted[0].SpecName)
+		assert.Equal(t, "b", sorted[1].SpecName)
 	})
 
 	t.Run("errors on missing parameter", func(t *testing.T) {
 		params := []ParameterDefinition{
-			{ParamName: "a", In: "path", Spec: &openapi3.Parameter{Name: "a", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "a", In: "path", Spec: &openapi3.Parameter{Name: "a", Schema: &openapi3.SchemaRef{Value: strSchema}}},
 		}
 		_, err := SortParamsByPath("/foo/{a}/bar/{b}", params)
 		assert.Error(t, err)
@@ -527,18 +527,18 @@ func TestSortParamsByPath(t *testing.T) {
 		// This is the Keycloak-style path where {client-uuid} appears twice.
 		// The spec only declares 3 unique parameters.
 		params := []ParameterDefinition{
-			{ParamName: "realm", In: "path", Spec: &openapi3.Parameter{Name: "realm", Schema: &openapi3.SchemaRef{Value: strSchema}}},
-			{ParamName: "client-uuid", In: "path", Spec: &openapi3.Parameter{Name: "client-uuid", Schema: &openapi3.SchemaRef{Value: strSchema}}},
-			{ParamName: "role-name", In: "path", Spec: &openapi3.Parameter{Name: "role-name", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "realm", In: "path", Spec: &openapi3.Parameter{Name: "realm", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "client-uuid", In: "path", Spec: &openapi3.Parameter{Name: "client-uuid", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "role-name", In: "path", Spec: &openapi3.Parameter{Name: "role-name", Schema: &openapi3.SchemaRef{Value: strSchema}}},
 		}
 		path := "/admin/realms/{realm}/clients/{client-uuid}/roles/{role-name}/composites/clients/{client-uuid}"
 		sorted, err := SortParamsByPath(path, params)
 		require.NoError(t, err)
 		// Should return 3 unique params in first-occurrence order
 		require.Len(t, sorted, 3)
-		assert.Equal(t, "realm", sorted[0].ParamName)
-		assert.Equal(t, "client-uuid", sorted[1].ParamName)
-		assert.Equal(t, "role-name", sorted[2].ParamName)
+		assert.Equal(t, "realm", sorted[0].SpecName)
+		assert.Equal(t, "client-uuid", sorted[1].SpecName)
+		assert.Equal(t, "role-name", sorted[2].SpecName)
 	})
 }
 

@@ -2416,12 +2416,12 @@ func TestFieldKey(t *testing.T) {
 		p    Property
 		want string
 	}{
-		"required":            {Property{JsonFieldName: "card_number", Required: true}, "card_number"},
-		"optional":            {Property{JsonFieldName: "card_number"}, "opt_card_number"},
-		"extra tag":           {Property{JsonFieldName: "card_number", Extensions: map[string]any{extPropExtraTags: map[string]any{"json": "number,omitempty"}}}, "number"},
-		"extra tag, no name":  {Property{JsonFieldName: "card_number", Extensions: map[string]any{extPropExtraTags: map[string]any{"json": ",omitempty"}}}, "CardNumber"},
-		"extra tag, left off": {Property{JsonFieldName: "card_number", Extensions: map[string]any{extPropExtraTags: map[string]any{"json": "-"}}}, ""},
-		"ignored":             {Property{JsonFieldName: "card_number", Extensions: map[string]any{extPropGoJsonIgnore: true}}, ""},
+		"required":            {Property{SpecName: "card_number", Required: true}, "card_number"},
+		"optional":            {Property{SpecName: "card_number"}, "opt_card_number"},
+		"extra tag":           {Property{SpecName: "card_number", Extensions: map[string]any{extPropExtraTags: map[string]any{"json": "number,omitempty"}}}, "number"},
+		"extra tag, no name":  {Property{SpecName: "card_number", Extensions: map[string]any{extPropExtraTags: map[string]any{"json": ",omitempty"}}}, "CardNumber"},
+		"extra tag, left off": {Property{SpecName: "card_number", Extensions: map[string]any{extPropExtraTags: map[string]any{"json": "-"}}}, ""},
+		"ignored":             {Property{SpecName: "card_number", Extensions: map[string]any{extPropGoJsonIgnore: true}}, ""},
 	} {
 		key, ok := fieldKey(test.p)
 		assert.Equal(t, test.want, key, name)

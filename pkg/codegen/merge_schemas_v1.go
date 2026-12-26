@@ -129,7 +129,7 @@ func genStructFromAllOf(ctx genContext, allOf []*openapi3.SchemaRef, kinds []v1M
 				return "", err
 			}
 			objectParts = append(objectParts,
-				fmt.Sprintf("   // Embedded struct due to allOf(%s)", ref))
+				fmt.Sprintf("   // Embedded struct due to allOf(%s)", goCommentText(ref)))
 			tag := "`yaml:\",inline\"`"
 			if hideUntyped && kinds[i] == v1Untyped {
 				tag = "`json:\"-\" yaml:\",inline\"`"
