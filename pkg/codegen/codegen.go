@@ -1347,6 +1347,27 @@ func componentResponseRefTypeName(ref string, mediaType string) (string, error) 
 	return componentResponseTypeName(responseName, componentRef, mediaType)
 }
 
+// componentResponseSchemaPath returns the schema path that names the types
+// nested in a components/responses entry's JSON content under mediaType.
+//
+// When a response has multiple JSON content types, include the content type in
+// the schema path so that inline types (e.g., oneOf union members) get unique
+// names per content type. See the matching logic in GetResponseTypeDefinitions.
+//
+// We only add the content type segment when collision resolution is enabled
+// (resolve-type-name-collisions) and jsonCount > 1, to avoid changing type
+// names for existing users. Ideally the media type would always be part of the
+// path for consistency.
+// TODO: revisit this at the next major version change — always include the
+// media type in the schema path.
+func componentResponseSchemaPath(responseName string, content openapi3.Content, mediaType string) []string {
+	schemaPath := []string{responseName}
+	if suffix := responseMediaTypeSuffix(content, mediaType); suffix != "" && globalState.options.OutputOptions.ResolveTypeNameCollisions {
+		schemaPath = append(schemaPath, suffix)
+	}
+	return schemaPath
+}
+
 // GenerateTypesForResponses generates type definitions for any custom types defined in the
 // components/responses section of the Swagger spec.
 func GenerateTypesForResponses(t *template.Template, responses openapi3.ResponseBodies) ([]TypeDefinition, error) {
@@ -1368,21 +1389,7 @@ func GenerateTypesForResponses(t *template.Template, responses openapi3.Response
 				continue
 			}
 
-			// When a response has multiple JSON content types, include the
-			// content type in the schema path so that inline types (e.g.,
-			// oneOf union members) get unique names per content type.
-			// See the matching logic in GetResponseTypeDefinitions.
-			//
-			// We only add the content type segment when collision resolution
-			// is enabled (resolve-type-name-collisions) and jsonCount > 1,
-			// to avoid changing type names for existing users. Ideally the
-			// media type would always be part of the path for consistency.
-			// TODO: revisit this at the next major version change —
-			// always include the media type in the schema path.
-			schemaPath := []string{responseName}
-			if suffix := responseMediaTypeSuffix(content, mediaType); suffix != "" && globalState.options.OutputOptions.ResolveTypeNameCollisions {
-				schemaPath = append(schemaPath, suffix)
-			}
+			schemaPath := componentResponseSchemaPath(responseName, content, mediaType)
 			goType, err := GenerateGoSchema(response.Schema, schemaPath)
 			if err != nil {
 				return nil, fmt.Errorf("error generating Go type for schema in response %s: %w", responseName, err)

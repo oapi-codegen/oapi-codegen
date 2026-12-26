@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../../../../configuration-schema.json
+package: responsescomponentinlinenestedtypes
+output: component_inline_nested_types.gen.go
+generate:
+  models: true
+  client: true
+  std-http-server: true
+  strict-server: true

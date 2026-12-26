@@ -2498,7 +2498,13 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 			// body in a Body field, which would self-reference if the
 			// names matched).
 			responseBodyTypeName := responseTypeName + "Body"
-			contentSchema, err := GenerateGoSchema(content.Schema, []string{responseBodyTypeName})
+			schemaPath := []string{responseBodyTypeName}
+			if operationID == "" && util.IsMediaTypeJson(contentType) {
+				// The model pass declares the types nested in a component's
+				// JSON content, such as inline enums, so name them as it does.
+				schemaPath = componentResponseSchemaPath(statusCode, response.Content, contentType)
+			}
+			contentSchema, err := GenerateGoSchema(content.Schema, schemaPath)
 			if err != nil {
 				return nil, fmt.Errorf("error generating response body definition for %s (%s): %w", responseLabel, contentType, err)
 			}
@@ -2573,7 +2579,7 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 				// is never a method receiver itself. A text envelope is the
 				// exception: the operation redeclares it as its receiver type.
 				embedded := (operationID == "" || responseOrRef.Ref != "") && !rcd.IsText()
-				rcd.NeedsBodyWrapper, err = responseSchemaNeedsBodyWrapper(content.Schema, contentSchema, []string{responseBodyTypeName}, embedded)
+				rcd.NeedsBodyWrapper, err = responseSchemaNeedsBodyWrapper(content.Schema, contentSchema, schemaPath, embedded)
 				if err != nil {
 					return nil, fmt.Errorf("determining response body representation: %w", err)
 				}
