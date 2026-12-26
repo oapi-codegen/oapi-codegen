@@ -15,10 +15,10 @@ import (
 )
 
 // Filter defines model for Filter.
-type Filter string
+type Filter = string
 
 // Note defines model for Note.
-type Note string
+type Note = string
 
 // SearchParams defines parameters for Search.
 type SearchParams struct {

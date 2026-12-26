@@ -45,22 +45,22 @@ type Object struct {
 }
 
 // PassThroughCookie defines model for PassThroughCookie.
-type PassThroughCookie string
+type PassThroughCookie = string
 
 // PassThroughHeader defines model for PassThroughHeader.
-type PassThroughHeader string
+type PassThroughHeader = string
 
 // PassThroughPath defines model for PassThroughPath.
-type PassThroughPath string
+type PassThroughPath = string
 
 // PassThroughQuery defines model for PassThroughQuery.
-type PassThroughQuery string
+type PassThroughQuery = string
 
 // PassThroughQueryMulti // more than one media type, so it is not decoded either
-type PassThroughQueryMulti string
+type PassThroughQueryMulti = string
 
 // PassThroughQueryRequired defines model for PassThroughQueryRequired.
-type PassThroughQueryRequired string
+type PassThroughQueryRequired = string
 
 // GetCookieParams defines parameters for GetCookie.
 type GetCookieParams struct {

@@ -2032,6 +2032,17 @@ components:
 			assert.Contains(t, code, "GetThings(w http.ResponseWriter, r *http.Request, filter string, params GetThingsParams)")
 			assert.Contains(t, code, "func NewGetThingsRequest(server string, filter string, params *GetThingsParams) (*http.Request, error)")
 
+			// The component's type is still declared. It is an alias, so
+			// that a value of that type is a string as well, except under
+			// old-aliasing, which declares no aliases.
+			if oldAliasing {
+				assert.Contains(t, code, "\ntype Note string\n")
+				assert.Contains(t, code, "\ntype Multi string\n")
+			} else {
+				assert.Contains(t, code, "\ntype Note = string\n")
+				assert.Contains(t, code, "\ntype Multi = string\n")
+			}
+
 			// Decoded parameters are bound through a pointer to the
 			// field, whatever its type, so they keep the component's.
 			assertField(t, code, "Decoded", "*Decoded")
