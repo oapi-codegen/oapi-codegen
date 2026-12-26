@@ -62,6 +62,12 @@ type PassThroughQueryMulti = string
 // PassThroughQueryRequired defines model for PassThroughQueryRequired.
 type PassThroughQueryRequired = string
 
+// VendorJsonCookie defines model for VendorJsonCookie.
+type VendorJsonCookie = ComplexObject
+
+// VendorJsonQuery defines model for VendorJsonQuery.
+type VendorJsonQuery = ComplexObject
+
 // GetCookieParams defines parameters for GetCookie.
 type GetCookieParams struct {
 	// P primitive
@@ -191,6 +197,14 @@ type GetRefPassThroughParams struct {
 	RefMulti        *string `form:"refMulti,omitempty" json:"refMulti,omitempty"`
 	XRefPassThrough *string `json:"X-Ref-Pass-Through,omitempty"`
 	RefCookie       *string `form:"refCookie,omitempty" json:"refCookie,omitempty"`
+}
+
+// GetVendorJsonParams defines parameters for GetVendorJson.
+type GetVendorJsonParams struct {
+	Vj          *VendorJsonQuery  `form:"vj,omitempty" json:"vj,omitempty"`
+	VjRequired  ComplexObject     `form:"vjRequired" json:"vjRequired"`
+	XVendorJson *ComplexObject    `json:"X-Vendor-Json,omitempty"`
+	VjCookie    *VendorJsonCookie `form:"vjCookie,omitempty" json:"vjCookie,omitempty"`
 }
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
@@ -359,6 +373,12 @@ type ClientInterface interface {
 
 	// GetStartingWithNumber performs a GET /startingWithNumber/{1param} (the `GetStartingWithNumber` operationId) request.
 	GetStartingWithNumber(ctx context.Context, n1param string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetVendorJson performs a GET /vendorJson (the `GetVendorJson` operationId) request.
+	GetVendorJson(ctx context.Context, params *GetVendorJsonParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetVendorJsonPath performs a GET /vendorJson/{param} (the `GetVendorJsonPath` operationId) request.
+	GetVendorJsonPath(ctx context.Context, param ComplexObject, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetContentObject performs a GET /contentObject/{param} (the `GetContentObject` operationId) request.
@@ -754,6 +774,32 @@ func (c *Client) GetSimpleString(ctx context.Context, param string, reqEditors .
 // GetStartingWithNumber performs a GET /startingWithNumber/{1param} (the `GetStartingWithNumber` operationId) request.
 func (c *Client) GetStartingWithNumber(ctx context.Context, n1param string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetStartingWithNumberRequest(c.Server, n1param)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetVendorJson performs a GET /vendorJson (the `GetVendorJson` operationId) request.
+func (c *Client) GetVendorJson(ctx context.Context, params *GetVendorJsonParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetVendorJsonRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetVendorJsonPath performs a GET /vendorJson/{param} (the `GetVendorJsonPath` operationId) request.
+func (c *Client) GetVendorJsonPath(ctx context.Context, param ComplexObject, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetVendorJsonPathRequest(c.Server, param)
 	if err != nil {
 		return nil, err
 	}
@@ -2249,6 +2295,136 @@ func NewGetStartingWithNumberRequest(server string, n1param string) (*http.Reque
 	return req, nil
 }
 
+// NewGetVendorJsonRequest constructs an http.Request for the GetVendorJson method
+func NewGetVendorJsonRequest(server string, params *GetVendorJsonParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/vendorJson"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Vj != nil {
+
+			if queryParamBuf, err := runtime.JSONMarshal(*params.Vj); err != nil {
+				return nil, err
+			} else {
+				queryValues.Add("vj", string(queryParamBuf))
+			}
+
+		}
+
+		if queryParamBuf, err := runtime.JSONMarshal(params.VjRequired); err != nil {
+			return nil, err
+		} else {
+			queryValues.Add("vjRequired", string(queryParamBuf))
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XVendorJson != nil {
+			var headerParam0 string
+
+			var headerParamBuf0 []byte
+			headerParamBuf0, err = runtime.JSONMarshal(*params.XVendorJson)
+			if err != nil {
+				return nil, err
+			}
+			headerParam0 = string(headerParamBuf0)
+
+			req.Header.Set("X-Vendor-Json", headerParam0)
+		}
+
+	}
+
+	if params != nil {
+
+		if params.VjCookie != nil {
+			var cookieParam0 string
+
+			var cookieParamBuf0 []byte
+			cookieParamBuf0, err = runtime.JSONMarshal(*params.VjCookie)
+			if err != nil {
+				return nil, err
+			}
+			cookieParam0 = url.QueryEscape(string(cookieParamBuf0))
+
+			cookie0 := &http.Cookie{
+				Name:  "vjCookie",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
+// NewGetVendorJsonPathRequest constructs an http.Request for the GetVendorJsonPath method
+func NewGetVendorJsonPathRequest(server string, param ComplexObject) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	var pathParamBuf0 []byte
+	pathParamBuf0, err = runtime.JSONMarshal(param)
+	if err != nil {
+		return nil, err
+	}
+	pathParam0 = string(pathParamBuf0)
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/vendorJson/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -2447,6 +2623,16 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetStartingWithNumberWithResponse(ctx context.Context, n1param string, reqEditors ...RequestEditorFn) (*GetStartingWithNumberResponse, error)
+
+	// GetVendorJsonWithResponse performs a GET /vendorJson (the `GetVendorJson` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetVendorJsonWithResponse(ctx context.Context, params *GetVendorJsonParams, reqEditors ...RequestEditorFn) (*GetVendorJsonResponse, error)
+
+	// GetVendorJsonPathWithResponse performs a GET /vendorJson/{param} (the `GetVendorJsonPath` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetVendorJsonPathWithResponse(ctx context.Context, param ComplexObject, reqEditors ...RequestEditorFn) (*GetVendorJsonPathResponse, error)
 }
 
 type GetContentObjectResponse struct {
@@ -3503,6 +3689,74 @@ func (r GetStartingWithNumberResponse) ContentType() string {
 	return ""
 }
 
+type GetVendorJsonResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r GetVendorJsonResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetVendorJsonResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetVendorJsonResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetVendorJsonResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetVendorJsonPathResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r GetVendorJsonPathResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetVendorJsonPathResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetVendorJsonPathResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetVendorJsonPathResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetContentObjectWithResponse performs a GET /contentObject/{param} (the `GetContentObject` operationId) request.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -3842,6 +4096,28 @@ func (c *ClientWithResponses) GetStartingWithNumberWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseGetStartingWithNumberResponse(rsp)
+}
+
+// GetVendorJsonWithResponse performs a GET /vendorJson (the `GetVendorJson` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetVendorJsonWithResponse(ctx context.Context, params *GetVendorJsonParams, reqEditors ...RequestEditorFn) (*GetVendorJsonResponse, error) {
+	rsp, err := c.GetVendorJson(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetVendorJsonResponse(rsp)
+}
+
+// GetVendorJsonPathWithResponse performs a GET /vendorJson/{param} (the `GetVendorJsonPath` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetVendorJsonPathWithResponse(ctx context.Context, param ComplexObject, reqEditors ...RequestEditorFn) (*GetVendorJsonPathResponse, error) {
+	rsp, err := c.GetVendorJsonPath(ctx, param, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetVendorJsonPathResponse(rsp)
 }
 
 // ParseGetContentObjectResponse parses an HTTP response from a GetContentObjectWithResponse call
@@ -4333,6 +4609,38 @@ func ParseGetStartingWithNumberResponse(rsp *http.Response) (*GetStartingWithNum
 	}
 
 	response := &GetStartingWithNumberResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetVendorJsonResponse parses an HTTP response from a GetVendorJsonWithResponse call
+func ParseGetVendorJsonResponse(rsp *http.Response) (*GetVendorJsonResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetVendorJsonResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetVendorJsonPathResponse parses an HTTP response from a GetVendorJsonPathWithResponse call
+func ParseGetVendorJsonPathResponse(rsp *http.Response) (*GetVendorJsonPathResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetVendorJsonPathResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

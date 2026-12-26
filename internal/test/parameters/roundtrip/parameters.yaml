@@ -348,6 +348,45 @@ paths:
       responses:
         '200':
           $ref: "#/components/responses/SimpleResponse"
+  # A JSON media type other than application/json is decoded as JSON just
+  # the same, so its parameters are typed by their schema (issue #2732).
+  /vendorJson/{param}:
+    get:
+      operationId: getVendorJsonPath
+      parameters:
+        - name: param
+          in: path
+          required: true
+          content:
+            application/vnd.api+json:
+              schema:
+                $ref: "#/components/schemas/ComplexObject"
+      responses:
+        '200':
+          $ref: "#/components/responses/SimpleResponse"
+  /vendorJson:
+    get:
+      operationId: getVendorJson
+      parameters:
+        - $ref: "#/components/parameters/VendorJsonQuery"
+        - name: vjRequired
+          in: query
+          required: true
+          content:
+            application/vnd.api+json:
+              schema:
+                $ref: "#/components/schemas/ComplexObject"
+        - name: X-Vendor-Json
+          in: header
+          required: false
+          content:
+            application/vnd.api+json; charset=utf-8:
+              schema:
+                $ref: "#/components/schemas/ComplexObject"
+        - $ref: "#/components/parameters/VendorJsonCookie"
+      responses:
+        '200':
+          $ref: "#/components/responses/SimpleResponse"
   /startingWithNumber/{1param}:
     get:
       operationId: getStartingWithNumber
@@ -753,6 +792,22 @@ components:
         text/plain:
           schema:
             type: string
+    VendorJsonQuery:
+      name: vj
+      in: query
+      required: false
+      content:
+        application/vnd.api+json:
+          schema:
+            $ref: "#/components/schemas/ComplexObject"
+    VendorJsonCookie:
+      name: vjCookie
+      in: cookie
+      required: false
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ComplexObject"
   responses:
     SimpleResponse:
       description: A simple response object

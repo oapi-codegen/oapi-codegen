@@ -645,6 +645,52 @@ func testImpl(t *testing.T, handler http.Handler, routesEncodedSlash bool) {
 		})
 	})
 
+	// A JSON media type other than application/json, such as
+	// application/vnd.api+json, is decoded as JSON too, into the type of the
+	// parameter's schema. It used to be typed as a string, which only a JSON
+	// string could be decoded into (issue #2732).
+	t.Run("vendor JSON content", func(t *testing.T) {
+		t.Run("path", func(t *testing.T) {
+			req, err := paramclient.NewGetVendorJsonPathRequest(server, expectedComplexObject)
+			require.NoError(t, err)
+			var got paramclient.ComplexObject
+			doRoundTrip(t, req, &got)
+			assert.Equal(t, expectedComplexObject, got)
+		})
+
+		t.Run("all params at once", func(t *testing.T) {
+			params := paramclient.GetVendorJsonParams{
+				Vj:          &expectedComplexObject,
+				VjRequired:  expectedComplexObject,
+				XVendorJson: &expectedComplexObject,
+				VjCookie:    &expectedComplexObject,
+			}
+			req, err := paramclient.NewGetVendorJsonRequest(server, &params)
+			require.NoError(t, err)
+			var got paramclient.GetVendorJsonParams
+			doRoundTrip(t, req, &got)
+			assert.Equal(t, params, got)
+		})
+
+		t.Run("required only", func(t *testing.T) {
+			params := paramclient.GetVendorJsonParams{VjRequired: expectedComplexObject}
+			req, err := paramclient.NewGetVendorJsonRequest(server, &params)
+			require.NoError(t, err)
+			var got paramclient.GetVendorJsonParams
+			doRoundTrip(t, req, &got)
+			assert.Equal(t, params, got)
+		})
+
+		t.Run("not JSON", func(t *testing.T) {
+			req, err := http.NewRequest(http.MethodGet, server+"/vendorJson?vjRequired=notjson", nil)
+			require.NoError(t, err)
+			req.RequestURI = req.URL.RequestURI()
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			assert.Equal(t, http.StatusBadRequest, rec.Code, "body: %s", rec.Body.String())
+		})
+	})
+
 	t.Run("JSON codec", func(t *testing.T) {
 		testJSONCodec(t, handler)
 	})

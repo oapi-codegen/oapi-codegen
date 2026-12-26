@@ -52,6 +52,12 @@ type PassThroughQueryMulti = string
 // PassThroughQueryRequired defines model for PassThroughQueryRequired.
 type PassThroughQueryRequired = string
 
+// VendorJsonCookie defines model for VendorJsonCookie.
+type VendorJsonCookie = ComplexObject
+
+// VendorJsonQuery defines model for VendorJsonQuery.
+type VendorJsonQuery = ComplexObject
+
 // GetCookieParams defines parameters for GetCookie.
 type GetCookieParams struct {
 	// P primitive
@@ -181,4 +187,12 @@ type GetRefPassThroughParams struct {
 	RefMulti        *string `form:"refMulti,omitempty" json:"refMulti,omitempty"`
 	XRefPassThrough *string `json:"X-Ref-Pass-Through,omitempty"`
 	RefCookie       *string `form:"refCookie,omitempty" json:"refCookie,omitempty"`
+}
+
+// GetVendorJsonParams defines parameters for GetVendorJson.
+type GetVendorJsonParams struct {
+	Vj          *VendorJsonQuery  `form:"vj,omitempty" json:"vj,omitempty"`
+	VjRequired  ComplexObject     `form:"vjRequired" json:"vjRequired"`
+	XVendorJson *ComplexObject    `json:"X-Vendor-Json,omitempty"`
+	VjCookie    *VendorJsonCookie `form:"vjCookie,omitempty" json:"vjCookie,omitempty"`
 }

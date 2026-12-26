@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"testing"
 
 	"github.com/labstack/echo/v4"
@@ -26,6 +27,7 @@ type testServer struct {
 	queryDelimitedParams *GetQueryDelimitedParams
 	headerParams         *GetHeaderParams
 	refPassThroughParams *GetRefPassThroughParams
+	vendorJsonParams     *GetVendorJsonParams
 }
 
 func (t *testServer) reset() {
@@ -136,6 +138,18 @@ func (t *testServer) GetRefPassThroughPath(ctx echo.Context, param string) error
 // (GET /refPassThrough)
 func (t *testServer) GetRefPassThrough(ctx echo.Context, params GetRefPassThroughParams) error {
 	t.refPassThroughParams = &params
+	return nil
+}
+
+// (GET /vendorJson/{param})
+func (t *testServer) GetVendorJsonPath(ctx echo.Context, param ComplexObject) error {
+	t.complexObject = &param
+	return nil
+}
+
+// (GET /vendorJson)
+func (t *testServer) GetVendorJson(ctx echo.Context, params GetVendorJsonParams) error {
+	t.vendorJsonParams = &params
 	return nil
 }
 
@@ -388,6 +402,35 @@ func TestParameterBinding(t *testing.T) {
 	result = testutil.NewRequest().Get(q).GoWithHTTPHandler(t, e)
 	assert.Equal(t, http.StatusOK, result.Code())
 	assert.EqualValues(t, &expectedComplexObject, ts.complexObject)
+	ts.reset()
+
+	// Parameters with a JSON media type other than application/json are
+	// decoded as JSON into the type of their schema (issue #2732).
+	//  (GET /vendorJson/{param})
+	result = testutil.NewRequest().Get(fmt.Sprintf("/vendorJson/%s", string(marshaledComplexObject))).GoWithHTTPHandler(t, e)
+	assert.Equal(t, http.StatusOK, result.Code())
+	assert.EqualValues(t, &expectedComplexObject, ts.complexObject)
+	ts.reset()
+
+	//  (GET /vendorJson)
+	result = testutil.NewRequest().
+		WithHeader("X-Vendor-Json", string(marshaledComplexObject)).
+		WithCookieNameValue("vjCookie", url.QueryEscape(string(marshaledComplexObject))).
+		Get("/vendorJson?vjRequired="+url.QueryEscape(string(marshaledComplexObject))+"&vj="+url.QueryEscape(string(marshaledComplexObject))).
+		GoWithHTTPHandler(t, e)
+	assert.Equal(t, http.StatusOK, result.Code())
+	if assert.NotNil(t, ts.vendorJsonParams) {
+		got := ts.vendorJsonParams
+		assert.Equal(t, expectedComplexObject, got.VjRequired)
+		assert.EqualValues(t, &expectedComplexObject, got.Vj)
+		assert.EqualValues(t, &expectedComplexObject, got.XVendorJson)
+		assert.EqualValues(t, &expectedComplexObject, got.VjCookie)
+	}
+	ts.reset()
+
+	// A value which is not JSON is refused.
+	result = testutil.NewRequest().Get("/vendorJson?vjRequired=notjson").GoWithHTTPHandler(t, e)
+	assert.Equal(t, http.StatusBadRequest, result.Code())
 	ts.reset()
 
 	//  (GET /labelExplodeArray/{.param*})
