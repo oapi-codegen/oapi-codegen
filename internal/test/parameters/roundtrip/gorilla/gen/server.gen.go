@@ -85,6 +85,12 @@ type ServerInterface interface {
 	// (GET /queryForm)
 	GetQueryForm(w http.ResponseWriter, r *http.Request, params GetQueryFormParams)
 
+	// (GET /refPassThrough)
+	GetRefPassThrough(w http.ResponseWriter, r *http.Request, params GetRefPassThroughParams)
+
+	// (GET /refPassThrough/{param})
+	GetRefPassThroughPath(w http.ResponseWriter, r *http.Request, param string)
+
 	// (GET /simpleExplodeArray/{param*})
 	GetSimpleExplodeArray(w http.ResponseWriter, r *http.Request, param []int32)
 
@@ -1114,6 +1120,101 @@ func (siw *ServerInterfaceWrapper) GetQueryForm(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetRefPassThrough operation middleware
+func (siw *ServerInterfaceWrapper) GetRefPassThrough(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRefPassThroughParams
+
+	// ------------- Optional query parameter "refNote" -------------
+
+	if paramValue := r.URL.Query().Get("refNote"); paramValue != "" {
+
+		params.RefNote = &paramValue
+
+	}
+
+	// ------------- Required query parameter "refNoteRequired" -------------
+
+	if paramValue := r.URL.Query().Get("refNoteRequired"); paramValue != "" {
+
+		params.RefNoteRequired = paramValue
+
+	} else {
+		siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "refNoteRequired"})
+		return
+	}
+
+	// ------------- Optional query parameter "refMulti" -------------
+
+	if paramValue := r.URL.Query().Get("refMulti"); paramValue != "" {
+
+		params.RefMulti = &paramValue
+
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Ref-Pass-Through" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Ref-Pass-Through")]; found {
+		var XRefPassThrough string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Ref-Pass-Through", Count: n})
+			return
+		}
+
+		XRefPassThrough = valueList[0]
+
+		params.XRefPassThrough = &XRefPassThrough
+
+	}
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("refCookie"); err == nil {
+			params.RefCookie = &cookie.Value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRefPassThrough(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRefPassThroughPath operation middleware
+func (siw *ServerInterfaceWrapper) GetRefPassThroughPath(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "param" -------------
+	var param string
+
+	param = mux.Vars(r)["param"]
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRefPassThroughPath(w, r, param)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSimpleExplodeArray operation middleware
 func (siw *ServerInterfaceWrapper) GetSimpleExplodeArray(w http.ResponseWriter, r *http.Request) {
 
@@ -1474,6 +1575,10 @@ func HandlerWithOptions(si ServerInterface, options GorillaServerOptions) http.H
 
 	r.HandleFunc(options.BaseURL+"/passThrough/{param}", wrapper.GetPassThrough).Methods(http.MethodGet)
 
+	r.HandleFunc(options.BaseURL+"/refPassThrough/{param}", wrapper.GetRefPassThroughPath).Methods(http.MethodGet)
+
+	r.HandleFunc(options.BaseURL+"/refPassThrough", wrapper.GetRefPassThrough).Methods(http.MethodGet)
+
 	r.HandleFunc(options.BaseURL+"/startingWithNumber/{1param}", wrapper.GetStartingWithNumber).Methods(http.MethodGet)
 
 	r.HandleFunc(options.BaseURL+"/queryForm", wrapper.GetQueryForm).Methods(http.MethodGet)
@@ -1498,29 +1603,32 @@ func HandlerWithOptions(si ServerInterface, options GorillaServerOptions) http.H
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

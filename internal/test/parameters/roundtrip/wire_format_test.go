@@ -25,6 +25,7 @@ type testServer struct {
 	queryParams          *GetQueryFormParams
 	queryDelimitedParams *GetQueryDelimitedParams
 	headerParams         *GetHeaderParams
+	refPassThroughParams *GetRefPassThroughParams
 }
 
 func (t *testServer) reset() {
@@ -39,6 +40,7 @@ func (t *testServer) reset() {
 	t.queryParams = nil
 	t.queryDelimitedParams = nil
 	t.headerParams = nil
+	t.refPassThroughParams = nil
 }
 
 // (GET /contentObject/{param})
@@ -122,6 +124,18 @@ func (t *testServer) GetSimpleNoExplodeObject(ctx echo.Context, param Object) er
 // (GET /passThrough/{param})
 func (t *testServer) GetPassThrough(ctx echo.Context, param string) error {
 	t.passThrough = &param
+	return nil
+}
+
+// (GET /refPassThrough/{param})
+func (t *testServer) GetRefPassThroughPath(ctx echo.Context, param string) error {
+	t.passThrough = &param
+	return nil
+}
+
+// (GET /refPassThrough)
+func (t *testServer) GetRefPassThrough(ctx echo.Context, params GetRefPassThroughParams) error {
+	t.refPassThroughParams = &params
 	return nil
 }
 
@@ -324,6 +338,46 @@ func TestParameterBinding(t *testing.T) {
 	assert.Equal(t, http.StatusOK, result.Code())
 	assert.NotNil(t, ts.passThrough)
 	assert.EqualValues(t, "some string", *ts.passThrough)
+	ts.reset()
+
+	// The same for pass-through parameters referenced from components: each
+	// arrives as the raw string, whatever it looks like.
+	//  (GET /refPassThrough/{param})
+	result = testutil.NewRequest().Get("/refPassThrough/some%20string").GoWithHTTPHandler(t, e)
+	assert.Equal(t, http.StatusOK, result.Code())
+	assert.NotNil(t, ts.passThrough)
+	assert.EqualValues(t, "some string", *ts.passThrough)
+	ts.reset()
+
+	//  (GET /refPassThrough)
+	result = testutil.NewRequest().
+		WithHeader("X-Ref-Pass-Through", "1,2,3").
+		WithCookieNameValue("refCookie", "a=b").
+		Get("/refPassThrough?refNoteRequired=5&refNote=a%26b&refMulti=%7B%22firstName%22%3A1%7D").
+		GoWithHTTPHandler(t, e)
+	assert.Equal(t, http.StatusOK, result.Code())
+	if assert.NotNil(t, ts.refPassThroughParams) {
+		got := ts.refPassThroughParams
+		assert.Equal(t, "5", got.RefNoteRequired)
+		if assert.NotNil(t, got.RefNote) {
+			assert.Equal(t, "a&b", *got.RefNote)
+		}
+		if assert.NotNil(t, got.RefMulti) {
+			assert.Equal(t, `{"firstName":1}`, *got.RefMulti)
+		}
+		if assert.NotNil(t, got.XRefPassThrough) {
+			assert.Equal(t, "1,2,3", *got.XRefPassThrough)
+		}
+		if assert.NotNil(t, got.RefCookie) {
+			assert.Equal(t, "a=b", *got.RefCookie)
+		}
+	}
+	ts.reset()
+
+	// The required one is still required.
+	result = testutil.NewRequest().Get("/refPassThrough?refNote=x").GoWithHTTPHandler(t, e)
+	assert.Equal(t, http.StatusBadRequest, result.Code())
+	assert.Nil(t, ts.refPassThroughParams)
 	ts.reset()
 
 	// Check JSON marshaling of Content based parameter

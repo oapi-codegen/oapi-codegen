@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../../../configuration-schema.json
+package: oldaliasing
+output: passthrough.gen.go
+generate:
+  models: true
+  client: true
+  std-http-server: true
+compatibility:
+  old-aliasing: true

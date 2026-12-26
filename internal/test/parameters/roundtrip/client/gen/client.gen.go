@@ -44,6 +44,24 @@ type Object struct {
 	Role      string `json:"role"`
 }
 
+// PassThroughCookie defines model for PassThroughCookie.
+type PassThroughCookie = string
+
+// PassThroughHeader defines model for PassThroughHeader.
+type PassThroughHeader = string
+
+// PassThroughPath defines model for PassThroughPath.
+type PassThroughPath = string
+
+// PassThroughQuery defines model for PassThroughQuery.
+type PassThroughQuery = string
+
+// PassThroughQueryMulti // more than one media type, so it is not decoded either
+type PassThroughQueryMulti = string
+
+// PassThroughQueryRequired defines model for PassThroughQueryRequired.
+type PassThroughQueryRequired = string
+
 // GetCookieParams defines parameters for GetCookie.
 type GetCookieParams struct {
 	// P primitive
@@ -162,6 +180,17 @@ type GetQueryFormParams struct {
 
 	// N1s name starting with number
 	N1s *string `form:"1s,omitempty" json:"1s,omitempty"`
+}
+
+// GetRefPassThroughParams defines parameters for GetRefPassThrough.
+type GetRefPassThroughParams struct {
+	RefNote         *string `form:"refNote,omitempty" json:"refNote,omitempty"`
+	RefNoteRequired string  `form:"refNoteRequired" json:"refNoteRequired"`
+
+	// RefMulti more than one media type, so it is not decoded either
+	RefMulti        *string `form:"refMulti,omitempty" json:"refMulti,omitempty"`
+	XRefPassThrough *string `json:"X-Ref-Pass-Through,omitempty"`
+	RefCookie       *string `form:"refCookie,omitempty" json:"refCookie,omitempty"`
 }
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
@@ -300,6 +329,12 @@ type ClientInterface interface {
 
 	// GetQueryForm performs a GET /queryForm (the `GetQueryForm` operationId) request.
 	GetQueryForm(ctx context.Context, params *GetQueryFormParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRefPassThrough performs a GET /refPassThrough (the `GetRefPassThrough` operationId) request.
+	GetRefPassThrough(ctx context.Context, params *GetRefPassThroughParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRefPassThroughPath performs a GET /refPassThrough/{param} (the `GetRefPassThroughPath` operationId) request.
+	GetRefPassThroughPath(ctx context.Context, param string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSimpleExplodeArray performs a GET /simpleExplodeArray/{param*} (the `GetSimpleExplodeArray` operationId) request.
 	GetSimpleExplodeArray(ctx context.Context, param []int32, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -589,6 +624,32 @@ func (c *Client) GetQueryDelimited(ctx context.Context, params *GetQueryDelimite
 // GetQueryForm performs a GET /queryForm (the `GetQueryForm` operationId) request.
 func (c *Client) GetQueryForm(ctx context.Context, params *GetQueryFormParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetQueryFormRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRefPassThrough performs a GET /refPassThrough (the `GetRefPassThrough` operationId) request.
+func (c *Client) GetRefPassThrough(ctx context.Context, params *GetRefPassThroughParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRefPassThroughRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRefPassThroughPath performs a GET /refPassThrough/{param} (the `GetRefPassThroughPath` operationId) request.
+func (c *Client) GetRefPassThroughPath(ctx context.Context, param string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRefPassThroughPathRequest(c.Server, param)
 	if err != nil {
 		return nil, err
 	}
@@ -1806,6 +1867,119 @@ func NewGetQueryFormRequest(server string, params *GetQueryFormParams) (*http.Re
 	return req, nil
 }
 
+// NewGetRefPassThroughRequest constructs an http.Request for the GetRefPassThrough method
+func NewGetRefPassThroughRequest(server string, params *GetRefPassThroughParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/refPassThrough"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.RefNote != nil {
+
+			queryValues.Add("refNote", *params.RefNote)
+
+		}
+
+		queryValues.Add("refNoteRequired", params.RefNoteRequired)
+
+		if params.RefMulti != nil {
+
+			queryValues.Add("refMulti", *params.RefMulti)
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XRefPassThrough != nil {
+			var headerParam0 string
+
+			headerParam0 = *params.XRefPassThrough
+
+			req.Header.Set("X-Ref-Pass-Through", headerParam0)
+		}
+
+	}
+
+	if params != nil {
+
+		if params.RefCookie != nil {
+			var cookieParam0 string
+
+			cookieParam0 = *params.RefCookie
+
+			cookie0 := &http.Cookie{
+				Name:  "refCookie",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
+// NewGetRefPassThroughPathRequest constructs an http.Request for the GetRefPassThroughPath method
+func NewGetRefPassThroughPathRequest(server string, param string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0 = param
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/refPassThrough/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetSimpleExplodeArrayRequest constructs an http.Request for the GetSimpleExplodeArray method
 func NewGetSimpleExplodeArrayRequest(server string, param []int32) (*http.Request, error) {
 	var err error
@@ -2223,6 +2397,16 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetQueryFormWithResponse(ctx context.Context, params *GetQueryFormParams, reqEditors ...RequestEditorFn) (*GetQueryFormResponse, error)
+
+	// GetRefPassThroughWithResponse performs a GET /refPassThrough (the `GetRefPassThrough` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetRefPassThroughWithResponse(ctx context.Context, params *GetRefPassThroughParams, reqEditors ...RequestEditorFn) (*GetRefPassThroughResponse, error)
+
+	// GetRefPassThroughPathWithResponse performs a GET /refPassThrough/{param} (the `GetRefPassThroughPath` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetRefPassThroughPathWithResponse(ctx context.Context, param string, reqEditors ...RequestEditorFn) (*GetRefPassThroughPathResponse, error)
 
 	// GetSimpleExplodeArrayWithResponse performs a GET /simpleExplodeArray/{param*} (the `GetSimpleExplodeArray` operationId) request.
 	//
@@ -2979,6 +3163,74 @@ func (r GetQueryFormResponse) ContentType() string {
 	return ""
 }
 
+type GetRefPassThroughResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRefPassThroughResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRefPassThroughResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRefPassThroughResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRefPassThroughResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetRefPassThroughPathResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRefPassThroughPathResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRefPassThroughPathResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRefPassThroughPathResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRefPassThroughPathResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetSimpleExplodeArrayResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -3482,6 +3734,28 @@ func (c *ClientWithResponses) GetQueryFormWithResponse(ctx context.Context, para
 	return ParseGetQueryFormResponse(rsp)
 }
 
+// GetRefPassThroughWithResponse performs a GET /refPassThrough (the `GetRefPassThrough` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetRefPassThroughWithResponse(ctx context.Context, params *GetRefPassThroughParams, reqEditors ...RequestEditorFn) (*GetRefPassThroughResponse, error) {
+	rsp, err := c.GetRefPassThrough(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRefPassThroughResponse(rsp)
+}
+
+// GetRefPassThroughPathWithResponse performs a GET /refPassThrough/{param} (the `GetRefPassThroughPath` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetRefPassThroughPathWithResponse(ctx context.Context, param string, reqEditors ...RequestEditorFn) (*GetRefPassThroughPathResponse, error) {
+	rsp, err := c.GetRefPassThroughPath(ctx, param, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRefPassThroughPathResponse(rsp)
+}
+
 // GetSimpleExplodeArrayWithResponse performs a GET /simpleExplodeArray/{param*} (the `GetSimpleExplodeArray` operationId) request.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -3899,6 +4173,38 @@ func ParseGetQueryFormResponse(rsp *http.Response) (*GetQueryFormResponse, error
 	}
 
 	response := &GetQueryFormResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetRefPassThroughResponse parses an HTTP response from a GetRefPassThroughWithResponse call
+func ParseGetRefPassThroughResponse(rsp *http.Response) (*GetRefPassThroughResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRefPassThroughResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetRefPassThroughPathResponse parses an HTTP response from a GetRefPassThroughPathWithResponse call
+func ParseGetRefPassThroughPathResponse(rsp *http.Response) (*GetRefPassThroughPathResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRefPassThroughPathResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

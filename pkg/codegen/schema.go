@@ -2391,24 +2391,37 @@ func paramToGoType(param *openapi3.Parameter, path []string) (Schema, error) {
 	// application/json, but if multiple formats are present, we can't do anything,
 	// so we'll return the parameter as a string, not bothering to decode it.
 	if len(param.Content) > 1 {
-		return Schema{
-			GoType:      "string",
-			Description: StringToGoComment(param.Description),
-		}, nil
+		return passThroughParamSchema(param), nil
 	}
 
 	// Otherwise, look for application/json in there
 	mt, found := param.Content["application/json"]
 	if !found {
 		// If we don't have json, it's a string
-		return Schema{
-			GoType:      "string",
-			Description: StringToGoComment(param.Description),
-		}, nil
+		return passThroughParamSchema(param), nil
 	}
 
 	// For json, we go through the standard schema mechanism
 	return GenerateGoSchema(mt.Schema, path)
+}
+
+// passThroughParamSchema is the schema of a parameter which is not decoded,
+// only passed along as the string it arrived as.
+//
+// A type declared for one in components is an alias, as it is for a
+// parameter whose schema is a string. Fields and arguments of such a
+// parameter are plain strings, whether it is referenced or declared inline
+// (see describeParameters), and with an alias a value of the component's
+// type is still one of those.
+//
+// Under compatibility.old-param-type-mapping it is the defined type it used
+// to be, which fields and arguments are then typed by.
+func passThroughParamSchema(param *openapi3.Parameter) Schema {
+	return Schema{
+		GoType:         "string",
+		Description:    StringToGoComment(param.Description),
+		DefineViaAlias: !globalState.options.Compatibility.OldParamTypeMapping,
+	}
 }
 
 // setSkipOptionalPointerForContainerType ensures that the "optional pointer" is skipped on container types (such as a slice or a map).

@@ -328,6 +328,26 @@ paths:
       responses:
         '200':
           $ref: "#/components/responses/SimpleResponse"
+  /refPassThrough/{param}:
+    get:
+      operationId: getRefPassThroughPath
+      parameters:
+        - $ref: "#/components/parameters/PassThroughPath"
+      responses:
+        '200':
+          $ref: "#/components/responses/SimpleResponse"
+  /refPassThrough:
+    get:
+      operationId: getRefPassThrough
+      parameters:
+        - $ref: "#/components/parameters/PassThroughQuery"
+        - $ref: "#/components/parameters/PassThroughQueryRequired"
+        - $ref: "#/components/parameters/PassThroughQueryMulti"
+        - $ref: "#/components/parameters/PassThroughHeader"
+        - $ref: "#/components/parameters/PassThroughCookie"
+      responses:
+        '200':
+          $ref: "#/components/responses/SimpleResponse"
   /startingWithNumber/{1param}:
     get:
       operationId: getStartingWithNumber
@@ -678,6 +698,61 @@ components:
         - Object
         - Id
         - IsAdmin
+  # Parameters whose content is not JSON are bound as the raw string. These
+  # are referenced rather than declared inline, which names a Go type for each.
+  parameters:
+    PassThroughPath:
+      name: param
+      in: path
+      required: true
+      content:
+        text/plain:
+          schema:
+            type: string
+    PassThroughQuery:
+      name: refNote
+      in: query
+      required: false
+      content:
+        text/plain:
+          schema:
+            type: string
+    PassThroughQueryRequired:
+      name: refNoteRequired
+      in: query
+      required: true
+      content:
+        text/plain:
+          schema:
+            type: string
+    PassThroughQueryMulti:
+      name: refMulti
+      description: more than one media type, so it is not decoded either
+      in: query
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Object"
+        text/plain:
+          schema:
+            type: string
+    PassThroughHeader:
+      name: X-Ref-Pass-Through
+      in: header
+      required: false
+      content:
+        text/plain:
+          schema:
+            type: string
+    PassThroughCookie:
+      name: refCookie
+      in: cookie
+      required: false
+      content:
+        text/plain:
+          schema:
+            type: string
   responses:
     SimpleResponse:
       description: A simple response object
