@@ -21,9 +21,44 @@ webhooks:
       responses:
         '204':
           description: Acknowledged
+  # From issue-2729: parameters that use content instead of a schema
+  petMoved:
+    post:
+      operationId: PetMoved
+      summary: Notifies subscribers that a pet moved.
+      parameters:
+        - name: place
+          in: query
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Place'
+        - name: X-Note
+          in: header
+          content:
+            text/plain:
+              schema:
+                type: string
+        - name: X-Source
+          in: header
+          required: true
+          content:
+            text/plain:
+              schema:
+                type: string
+      responses:
+        '204':
+          description: Acknowledged
 
 components:
   schemas:
+    Place:
+      type: object
+      required: [city]
+      properties:
+        city:
+          type: string
     PetStatusEvent:
       type: object
       required: [id, status]

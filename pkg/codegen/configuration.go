@@ -441,6 +441,23 @@ type CompatibilityOptions struct {
 	// package.
 	// Please see https://github.com/oapi-codegen/oapi-codegen/issues/2502
 	OverlaysUseYamlJsonpath bool `yaml:"overlays-use-yaml-jsonpath,omitempty"`
+
+	// A parameter whose `content` is not JSON, or lists more than one media
+	// type, is not decoded: it is passed along as the string it arrived as.
+	// When such a parameter was declared under `components/parameters` and
+	// used by `$ref`, its field in a `<Operation>Params` struct, and its
+	// argument in a client or server method, used to be typed by the
+	// component's name, declared as `type Note string`. Clients and servers
+	// generated for such a parameter did not compile, as they assign a plain
+	// string to it; only the models did. New behavior types those fields and
+	// arguments as `string`, as it does for the same parameter declared
+	// inline, and declares the component's type as an alias,
+	// `type Note = string`, as it does for a parameter whose schema is a
+	// string. Code that defines methods on the component's type, or relies
+	// on it being distinct from `string`, no longer compiles. Set
+	// OldParamTypeMapping to true for old behavior.
+	// Please see https://github.com/oapi-codegen/oapi-codegen/issues/2731
+	OldParamTypeMapping bool `yaml:"old-param-type-mapping,omitempty"`
 }
 
 // The values of CompatibilityOptions.SchemaMergingBehavior.

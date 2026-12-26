@@ -12,8 +12,6 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
-
-	"github.com/oapi-codegen/oapi-codegen/v2/pkg/util"
 )
 
 // Schema describes an OpenAPI schema, with lots of helper fields to use in the
@@ -346,7 +344,14 @@ func (p Property) GoTypeDef() string {
 
 // RequiresNilCheck indicates whether the generated property should have a nil check performed on it before other checks.
 // This should be used in templates when performing `nil` checks, but NOT when i.e. determining if there should be an optional pointer given to the type - in that case, use `HasOptionalPointer`
+//
+// The custom MarshalJSON methods leave a property that requires the check off
+// the wire when it is nil. A required, nullable array or map doesn't require
+// it: its key must be there, as null, unless its JSON tag omits it.
 func (p Property) RequiresNilCheck() bool {
+	if p.ZeroValueIsNil() && p.Required && p.Nullable {
+		return jsonTagOmitsEmpty(structFieldTags(p)["json"])
+	}
 	return p.ZeroValueIsNil() || p.HasOptionalPointer()
 }
 
@@ -2382,36 +2387,43 @@ func paramToGoType(param *openapi3.Parameter, path []string) (Schema, error) {
 		return GenerateGoSchema(param.Schema, path)
 	}
 
-	// At this point, we have a content type. We know how to deal with JSON
-	// media types, but if multiple formats are present, we can't do anything,
-	// so we'll return the parameter as a string, not bothering to decode it.
-	if len(param.Content) > 1 {
-		return Schema{
-			GoType:      "string",
-			Description: StringToGoComment(param.Description),
-		}, nil
+	// At this point, we have content. One JSON media type is decoded into the
+	// type of its schema. Any other media type, and more than one of them,
+	// which leaves no telling which to decode, is passed along as a string.
+	//
+	// The templates decide whether to decode by ParameterDefinition.IsJson
+	// and IsPassThrough, so the type has to follow the same rule: a JSON
+	// media type which was typed as a string here was still decoded, and
+	// any value but a JSON string was answered with 400 (issue #2732).
+	if isPassThroughParameter(param) {
+		return passThroughParamSchema(param), nil
 	}
-
-	// Otherwise, look for a JSON media type. Parameter decoding treats every
-	// JSON media type as JSON (application/json and +json suffixes such as
-	// application/vnd.api+json), so type generation must do the same.
-	for mediaType, mt := range param.Content {
-		if !util.IsMediaTypeJson(mediaType) {
-			// If we don't have json, it's a string
-			return Schema{
-				GoType:      "string",
-				Description: StringToGoComment(param.Description),
-			}, nil
-		}
+	for _, mt := range param.Content {
 		// For json, we go through the standard schema mechanism
 		return GenerateGoSchema(mt.Schema, path)
 	}
 
 	// Content is present but empty.
+	return passThroughParamSchema(param), nil
+}
+
+// passThroughParamSchema is the schema of a parameter which is not decoded,
+// only passed along as the string it arrived as.
+//
+// A type declared for one in components is an alias, as it is for a
+// parameter whose schema is a string. Fields and arguments of such a
+// parameter are plain strings, whether it is referenced or declared inline
+// (see describeParameters), and with an alias a value of the component's
+// type is still one of those.
+//
+// Under compatibility.old-param-type-mapping it is the defined type it used
+// to be, which fields and arguments are then typed by.
+func passThroughParamSchema(param *openapi3.Parameter) Schema {
 	return Schema{
-		GoType:      "string",
-		Description: StringToGoComment(param.Description),
-	}, nil
+		GoType:         "string",
+		Description:    StringToGoComment(param.Description),
+		DefineViaAlias: !globalState.options.Compatibility.OldParamTypeMapping,
+	}
 }
 
 // setSkipOptionalPointerForContainerType ensures that the "optional pointer" is skipped on container types (such as a slice or a map).

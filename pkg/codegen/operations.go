@@ -147,14 +147,7 @@ func (pd *ParameterDefinition) IsJson() bool {
 }
 
 func (pd *ParameterDefinition) IsPassThrough() bool {
-	p := pd.Spec
-	if len(p.Content) > 1 {
-		return true
-	}
-	if len(p.Content) == 1 {
-		return !pd.IsJson()
-	}
-	return false
+	return isPassThroughParameter(pd.Spec)
 }
 
 func (pd *ParameterDefinition) IsStyled() bool {
@@ -366,7 +359,16 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		// If this is a reference to a predefined type, simply use the reference
 		// name as the type. $ref: "#/components/schemas/custom_type" becomes
 		// "CustomType".
-		if IsGoTypeReference(paramOrRef.Ref) {
+		//
+		// A pass-through parameter (non-JSON content) is read as a plain string
+		// from the request, so it keeps the string type the templates assign
+		// from. Naming it after the component made the generated server assign
+		// a string to the named type and the client pass the named type where a
+		// string is expected, so it did not compile (issue #2731).
+		// compatibility.old-param-type-mapping names it after the component
+		// all the same, for those who generate only the models.
+		keepString := isPassThroughParameter(param) && !globalState.options.Compatibility.OldParamTypeMapping
+		if IsGoTypeReference(paramOrRef.Ref) && !keepString {
 			goType, err := RefPathToGoType(paramOrRef.Ref)
 			if err != nil {
 				return nil, fmt.Errorf("error dereferencing (%s) for param (%s): %s",
@@ -377,6 +379,22 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		outParams = append(outParams, pd)
 	}
 	return outParams, nil
+}
+
+// isPassThroughParameter reports whether the parameter is read as an opaque
+// string rather than decoded: its `content` is not JSON, or it lists more
+// than one media type, in which case there is no telling which to decode.
+func isPassThroughParameter(param *openapi3.Parameter) bool {
+	if param == nil {
+		return false
+	}
+	if len(param.Content) > 1 {
+		return true
+	}
+	for mediaType := range param.Content {
+		return !util.IsMediaTypeJson(mediaType)
+	}
+	return false
 }
 
 // paramNeedsHoisting reports whether a parameter's schema produces a named
@@ -840,6 +858,15 @@ func (o *OperationDefinition) AllParams() []ParameterDefinition {
 // engine.
 func (o *OperationDefinition) RequiresParamObject() bool {
 	return len(o.Params()) > 0
+}
+
+// HasStyledQueryParams reports whether any query parameter is described by a
+// schema and a style, so that the query string has to be parsed to bind it.
+// Parameters described by content are read from the request by name.
+func (o *OperationDefinition) HasStyledQueryParams() bool {
+	return slices.ContainsFunc(o.QueryParams, func(p ParameterDefinition) bool {
+		return p.IsStyled()
+	})
 }
 
 // HasBody is called by the template engine to determine whether to generate body

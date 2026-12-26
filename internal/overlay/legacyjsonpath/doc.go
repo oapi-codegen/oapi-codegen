@@ -19,7 +19,10 @@
 //     up one level. A filter after recursive descent, ..[?(P)], keeps its
 //     place.
 //   - X =~ /re/ becomes search(X, 're'). Flags after the closing / are an
-//     error, as they were before.
+//     error, as they were before. RFC 9535 has no anchors and search()
+//     matches ^ and $ as ordinary characters, so a regular expression that
+//     uses them becomes a call to a function that is not part of RFC 9535;
+//     parse translated targets with NewParser, which provides it.
 //   - A comparison whose query selects several nodes through a wildcard,
 //     X[*] == v, becomes a nested filter, X[?@ == v]. RFC 9535 only allows
 //     queries that select at most one node in comparisons.

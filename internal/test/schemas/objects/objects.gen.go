@@ -66,6 +66,16 @@ type ObjectWithJsonField struct {
 	Value2 json.RawMessage `json:"value2,omitempty"`
 }
 
+// RequiredNullableContainers defines model for RequiredNullableContainers.
+type RequiredNullableContainers struct {
+	Attrs                *map[string]int   `json:"attrs"`
+	OmitAttrs            *map[string]int   `json:"omitAttrs,omitzero"`
+	OmitTags             *[]string         `json:"omitTags,omitempty"`
+	Optional             *[]string         `json:"optional,omitempty"`
+	Tags                 *[]string         `json:"tags"`
+	AdditionalProperties map[string]string `json:"-"`
+}
+
 // SchemaObject defines model for SchemaObject.
 type SchemaObject struct {
 	FirstName string `json:"firstName"`
@@ -389,6 +399,130 @@ func (a AdditionalPropertiesObject4_Inner) MarshalJSON() ([]byte, error) {
 	object["name"], err = runtime.JSONMarshal(a.Name)
 	if err != nil {
 		return nil, fmt.Errorf("error marshaling 'name': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for RequiredNullableContainers. Returns the specified
+// element and whether it was found
+func (a RequiredNullableContainers) Get(fieldName string) (value string, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for RequiredNullableContainers
+func (a *RequiredNullableContainers) Set(fieldName string, value string) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]string)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for RequiredNullableContainers to handle AdditionalProperties
+func (a *RequiredNullableContainers) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["attrs"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Attrs)
+		if err != nil {
+			return fmt.Errorf("error reading 'attrs': %w", err)
+		}
+		delete(object, "attrs")
+	}
+
+	if raw, found := object["omitAttrs"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.OmitAttrs)
+		if err != nil {
+			return fmt.Errorf("error reading 'omitAttrs': %w", err)
+		}
+		delete(object, "omitAttrs")
+	}
+
+	if raw, found := object["omitTags"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.OmitTags)
+		if err != nil {
+			return fmt.Errorf("error reading 'omitTags': %w", err)
+		}
+		delete(object, "omitTags")
+	}
+
+	if raw, found := object["optional"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Optional)
+		if err != nil {
+			return fmt.Errorf("error reading 'optional': %w", err)
+		}
+		delete(object, "optional")
+	}
+
+	if raw, found := object["tags"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Tags)
+		if err != nil {
+			return fmt.Errorf("error reading 'tags': %w", err)
+		}
+		delete(object, "tags")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]string)
+		for fieldName, fieldBuf := range object {
+			var fieldVal string
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for RequiredNullableContainers to handle AdditionalProperties
+func (a RequiredNullableContainers) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["attrs"], err = runtime.JSONMarshal(a.Attrs)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'attrs': %w", err)
+	}
+
+	if a.OmitAttrs != nil {
+		object["omitAttrs"], err = runtime.JSONMarshal(a.OmitAttrs)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'omitAttrs': %w", err)
+		}
+	}
+
+	if a.OmitTags != nil {
+		object["omitTags"], err = runtime.JSONMarshal(a.OmitTags)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'omitTags': %w", err)
+		}
+	}
+
+	if a.Optional != nil {
+		object["optional"], err = runtime.JSONMarshal(a.Optional)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'optional': %w", err)
+		}
+	}
+
+	object["tags"], err = runtime.JSONMarshal(a.Tags)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'tags': %w", err)
 	}
 
 	for fieldName, field := range a.AdditionalProperties {

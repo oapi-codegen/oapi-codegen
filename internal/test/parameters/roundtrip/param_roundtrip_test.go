@@ -325,6 +325,15 @@ func testImpl(t *testing.T, handler http.Handler, routesEncodedSlash bool) {
 				doRoundTrip(t, req, &got)
 				assert.Equal(t, "hello world", got)
 			})
+
+			// The same parameter, declared in components and referenced.
+			t.Run("passthrough string by reference", func(t *testing.T) {
+				req, err := paramclient.NewGetRefPassThroughPathRequest(server, "hello world")
+				require.NoError(t, err)
+				var got string
+				doRoundTrip(t, req, &got)
+				assert.Equal(t, "hello world", got)
+			})
 		})
 	})
 
@@ -332,6 +341,16 @@ func testImpl(t *testing.T, handler http.Handler, routesEncodedSlash bool) {
 	// Query Parameters
 	// =========================================================================
 	t.Run("query", func(t *testing.T) {
+		t.Run("content only", func(t *testing.T) {
+			note := "50% & more"
+			params := paramclient.GetQueryContentParams{Co: expectedComplexObject, Note: &note}
+			req, err := paramclient.NewGetQueryContentRequest(server, &params)
+			require.NoError(t, err)
+			var got paramclient.GetQueryContentParams
+			doRoundTrip(t, req, &got)
+			assert.Equal(t, params, got)
+		})
+
 		t.Run("form", func(t *testing.T) {
 			expectedArray2 := []int32{6, 7, 8}
 			expectedObject2 := paramclient.Object{FirstName: "Marcin", Role: "annoyed_at_swagger"}
@@ -576,6 +595,53 @@ func testImpl(t *testing.T, handler http.Handler, routesEncodedSlash bool) {
 			doRoundTrip(t, req, &got)
 			require.NotNil(t, got.O)
 			assert.Equal(t, expectedObject, *got.O)
+		})
+	})
+
+	// =========================================================================
+	// Referenced pass-through parameters
+	// =========================================================================
+	// A parameter whose content is not JSON is bound as the raw string. Each of
+	// these is a $ref to components/parameters, which names a Go type for it;
+	// the types file and the server are generated separately here, so they
+	// have to agree on the type of each field (issue #2731).
+	t.Run("pass-through by reference", func(t *testing.T) {
+		note := "50% & more"
+		multi := `{"firstName":"Alex"}`
+		header := "raw header value"
+		cookie := "raw-cookie-value"
+
+		t.Run("all params at once", func(t *testing.T) {
+			params := paramclient.GetRefPassThroughParams{
+				RefNote:         &note,
+				RefNoteRequired: "a=b&c",
+				RefMulti:        &multi,
+				XRefPassThrough: &header,
+				RefCookie:       &cookie,
+			}
+			req, err := paramclient.NewGetRefPassThroughRequest(server, &params)
+			require.NoError(t, err)
+			var got paramclient.GetRefPassThroughParams
+			doRoundTrip(t, req, &got)
+			assert.Equal(t, params, got)
+		})
+
+		t.Run("required only", func(t *testing.T) {
+			params := paramclient.GetRefPassThroughParams{RefNoteRequired: "only"}
+			req, err := paramclient.NewGetRefPassThroughRequest(server, &params)
+			require.NoError(t, err)
+			var got paramclient.GetRefPassThroughParams
+			doRoundTrip(t, req, &got)
+			assert.Equal(t, params, got)
+		})
+
+		t.Run("required missing", func(t *testing.T) {
+			req, err := http.NewRequest(http.MethodGet, server+"/refPassThrough?refNote=x", nil)
+			require.NoError(t, err)
+			req.RequestURI = req.URL.RequestURI()
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			assert.Equal(t, http.StatusBadRequest, rec.Code, "body: %s", rec.Body.String())
 		})
 	})
 

@@ -72,6 +72,9 @@ type ServerInterface interface {
 	// (GET /passThrough/{param})
 	GetPassThrough(c *gin.Context, param string)
 
+	// (GET /queryContent)
+	GetQueryContent(c *gin.Context, params GetQueryContentParams)
+
 	// (GET /queryDeepObject)
 	GetDeepObject(c *gin.Context, params GetDeepObjectParams)
 
@@ -80,6 +83,12 @@ type ServerInterface interface {
 
 	// (GET /queryForm)
 	GetQueryForm(c *gin.Context, params GetQueryFormParams)
+
+	// (GET /refPassThrough)
+	GetRefPassThrough(c *gin.Context, params GetRefPassThroughParams)
+
+	// (GET /refPassThrough/{param})
+	GetRefPassThroughPath(c *gin.Context, param string)
 
 	// (GET /simpleExplodeArray/{param*})
 	GetSimpleExplodeArray(c *gin.Context, param []int32)
@@ -823,6 +832,51 @@ func (siw *ServerInterfaceWrapper) GetPassThrough(c *gin.Context) {
 	siw.Handler.GetPassThrough(c, param)
 }
 
+// GetQueryContent operation middleware
+func (siw *ServerInterfaceWrapper) GetQueryContent(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetQueryContentParams
+
+	// ------------- Required query parameter "co" -------------
+
+	if paramValue := c.Query("co"); paramValue != "" {
+
+		var value ComplexObject
+		err = runtime.JSONUnmarshal([]byte(paramValue), &value)
+		if err != nil {
+			siw.ErrorHandler(c, fmt.Errorf("Error unmarshaling parameter 'co' as JSON: %w", err), http.StatusBadRequest)
+			return
+		}
+
+		params.Co = value
+
+	} else {
+		siw.ErrorHandler(c, fmt.Errorf("Query argument co is required, but not found"), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "note" -------------
+
+	if paramValue := c.Query("note"); paramValue != "" {
+
+		params.Note = &paramValue
+
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetQueryContent(c, params)
+}
+
 // GetDeepObject operation middleware
 func (siw *ServerInterfaceWrapper) GetDeepObject(c *gin.Context) {
 
@@ -981,6 +1035,99 @@ func (siw *ServerInterfaceWrapper) GetQueryForm(c *gin.Context) {
 	}
 
 	siw.Handler.GetQueryForm(c, params)
+}
+
+// GetRefPassThrough operation middleware
+func (siw *ServerInterfaceWrapper) GetRefPassThrough(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRefPassThroughParams
+
+	// ------------- Optional query parameter "refNote" -------------
+
+	if paramValue := c.Query("refNote"); paramValue != "" {
+
+		params.RefNote = &paramValue
+
+	}
+
+	// ------------- Required query parameter "refNoteRequired" -------------
+
+	if paramValue := c.Query("refNoteRequired"); paramValue != "" {
+
+		params.RefNoteRequired = paramValue
+
+	} else {
+		siw.ErrorHandler(c, fmt.Errorf("Query argument refNoteRequired is required, but not found"), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "refMulti" -------------
+
+	if paramValue := c.Query("refMulti"); paramValue != "" {
+
+		params.RefMulti = &paramValue
+
+	}
+
+	headers := c.Request.Header
+
+	// ------------- Optional header parameter "X-Ref-Pass-Through" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Ref-Pass-Through")]; found {
+		var XRefPassThrough string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandler(c, fmt.Errorf("Expected one value for X-Ref-Pass-Through, got %d", n), http.StatusBadRequest)
+			return
+		}
+
+		XRefPassThrough = valueList[0]
+
+		params.XRefPassThrough = &XRefPassThrough
+
+	}
+
+	{
+		var cookie string
+
+		if cookie, err = c.Cookie("refCookie"); err == nil {
+			params.RefCookie = &cookie
+
+		}
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetRefPassThrough(c, params)
+}
+
+// GetRefPassThroughPath operation middleware
+func (siw *ServerInterfaceWrapper) GetRefPassThroughPath(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "param" -------------
+	var param string
+
+	param = c.Param("param")
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetRefPassThroughPath(c, param)
 }
 
 // GetSimpleExplodeArray operation middleware
@@ -1227,8 +1374,11 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/matrixExplodePrimitive/:id", wrapper.GetMatrixExplodePrimitive)
 	router.GET(options.BaseURL+"/contentObject/:param", wrapper.GetContentObject)
 	router.GET(options.BaseURL+"/passThrough/:param", wrapper.GetPassThrough)
+	router.GET(options.BaseURL+"/refPassThrough/:param", wrapper.GetRefPassThroughPath)
+	router.GET(options.BaseURL+"/refPassThrough", wrapper.GetRefPassThrough)
 	router.GET(options.BaseURL+"/startingWithNumber/:1param", wrapper.GetStartingWithNumber)
 	router.GET(options.BaseURL+"/queryForm", wrapper.GetQueryForm)
+	router.GET(options.BaseURL+"/queryContent", wrapper.GetQueryContent)
 	router.GET(options.BaseURL+"/queryDelimited", wrapper.GetQueryDelimited)
 	router.GET(options.BaseURL+"/queryDeepObject", wrapper.GetDeepObject)
 	router.GET(options.BaseURL+"/header", wrapper.GetHeader)
@@ -1241,29 +1391,32 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"3Fpbc6M2FP4rjNqnDjZ2tk/0KbPdtul0k7TOTDuTyYMCx7G2IGklOZuMh//ekQADAnOxIZe+2ejoXD7p",
-	"O0LnsEMBizmjQJVE/g4JkJxRCebPisQ8gr+yR/pJwKgCqvRPBU/K4xEmVP+TwQZibJ4/c0A+kkoQ+oCS",
-	"JHFRCDIQhCvCKPLRuSONXie35bD7LxAopEVTPcb6R6alnq7SQX+HuGAchCKpcxdhyRqhCh5AoMRFF/I8",
-	"jAktDd4zFgGmerBQ9r2ANfLRd14Rv5cZ964KfwR83RIBIfJv88muNl3Yuauorfq4JkKqSxxDAzAuEixq",
-	"GrCsGim3pOrOYEromunJEQkgWxxqDKHPFzdauyJKq0c3IJWzAvEIArnoEYRMl2E5X8wXWpBxoJgT5KMP",
-	"88V8iVzEsdoY/71svdP4vB3HAseJHnkAE64OFut11auBfgX1sTzBqBI4BgVCIv+2sn8w5xEJzGTvi2TW",
-	"LmpbnurGyNBAvnEbuTkMxjIqY6nEFpI7t7rHzxaLQ/b2cp5FhMTY9ALG/iXQjoaRqMFQJQQXJCaKPGpB",
-	"eOIRCwH5axxJyAILcjV5aMgtQbVmIsYqJcGHM+TWOJG4vSxqeA4YhJMtZlZCBwuBn/uaxRWzREEse9nf",
-	"P0mtNfhTc6MN7+nc2MPCcsL0woVVHOqXymzTdYttEBxncSq6VyMJUoECw8YIAobqIOgxRyosFKEPzjei",
-	"Ng7dxvcgDmlZygoQduq2s0sIa7yN1LEZBug2lgcTzCe6ja91YpFdGeY6H0xD1GqdRxxtQeZxft2CeC7C",
-	"BKNaba6zJFpErEeQf7tcLNyzxeLO7ZEM6in3R+TbLlLm5LslC34DOATRll5/SyVOTa+bXE0W/D+z69KU",
-	"SRNti+nZpyw3vEjqrTtyrqWbnXixRHzAq1dOx3Wv0tzUDNYU2fmQB+8uSdcDyRTlASXuOJcOyujs99XV",
-	"ZZ5kXOeebWnoYOmoDTgCf3NSX5xMx2GCYilnNxvBtg+bY04UW+NytsqkZ38TtZld5tIvdspE+B6ibO8a",
-	"fnm7ucmoP7S+6v9hT6sn4ib29HlLH4ffLpLq2dyBTIRozHf/Mmb57WgoaIcuSWOg1of8L4XP/kgbDlH5",
-	"IJ4ApR5bamKILlkT8brxqc5rQad8bPyPqLePv0q+AcB1su8U5N4E/Wq860anD99OweVVCRdjJciTxTcS",
-	"tmejz7VJx6QiEk5OtDS66QDbE20QYsefcR2QDWPY1OCUqPbTIHxOOuA6IBpAtsnwqZ1vJOwBzgin23tm",
-	"XP1wG4baCUfb+2BdlW49oDntXHvTPONYyuw62qdBc12It7ZnBty0X6X5YgqWPwPwovd2KOSSVEepMATg",
-	"7bUfq04apqqP5oxVNik2Slj4PPZ1P0Mu0oyAsA24P6uSHeBJjgNwwlzcaa3sWTjKsVosBYLGncL5htos",
-	"4ce6y8d3V3tT8nZspvzCRNy51EaoY5V7VZMtuGB8uPRUNLCabHn1Yk71qyrbmE3f47MsjmFwH2pX48OO",
-	"dpqWdhuFRzNoVYxtO+0Nw1euv1vOHtcjtZQMbJGekNnS74iqF4weBcZVbdrbrVynIaLJUKt82TMAtrdT",
-	"u54aodJdo/vtetU489WL15NhZF/v+yL0bsrX0yPX/9u6VdPEN1HAngylI8jXwrp3S7OVOTz7Y7DK30jG",
-	"AKD23eqU4WavGboTnjbCvd2yR9S1aRPWNpYTFzc0wuZz3dTvrYiQjzZKcd/zsm91FUg1DwF4jPkcE5Tc",
-	"Jf8NAA==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

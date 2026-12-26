@@ -78,7 +78,7 @@ func compileTarget(target string, legacy bool) (*jsonpath.Path, error) {
 			}
 			return nil, errors.New(msg)
 		}
-		path, err := jsonpath.Parse(translated)
+		path, err := legacyjsonpath.NewParser().Parse(translated)
 		if err != nil {
 			return nil, fmt.Errorf("target %q was translated to %q, which is not valid RFC 9535 JSONPath: %w", target, translated, err)
 		}

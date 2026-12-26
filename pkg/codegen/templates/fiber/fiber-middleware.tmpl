@@ -62,7 +62,7 @@ func (siw *ServerInterfaceWrapper) {{$opid}}(c {{template "fiber.ctxType" .}}) e
     // Parameter object where we will unmarshal all parameters from the context
     var params {{.OperationId}}Params
 
-    {{if .QueryParams}}
+    {{if .HasStyledQueryParams}}
     var query url.Values
     query, err = url.ParseQuery(string(c.Request().URI().QueryString()))
     if err != nil {
