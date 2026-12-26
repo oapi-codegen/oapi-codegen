@@ -2049,4 +2049,29 @@ components:
 			assertField(t, code, "Styled", "*Styled")
 		})
 	}
+
+	// compatibility.old-param-type-mapping keeps what was generated before
+	// the fix: each component's type is a defined type, which the fields
+	// are typed by. Only the models are generated here, since a client or
+	// a server for these parameters does not compile that way.
+	for _, oldAliasing := range []bool{false, true} {
+		t.Run(fmt.Sprintf("old-param-type-mapping,old-aliasing=%v", oldAliasing), func(t *testing.T) {
+			code := generateSpec(t, spec, func(cfg *Configuration) {
+				cfg.Compatibility.OldParamTypeMapping = true
+				cfg.Compatibility.OldAliasing = oldAliasing
+			})
+
+			assertField(t, code, "Note", "*Note")
+			assertField(t, code, "NoteRequired", "NoteRequired")
+			assertField(t, code, "Multi", "*Multi")
+			assertField(t, code, "XTrace", "*Trace")
+			assertField(t, code, "Session", "*Session")
+			assert.Contains(t, code, "\ntype Filter string\n")
+			assert.Contains(t, code, "\ntype Note string\n")
+			assert.Contains(t, code, "\ntype Multi string\n")
+
+			assertField(t, code, "Decoded", "*Decoded")
+			assertField(t, code, "Styled", "*Styled")
+		})
+	}
 }

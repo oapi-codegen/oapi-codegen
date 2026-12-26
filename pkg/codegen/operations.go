@@ -365,7 +365,10 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		// from. Naming it after the component made the generated server assign
 		// a string to the named type and the client pass the named type where a
 		// string is expected, so it did not compile (issue #2731).
-		if IsGoTypeReference(paramOrRef.Ref) && !isPassThroughParameter(param) {
+		// compatibility.old-param-type-mapping names it after the component
+		// all the same, for those who generate only the models.
+		keepString := isPassThroughParameter(param) && !globalState.options.Compatibility.OldParamTypeMapping
+		if IsGoTypeReference(paramOrRef.Ref) && !keepString {
 			goType, err := RefPathToGoType(paramOrRef.Ref)
 			if err != nil {
 				return nil, fmt.Errorf("error dereferencing (%s) for param (%s): %s",

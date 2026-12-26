@@ -11,6 +11,8 @@
 // oldaliasing package generates the same spec under
 // `compatibility.old-aliasing`, where the component's type is a defined type
 // rather than an alias of string, so that nothing else can make the two agree.
+// The oldparamtypemapping package generates its models under
+// `compatibility.old-param-type-mapping`, which keeps the types as they were.
 package parameterspassthrough
 
 //go:generate go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen --config=config.yaml spec.yaml

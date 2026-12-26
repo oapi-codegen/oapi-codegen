@@ -2413,11 +2413,14 @@ func paramToGoType(param *openapi3.Parameter, path []string) (Schema, error) {
 // parameter are plain strings, whether it is referenced or declared inline
 // (see describeParameters), and with an alias a value of the component's
 // type is still one of those.
+//
+// Under compatibility.old-param-type-mapping it is the defined type it used
+// to be, which fields and arguments are then typed by.
 func passThroughParamSchema(param *openapi3.Parameter) Schema {
 	return Schema{
 		GoType:         "string",
 		Description:    StringToGoComment(param.Description),
-		DefineViaAlias: true,
+		DefineViaAlias: !globalState.options.Compatibility.OldParamTypeMapping,
 	}
 }
 
