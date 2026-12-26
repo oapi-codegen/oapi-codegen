@@ -125,8 +125,14 @@ type strictHandler struct {
             return
         } else if validResponse, ok := response.({{$opid | ucFirst}}ResponseObject); ok {
             if err := validResponse.Visit{{$opid}}Response(ctx); err != nil {
-                ctx.StopWithError(http.StatusInternalServerError, err)
-                return
+                // Iris keeps Written at NoWritten (-1) until the first Write.
+                if ctx.ResponseWriter().Written() < 0 {
+                    ctx.StopWithError(http.StatusInternalServerError, err)
+                    return
+                }
+                // net/http recovers ErrAbortHandler and closes the connection
+                // without logging, so the client sees a truncated body.
+                panic(http.ErrAbortHandler)
             }
         } else if response != nil {
             ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))

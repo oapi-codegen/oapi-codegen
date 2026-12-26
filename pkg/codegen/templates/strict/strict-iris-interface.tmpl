@@ -80,19 +80,14 @@
             {{end}}
 
             func (response {{$receiverTypeName}}) Visit{{$opid}}Response(ctx iris.Context) error {
-                {{template "strict.responseHeaders" (dict "Headers" $headers "Setter" "ctx.ResponseWriter().Header().Set") -}}
                 {{if .IsMultipart -}}
                     writer := multipart.NewWriter(ctx.ResponseWriter())
                 {{end -}}
-                ctx.ResponseWriter().Header().Set("Content-Type", {{if .IsMultipart}}{{if eq .ContentType "multipart/form-data"}}writer.FormDataContentType(){{else}}mime.FormatMediaType({{.ContentType | toGoString}}, map[string]string{"boundary": writer.Boundary()}){{end}}{{else if .HasFixedContentType }}{{.ContentType | toGoString}}{{else}}response.ContentType{{end}})
-                {{if not .IsSupported -}}
-                    if response.ContentLength != 0 {
-                        ctx.ResponseWriter().Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
-                    }
-                {{end -}}
-                ctx.StatusCode({{if $fixedStatusCode}}{{$statusCode}}{{else}}response.StatusCode{{end}})
                 {{$hasBodyVar := or ($hasHeaders) (not $fixedStatusCode) (not .CanUseDirectResponseType)}}
                 {{if .IsJSON -}}
+                    {{template "strict.responseHeaders" (dict "Headers" $headers "Setter" "ctx.ResponseWriter().Header().Set") -}}
+                    ctx.ResponseWriter().Header().Set("Content-Type", {{if .HasFixedContentType }}{{.ContentType | toGoString}}{{else}}response.ContentType{{end}})
+                    ctx.StatusCode({{if $fixedStatusCode}}{{$statusCode}}{{else}}response.StatusCode{{end}})
                     {{/* See strict-interface.tmpl: encode a $ref response's embedded envelope, not the wrapper. */ -}}
                     {{$envelope := "response" -}}
                     {{if $isRef}}{{$envelope = printf "response.%s%sResponse" ($ref | withoutPkgName) .NameTagOrContentType}}{{end -}}
@@ -103,9 +98,15 @@
                         return ctx.JSON(&{{if $hasBodyVar}}response.Body{{else}}{{$envelope}}{{end}})
                     {{end -}}
                 {{else if .IsText -}}
+                    {{template "strict.responseHeaders" (dict "Headers" $headers "Setter" "ctx.ResponseWriter().Header().Set") -}}
+                    ctx.ResponseWriter().Header().Set("Content-Type", {{if .HasFixedContentType }}{{.ContentType | toGoString}}{{else}}response.ContentType{{end}})
+                    ctx.StatusCode({{if $fixedStatusCode}}{{$statusCode}}{{else}}response.StatusCode{{end}})
                     _, err := ctx.WriteString(fmt.Sprint({{if $hasBodyVar}}response.Body{{else}}response{{end}}))
                     return err
                 {{else if .IsFormdata -}}
+                    {{template "strict.responseHeaders" (dict "Headers" $headers "Setter" "ctx.ResponseWriter().Header().Set") -}}
+                    ctx.ResponseWriter().Header().Set("Content-Type", {{if .HasFixedContentType }}{{.ContentType | toGoString}}{{else}}response.ContentType{{end}})
+                    ctx.StatusCode({{if $fixedStatusCode}}{{$statusCode}}{{else}}response.StatusCode{{end}})
                     {{/* See strict-interface.tmpl: marshal a $ref response's embedded envelope, not the wrapper. */ -}}
                     if form, err := runtime.MarshalForm({{if $hasBodyVar}}response.Body{{else if $isRef}}response.{{$ref | withoutPkgName}}{{.NameTagOrContentType}}Response{{else}}response{{end}}, nil); err != nil {
                         return err
@@ -114,40 +115,100 @@
                         return err
                     }
                 {{else if .IsMultipart -}}
+                    {{template "strict.responseHeaders" (dict "Headers" $headers "Setter" "ctx.ResponseWriter().Header().Set") -}}
+                    ctx.ResponseWriter().Header().Set("Content-Type", {{if eq .ContentType "multipart/form-data"}}writer.FormDataContentType(){{else}}mime.FormatMediaType({{.ContentType | toGoString}}, map[string]string{"boundary": writer.Boundary()}){{end}})
+                    ctx.StatusCode({{if $fixedStatusCode}}{{$statusCode}}{{else}}response.StatusCode{{end}})
                     defer writer.Close()
                     return {{if $hasBodyVar}}response.Body{{else}}response{{end}}(writer);
                 {{else -}}
                     if closer, ok := response.Body.(io.ReadCloser); ok {
                         defer closer.Close()
                     }
-                    {{if .IsStreamingContentType -}}
-                        flusher, ok := ctx.ResponseWriter().(http.Flusher)
-                        if !ok {
-                            // Fall back to buffered copy when the response writer
-                            // doesn't support flushing.
-                            _, err := io.Copy(ctx.ResponseWriter(), response.Body)
+                    writeDownloadHeaders := func() error {
+                        {{template "strict.responseHeadersFunc" (dict "Headers" $headers "Setter" "ctx.ResponseWriter().Header().Set") -}}
+                        ctx.ResponseWriter().Header().Set("Content-Type", {{if .HasFixedContentType }}{{.ContentType | toGoString}}{{else}}response.ContentType{{end}})
+                        {{if not .IsSupported -}}
+                            if response.ContentLength != 0 {
+                                ctx.ResponseWriter().Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+                            }
+                        {{end -}}
+                        ctx.StatusCode({{if $fixedStatusCode}}{{$statusCode}}{{else}}response.StatusCode{{end}})
+                        return nil
+                    }
+                    if response.Body == nil {
+                        if err := writeDownloadHeaders(); err != nil {
                             return err
                         }
-                        // Flush after each chunk so streaming clients see data
-                        // immediately instead of waiting on buffering.
-                        buf := make([]byte, 4096)
+                        _, err := io.Copy(ctx.ResponseWriter(), response.Body)
+                        return err
+                    }
+                    // Read the first useful block before mutating headers or status so a
+                    // failed download can still become a clean error response.
+                    buf := make([]byte, 32*1024)
+                    var n int
+                    var readErr error
+                    emptyReads := 0
+                    for {
+                        n, readErr = response.Body.Read(buf)
+                        if n > 0 || readErr != nil {
+                            break
+                        }
+                        emptyReads++
+                        if emptyReads >= 100 {
+                            return io.ErrNoProgress
+                        }
+                    }
+                    if n == 0 && readErr != io.EOF {
+                        return readErr
+                    }
+                    if err := writeDownloadHeaders(); err != nil {
+                        return err
+                    }
+                    if n > 0 {
+                        if _, err := ctx.ResponseWriter().Write(buf[:n]); err != nil {
+                            return err
+                        }
+                    }
+                    if readErr == io.EOF {
+                        return nil
+                    }
+                    if readErr != nil {
+                        return readErr
+                    }
+                    {{if .IsStreamingContentType -}}
+                        flusher, ok := ctx.ResponseWriter().(http.Flusher)
+                        if n > 0 && ok {
+                            flusher.Flush()
+                        }
+                        if !ok {
+                            _, err := io.CopyBuffer(ctx.ResponseWriter(), response.Body, buf)
+                            return err
+                        }
+                        emptyReads = 0
                         for {
-                            n, err := response.Body.Read(buf)
+                            n, readErr = response.Body.Read(buf)
                             if n > 0 {
+                                emptyReads = 0
                                 if _, writeErr := ctx.ResponseWriter().Write(buf[:n]); writeErr != nil {
                                     return writeErr
                                 }
                                 flusher.Flush()
+                            } else if readErr == nil {
+                                emptyReads++
+                                if emptyReads >= 100 {
+                                    return io.ErrNoProgress
+                                }
+                                continue
                             }
-                            if err != nil {
-                                if err == io.EOF {
+                            if readErr != nil {
+                                if readErr == io.EOF {
                                     return nil
                                 }
-                                return err
+                                return readErr
                             }
                         }
                     {{else -}}
-                        _, err := io.Copy(ctx.ResponseWriter(), response.Body)
+                        _, err := io.CopyBuffer(ctx.ResponseWriter(), response.Body, buf)
                         return err
                     {{end}}{{/* if .IsStreamingContentType */ -}}
                 {{end}}{{/* if .IsJSON */ -}}

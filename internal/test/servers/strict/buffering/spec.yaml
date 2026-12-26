@@ -86,11 +86,25 @@ paths:
       responses:
         "200":
           description: OK
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
           content:
             application/octet-stream:
               schema:
                 type: string
                 format: binary
+  /stream:
+    get:
+      operationId: StreamEndpoint
+      responses:
+        "200":
+          description: OK
+          content:
+            text/event-stream:
+              schema:
+                type: string
 components:
   schemas:
     Request:

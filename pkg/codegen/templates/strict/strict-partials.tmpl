@@ -48,6 +48,38 @@ the already-dereferenced Go expression holding the header value.
 {{- end -}}
 
 {{/*
+"strict.responseHeadersFunc" is the same header writer as
+"strict.responseHeaders", but it is emitted inside a helper that returns error.
+A styling failure returns from that helper instead of from Visit*Response.
+*/}}
+{{define "strict.responseHeadersFunc" -}}
+{{- $setter := .Setter -}}
+{{- range .Headers -}}
+{{if .IsNullable -}}
+if response.Headers.{{.GoName}}.IsSpecified() {
+{{template "strict.styleResponseHeaderFunc" (dict "Header" . "Setter" $setter "Value" (printf "response.Headers.%s.MustGet()" .GoName))}}
+}
+{{else if .IsOptional -}}
+if response.Headers.{{.GoName}} != nil {
+{{template "strict.styleResponseHeaderFunc" (dict "Header" . "Setter" $setter "Value" (printf "*response.Headers.%s" .GoName))}}
+}
+{{else -}}
+{{template "strict.styleResponseHeaderFunc" (dict "Header" . "Setter" $setter "Value" (printf "response.Headers.%s" .GoName))}}
+{{end -}}
+{{end -}}
+{{end -}}
+
+{{define "strict.styleResponseHeaderFunc" -}}
+{
+    v, err := runtime.StyleParamWithOptions("{{.Header.Style}}", {{.Header.Explode}}, "{{.Header.Name}}", {{.Value}}, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "{{.Header.SchemaType}}", Format: "{{.Header.SchemaFormat}}"})
+    if err != nil {
+        return fmt.Errorf("error styling response header {{.Header.Name}}: %w", err)
+    }
+    {{.Setter}}("{{.Header.Name}}", v)
+}
+{{- end -}}
+
+{{/*
 "strict.jsonBody" declares `body`, the value a Visit*Response method encodes for
 a JSON response whose envelope is a defined type over a named Go type (see
 ResponseContentDefinition.ConvertsJSONEnvelope). A defined type has none of its
