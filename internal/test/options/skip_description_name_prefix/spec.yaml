@@ -1,0 +1,74 @@
+# From issue-1333: remove the Go name prefix from generated comments
+openapi: 3.0.3
+info:
+  title: skip-description-name-prefix
+  version: 1.0.0
+paths:
+  /errors:
+    get:
+      operationId: listErrors
+      security:
+        - bearer: []
+      parameters:
+        - name: limit
+          in: query
+          description: Limit is the maximum number of errors to return.
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: No errors
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    Filter:
+      name: filter
+      in: query
+      description: |-
+        Filter is an expression in our own syntax.
+        It is passed on as it is.
+      content:
+        text/plain:
+          schema:
+            type: string
+    Sort:
+      name: sort
+      in: query
+      description: Sort is given in one of two syntaxes.
+      content:
+        text/plain:
+          schema:
+            type: string
+        application/json:
+          schema:
+            type: string
+  schemas:
+    Error:
+      type: object
+      description: Error is returned when a request fails.
+      required: [code]
+      properties:
+        code:
+          type: string
+          description: Code is a machine-readable error code.
+        message:
+          type: string
+          description: |-
+            Message is a human-readable message.
+            It may span lines.
+        reason:
+          type: string
+          deprecated: true
+          x-deprecated-reason: use code
+          description: Reason is the former error code.
+        plain:
+          type: string
+    Severity:
+      type: string
+      description: Severity says how bad an error is.
+      enum: [low, high]
+    Undescribed:
+      type: string

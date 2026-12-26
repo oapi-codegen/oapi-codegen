@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../../../configuration-schema.json
+package: optionsskipdescriptionnameprefix
+output: skip_description_name_prefix.gen.go
+generate:
+  models: true
+compatibility:
+  # emits a context key type for each security scheme
+  enable-auth-scopes-on-context: true
+output-options:
+  skip-prune: true
+  # skip-description-name-prefix: don't put the Go name in front of descriptions
+  skip-description-name-prefix: true

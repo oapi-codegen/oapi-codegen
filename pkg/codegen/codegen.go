@@ -1473,9 +1473,15 @@ func GenerateTypesForSecuritySchemes(t *template.Template, schemes map[string]*o
 		}
 		// Generate a type to be used as a key in context.WithValue
 		goTypeName := LowercaseFirstCharacter(SchemaNameToTypeName(schemeName)) + "ContextKey"
+		description := fmt.Sprintf("is the context key for %s security scheme", schemeName)
+		if globalState.options.OutputOptions.SkipDescriptionNamePrefix {
+			// This sentence is ours, not the spec's, and needs its subject,
+			// which the doc comment no longer adds.
+			description = goTypeName + " " + description
+		}
 		goType := Schema{
 			GoType:      "string",
-			Description: fmt.Sprintf("is the context key for %s security scheme", schemeName),
+			Description: description,
 		}
 
 		types = append(types, TypeDefinition{
