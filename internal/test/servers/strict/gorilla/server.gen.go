@@ -73,6 +73,9 @@ type ServerInterface interface {
 	// (POST /urlencoded)
 	URLEncodedExample(w http.ResponseWriter, r *http.Request)
 
+	// (POST /vendor-json)
+	VendorJSONExample(w http.ResponseWriter, r *http.Request)
+
 	// (POST /with-headers)
 	HeadersExample(w http.ResponseWriter, r *http.Request, params HeadersExampleParams)
 
@@ -323,6 +326,20 @@ func (siw *ServerInterfaceWrapper) URLEncodedExample(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// VendorJSONExample operation middleware
+func (siw *ServerInterfaceWrapper) VendorJSONExample(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VendorJSONExample(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // HeadersExample operation middleware
 func (siw *ServerInterfaceWrapper) HeadersExample(w http.ResponseWriter, r *http.Request) {
 
@@ -548,6 +565,8 @@ func HandlerWithOptions(si ServerInterface, options GorillaServerOptions) http.H
 	r.HandleFunc(options.BaseURL+"/same-name-param-and-body-property/{name}", wrapper.SameNameParamAndBodyProperty).Methods(http.MethodPost)
 
 	r.HandleFunc(options.BaseURL+"/with-union", wrapper.UnionExample).Methods(http.MethodPost)
+
+	r.HandleFunc(options.BaseURL+"/vendor-json", wrapper.VendorJSONExample).Methods(http.MethodPost)
 
 	return r
 }
@@ -1248,6 +1267,42 @@ func (response URLEncodedExampledefaultResponse) VisitURLEncodedExampleResponse(
 	return nil
 }
 
+type VendorJSONExampleRequestObject struct {
+	Body *VendorJSONExampleApplicationVndAPIPlusJSONRequestBody
+}
+
+type VendorJSONExampleResponseObject interface {
+	VisitVendorJSONExampleResponse(w http.ResponseWriter) error
+}
+
+type VendorJSONExample200JSONResponse Example
+
+func (response VendorJSONExample200JSONResponse) VisitVendorJSONExampleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	// The response type doesn't have the methods of Example, so marshal it as Example,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Example
+	var body any = (*Example)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type HeadersExampleRequestObject struct {
 	Params HeadersExampleParams
 	Body   *HeadersExampleJSONRequestBody
@@ -1467,6 +1522,9 @@ type StrictServerInterface interface {
 
 	// (POST /urlencoded)
 	URLEncodedExample(ctx context.Context, request URLEncodedExampleRequestObject) (URLEncodedExampleResponseObject, error)
+
+	// (POST /vendor-json)
+	VendorJSONExample(ctx context.Context, request VendorJSONExampleRequestObject) (VendorJSONExampleResponseObject, error)
 
 	// (POST /with-headers)
 	HeadersExample(ctx context.Context, request HeadersExampleRequestObject) (HeadersExampleResponseObject, error)
@@ -2028,6 +2086,40 @@ func (sh *strictHandler) URLEncodedExample(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// VendorJSONExample operation middleware
+func (sh *strictHandler) VendorJSONExample(w http.ResponseWriter, r *http.Request) {
+	var request VendorJSONExampleRequestObject
+
+	var body VendorJSONExampleApplicationVndAPIPlusJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VendorJSONExample(ctx, request.(VendorJSONExampleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VendorJSONExample")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VendorJSONExampleResponseObject); ok {
+		if err := validResponse.VisitVendorJSONExampleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // HeadersExample operation middleware
 func (sh *strictHandler) HeadersExample(w http.ResponseWriter, r *http.Request, params HeadersExampleParams) {
 	var request HeadersExampleRequestObject
@@ -2103,31 +2195,32 @@ func (sh *strictHandler) UnionExample(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

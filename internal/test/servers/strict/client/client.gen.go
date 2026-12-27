@@ -94,6 +94,9 @@ type TextExampleTextRequestBody = TextExampleTextBody
 // URLEncodedExampleFormdataRequestBody defines body for URLEncodedExample for application/x-www-form-urlencoded ContentType.
 type URLEncodedExampleFormdataRequestBody = Example
 
+// VendorJSONExampleApplicationVndAPIPlusJSONRequestBody defines body for VendorJSONExample for application/vnd.api+json ContentType.
+type VendorJSONExampleApplicationVndAPIPlusJSONRequestBody = Example
+
 // HeadersExampleJSONRequestBody defines body for HeadersExample for application/json ContentType.
 type HeadersExampleJSONRequestBody = Example
 
@@ -377,6 +380,18 @@ type ClientInterface interface {
 	// URLEncodedExampleWithFormdataBody performs a POST /urlencoded (the `URLEncodedExample` operationId) request.
 	// Takes a body of the `application/x-www-form-urlencoded` content type.
 	URLEncodedExampleWithFormdataBody(ctx context.Context, body URLEncodedExampleFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// VendorJSONExampleWithBody performs a POST /vendor-json (the `VendorJSONExample` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// A media type with a +json suffix is decoded like application/json.
+	VendorJSONExampleWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// VendorJSONExampleWithApplicationVndAPIPlusJSONBody performs a POST /vendor-json (the `VendorJSONExample` operationId) request.
+	// Takes a body of the `application/vnd.api+json` content type.
+	//
+	// A media type with a +json suffix is decoded like application/json.
+	VendorJSONExampleWithApplicationVndAPIPlusJSONBody(ctx context.Context, body VendorJSONExampleApplicationVndAPIPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// HeadersExampleWithBody performs a POST /with-headers (the `HeadersExample` operationId) request,
 	// with any type of body and a specified content type.
@@ -795,6 +810,38 @@ func (c *Client) URLEncodedExampleWithBody(ctx context.Context, contentType stri
 // Takes a body of the `application/x-www-form-urlencoded` content type.
 func (c *Client) URLEncodedExampleWithFormdataBody(ctx context.Context, body URLEncodedExampleFormdataRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewURLEncodedExampleRequestWithFormdataBody(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// VendorJSONExampleWithBody performs a POST /vendor-json (the `VendorJSONExample` operationId) request,
+// with any type of body and a specified content type.
+//
+// A media type with a +json suffix is decoded like application/json.
+func (c *Client) VendorJSONExampleWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewVendorJSONExampleRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// VendorJSONExampleWithApplicationVndAPIPlusJSONBody performs a POST /vendor-json (the `VendorJSONExample` operationId) request.
+// Takes a body of the `application/vnd.api+json` content type.
+//
+// A media type with a +json suffix is decoded like application/json.
+func (c *Client) VendorJSONExampleWithApplicationVndAPIPlusJSONBody(ctx context.Context, body VendorJSONExampleApplicationVndAPIPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewVendorJSONExampleRequestWithApplicationVndAPIPlusJSONBody(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1435,6 +1482,46 @@ func NewURLEncodedExampleRequestWithBody(server string, contentType string, body
 	return req, nil
 }
 
+// NewVendorJSONExampleRequestWithApplicationVndAPIPlusJSONBody calls the generic VendorJSONExample builder with application/vnd.api+json body
+func NewVendorJSONExampleRequestWithApplicationVndAPIPlusJSONBody(server string, body VendorJSONExampleApplicationVndAPIPlusJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewVendorJSONExampleRequestWithBody(server, "application/vnd.api+json", bodyReader)
+}
+
+// NewVendorJSONExampleRequestWithBody constructs an http.Request for the VendorJSONExample method, with any body, and a specified content type
+func NewVendorJSONExampleRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/vendor-json"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewHeadersExampleRequest calls the generic HeadersExample builder with application/json body
 func NewHeadersExampleRequest(server string, params *HeadersExampleParams, body HeadersExampleJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -1754,6 +1841,20 @@ type ClientWithResponsesInterface interface {
 	// URLEncodedExampleWithFormdataBodyWithResponse performs a POST /urlencoded (the `URLEncodedExample` operationId) request.
 	// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 	URLEncodedExampleWithFormdataBodyWithResponse(ctx context.Context, body URLEncodedExampleFormdataRequestBody, reqEditors ...RequestEditorFn) (*URLEncodedExampleResponse, error)
+
+	// VendorJSONExampleWithBodyWithResponse performs a POST /vendor-json (the `VendorJSONExample` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// A media type with a +json suffix is decoded like application/json.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	VendorJSONExampleWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*VendorJSONExampleResponse, error)
+
+	// VendorJSONExampleWithApplicationVndAPIPlusJSONBodyWithResponse performs a POST /vendor-json (the `VendorJSONExample` operationId) request.
+	// Takes a body of the `application/vnd.api+json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// A media type with a +json suffix is decoded like application/json.
+	VendorJSONExampleWithApplicationVndAPIPlusJSONBodyWithResponse(ctx context.Context, body VendorJSONExampleApplicationVndAPIPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*VendorJSONExampleResponse, error)
 
 	// HeadersExampleWithBodyWithResponse performs a POST /with-headers (the `HeadersExample` operationId) request,
 	// with any type of body and a specified content type.
@@ -2345,6 +2446,47 @@ func (r URLEncodedExampleResponse) ContentType() string {
 	return ""
 }
 
+type VendorJSONExampleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Example
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r VendorJSONExampleResponse) GetJSON200() *Example {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r VendorJSONExampleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r VendorJSONExampleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r VendorJSONExampleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r VendorJSONExampleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // HeadersExampleResponse200Headers the declared response headers of an HTTP 200 response for HeadersExample
 type HeadersExampleResponse200Headers struct {
 	Header1        string
@@ -2780,6 +2922,32 @@ func (c *ClientWithResponses) URLEncodedExampleWithFormdataBodyWithResponse(ctx 
 	return ParseURLEncodedExampleResponse(rsp)
 }
 
+// VendorJSONExampleWithBodyWithResponse performs a POST /vendor-json (the `VendorJSONExample` operationId) request,
+// with any type of body and a specified content type.
+//
+// A media type with a +json suffix is decoded like application/json.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) VendorJSONExampleWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*VendorJSONExampleResponse, error) {
+	rsp, err := c.VendorJSONExampleWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseVendorJSONExampleResponse(rsp)
+}
+
+// VendorJSONExampleWithApplicationVndAPIPlusJSONBodyWithResponse performs a POST /vendor-json (the `VendorJSONExample` operationId) request.
+// Takes a body of the `application/vnd.api+json` content type, and returns a wrapper object for the known response body format(s).
+//
+// A media type with a +json suffix is decoded like application/json.
+func (c *ClientWithResponses) VendorJSONExampleWithApplicationVndAPIPlusJSONBodyWithResponse(ctx context.Context, body VendorJSONExampleApplicationVndAPIPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*VendorJSONExampleResponse, error) {
+	rsp, err := c.VendorJSONExampleWithApplicationVndAPIPlusJSONBody(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseVendorJSONExampleResponse(rsp)
+}
+
 // HeadersExampleWithBodyWithResponse performs a POST /with-headers (the `HeadersExample` operationId) request,
 // with any type of body and a specified content type.
 //
@@ -3172,6 +3340,32 @@ func ParseURLEncodedExampleResponse(rsp *http.Response) (*URLEncodedExampleRespo
 	response := &URLEncodedExampleResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseVendorJSONExampleResponse parses an HTTP response from a VendorJSONExampleWithResponse call
+func ParseVendorJSONExampleResponse(rsp *http.Response) (*VendorJSONExampleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &VendorJSONExampleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Example
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil

@@ -62,6 +62,13 @@ func testImpl(t *testing.T, handler http.Handler) {
 		assert.NoError(t, err)
 		assert.Equal(t, requestBody, responseBody)
 	})
+	t.Run("VendorJSONExample", func(t *testing.T) {
+		for _, contentType := range []string{"application/vnd.api+json", "application/vnd.api+json; charset=utf-8"} {
+			rr := testutil.NewRequest().Post("/vendor-json").WithContentType(contentType).WithBody([]byte(`{"value":"123"}`)).GoWithHTTPHandler(t, handler).Recorder
+			assert.Equal(t, http.StatusOK, rr.Code, contentType)
+			assert.JSONEq(t, `{"value":"123"}`, rr.Body.String(), contentType)
+		}
+	})
 	t.Run("URLEncodedExample", func(t *testing.T) {
 		value := "456"
 		requestBody := clientAPI.Example{Value: &value}

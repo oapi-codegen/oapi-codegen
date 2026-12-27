@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"strings"
 
@@ -310,7 +311,17 @@ func (sh *strictHandler) PostPostMultibody(ctx echo.Context) error {
 			// Otherwise bind only the request body, so that path and query
 			// parameters are not also bound into the body struct.
 			if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
-				err = binder.BindBody(ctx, &body)
+				// Echo's binder rejects +json media types, so decode them as it decodes application/json.
+				if mediaType, _, _ := mime.ParseMediaType(ctx.Request().Header.Get("Content-Type")); strings.HasSuffix(mediaType, "+json") {
+					if ctx.Request().ContentLength != 0 {
+						err = ctx.Echo().JSONSerializer.Deserialize(ctx, &body)
+					}
+					if httpError := (*echo.HTTPError)(nil); err != nil && !errors.As(err, &httpError) {
+						err = echo.NewHTTPError(http.StatusBadRequest, err.Error()).SetInternal(err)
+					}
+				} else {
+					err = binder.BindBody(ctx, &body)
+				}
 			}
 		} else {
 			// A custom binder is installed on the Echo instance; defer to it
@@ -337,7 +348,17 @@ func (sh *strictHandler) PostPostMultibody(ctx echo.Context) error {
 			// Otherwise bind only the request body, so that path and query
 			// parameters are not also bound into the body struct.
 			if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
-				err = binder.BindBody(ctx, &body)
+				// Echo's binder rejects +json media types, so decode them as it decodes application/json.
+				if mediaType, _, _ := mime.ParseMediaType(ctx.Request().Header.Get("Content-Type")); strings.HasSuffix(mediaType, "+json") {
+					if ctx.Request().ContentLength != 0 {
+						err = ctx.Echo().JSONSerializer.Deserialize(ctx, &body)
+					}
+					if httpError := (*echo.HTTPError)(nil); err != nil && !errors.As(err, &httpError) {
+						err = echo.NewHTTPError(http.StatusBadRequest, err.Error()).SetInternal(err)
+					}
+				} else {
+					err = binder.BindBody(ctx, &body)
+				}
 			}
 		} else {
 			// A custom binder is installed on the Echo instance; defer to it
@@ -387,7 +408,17 @@ func (sh *strictHandler) PostPostObject(ctx echo.Context) error {
 		// Otherwise bind only the request body, so that path and query
 		// parameters are not also bound into the body struct.
 		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
-			err = binder.BindBody(ctx, &body)
+			// Echo's binder rejects +json media types, so decode them as it decodes application/json.
+			if mediaType, _, _ := mime.ParseMediaType(ctx.Request().Header.Get("Content-Type")); strings.HasSuffix(mediaType, "+json") {
+				if ctx.Request().ContentLength != 0 {
+					err = ctx.Echo().JSONSerializer.Deserialize(ctx, &body)
+				}
+				if httpError := (*echo.HTTPError)(nil); err != nil && !errors.As(err, &httpError) {
+					err = echo.NewHTTPError(http.StatusBadRequest, err.Error()).SetInternal(err)
+				}
+			} else {
+				err = binder.BindBody(ctx, &body)
+			}
 		}
 	} else {
 		// A custom binder is installed on the Echo instance; defer to it

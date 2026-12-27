@@ -9,6 +9,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -66,6 +67,43 @@ func TestEcho5Server(t *testing.T) {
 	testImpl(t, e)
 }
 
+// Echo's binder does not know +json media types, so the strict handler decodes them itself.
+func TestEchoVendorJSONMatchesJSON(t *testing.T) {
+	echoV4 := echo.New()
+	echoAPI.RegisterHandlers(echoV4, echoAPI.NewStrictHandler(echoAPI.StrictServer{}, nil))
+	echoV5 := echov5.New()
+	echo5API.RegisterHandlers(echoV5, echo5API.NewStrictHandler(echo5API.StrictServer{}, nil))
+
+	for name, handler := range map[string]http.Handler{"v4": echoV4, "v5": echoV5} {
+		send := func(path, contentType string, body io.Reader) *httptest.ResponseRecorder {
+			req := httptest.NewRequest(http.MethodPost, path, body)
+			req.Header.Set("Content-Type", contentType)
+			rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, req)
+			return rr
+		}
+
+		for _, body := range []string{`{"value":"123"}`, `{"value":123}`, `{"value":`, ``} {
+			t.Run(name+"/body "+body, func(t *testing.T) {
+				want := send("/json", "application/json", strings.NewReader(body))
+				got := send("/vendor-json", "application/vnd.api+json", strings.NewReader(body))
+				assert.Equal(t, want.Code, got.Code)
+				assert.Equal(t, want.Body.String(), got.Body.String())
+			})
+		}
+		t.Run(name+"/empty body of unknown length", func(t *testing.T) {
+			want := send("/same-name-param-and-body-property/x", "application/json", io.MultiReader())
+			got := send("/vendor-json", "application/vnd.api+json", io.MultiReader())
+			assert.Equal(t, want.Code, got.Code)
+			assert.Equal(t, want.Body.String(), got.Body.String())
+		})
+		t.Run(name+"/undeclared media type", func(t *testing.T) {
+			rr := send("/vendor-json", "text/plain", strings.NewReader(`{"value":"123"}`))
+			assert.Equal(t, http.StatusUnsupportedMediaType, rr.Code)
+		})
+	}
+}
+
 func TestGinServer(t *testing.T) {
 	server := ginAPI.StrictServer{}
 	strictHandler := ginAPI.NewStrictHandler(server, nil)
@@ -119,6 +157,13 @@ func testImpl(t *testing.T, handler http.Handler) {
 		err := json.NewDecoder(rr.Body).Decode(&responseBody)
 		assert.NoError(t, err)
 		assert.Equal(t, requestBody, responseBody)
+	})
+	t.Run("VendorJSONExample", func(t *testing.T) {
+		for _, contentType := range []string{"application/vnd.api+json", "application/vnd.api+json; charset=utf-8"} {
+			rr := testutil.NewRequest().Post("/vendor-json").WithContentType(contentType).WithBody([]byte(`{"value":"123"}`)).GoWithHTTPHandler(t, handler).Recorder
+			assert.Equal(t, http.StatusOK, rr.Code, contentType)
+			assert.JSONEq(t, `{"value":"123"}`, rr.Body.String(), contentType)
+		}
 	})
 	t.Run("SameNameParamAndBodyProperty", func(t *testing.T) {
 		// Regression test for issue #1757: the "name" path parameter must not

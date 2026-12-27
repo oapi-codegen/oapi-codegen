@@ -406,6 +406,23 @@ paths:
           $ref: "#/components/responses/badrequest"
         default:
           description: Unknown error
+  # From issue-2744: strict Echo servers answered a +json request body with 415.
+  /vendor-json:
+    post:
+      operationId: VendorJSONExample
+      description: A media type with a +json suffix is decoded like application/json.
+      requestBody:
+        content:
+          application/vnd.api+json:
+            schema:
+              $ref: "#/components/schemas/example"
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/example"
 components:
   responses:
     badrequest:

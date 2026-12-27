@@ -46,7 +46,21 @@ type strictHandler struct {
                         // Otherwise bind only the request body, so that path and query
                         // parameters are not also bound into the body struct.
                         if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+                            {{if .HasJSONSuffix -}}
+                            // Echo's binder rejects +json media types, so decode them as it decodes application/json.
+                            if mediaType, _, _ := mime.ParseMediaType(ctx.Request().Header.Get("Content-Type")); strings.HasSuffix(mediaType, "+json") {
+                                if ctx.Request().ContentLength != 0 {
+                                    err = ctx.Echo().JSONSerializer.Deserialize(ctx, &body)
+                                }
+                                {{block "strict.echo.wrapDecodeError" .}}if httpError := (*echo.HTTPError)(nil); err != nil && !errors.As(err, &httpError) {
+                                    err = echo.NewHTTPError(http.StatusBadRequest, err.Error()).SetInternal(err)
+                                }{{end}}
+                            } else {
+                                err = {{template "strict.echo.bindBodyCall" .}}(ctx, &body)
+                            }
+                            {{else -}}
                             err = {{block "strict.echo.bindBodyCall" .}}binder.BindBody{{end}}(ctx, &body)
+                            {{end -}}
                         }
                     } else {
                         // A custom binder is installed on the Echo instance; defer to it

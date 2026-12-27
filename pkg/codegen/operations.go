@@ -22,6 +22,7 @@ import (
 	"go/token"
 	"hash/fnv"
 	"maps"
+	"mime"
 	"slices"
 	"strconv"
 	"strings"
@@ -1358,6 +1359,12 @@ func (r RequestBodyDefinition) IsSupportedByClient() bool {
 // - application/*+json
 func (r RequestBodyDefinition) IsJSON() bool {
 	return isJSONMediaType(r.ContentType)
+}
+
+// HasJSONSuffix returns whether this is a JSON media type other than application/json.
+func (r RequestBodyDefinition) HasJSONSuffix() bool {
+	mediaType, _, _ := mime.ParseMediaType(r.ContentType)
+	return r.IsJSON() && mediaType != "application/json"
 }
 
 // IsFormdata returns whether this body is form-urlencoded
