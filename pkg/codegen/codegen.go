@@ -529,6 +529,17 @@ func generate(spec *openapi3.T, opts Configuration, validate bool) (string, erro
 		if err != nil {
 			return "", fmt.Errorf("error generation response definitions for schema: %w", err)
 		}
+		if types := strictFormResponseTypes(responses, allOps); len(types) > 0 {
+			decls, err := GenerateTypes(t, types)
+			if err != nil {
+				return "", fmt.Errorf("error generating shared form response types: %w", err)
+			}
+			enums, allOf, unions, combined, err := renderBoilerplate(t, types)
+			if err != nil {
+				return "", err
+			}
+			strictServerResponses = enums + decls + allOf + unions + combined + strictServerResponses
+		}
 		strictServerOut, err = GenerateStrictServer(t, serverTemplates, ops, opts)
 		if err != nil {
 			return "", fmt.Errorf("error generating Go handlers for Paths: %w", err)
@@ -1083,6 +1094,37 @@ func collectOperationTypes(ops []OperationDefinition) ([]TypeDefinition, error) 
 		}
 	}
 	return out, nil
+}
+
+// A shared form envelope can refer to types named for the component rather
+// than the operation. Emit them with the strict server, even when models are
+// generated separately. JSON response types already come from the model pass.
+func strictFormResponseTypes(responses []ResponseDefinition, ops []OperationDefinition) []TypeDefinition {
+	var types []TypeDefinition
+	for _, response := range responses {
+		for _, content := range response.Contents {
+			if content.IsFormdata() {
+				types = append(types, content.Schema.AdditionalTypes...)
+			}
+		}
+	}
+	if len(types) == 0 {
+		return nil
+	}
+
+	// An explicit x-go-type-name can already be declared by the operation.
+	for _, op := range ops {
+		for _, td := range op.TypeDefinitions {
+			types = slices.DeleteFunc(types, func(t TypeDefinition) bool {
+				return TypeDefinitionsEquivalent(td, t)
+			})
+		}
+	}
+	// Keep the operation's existing enum constants unambiguous.
+	for i := range types {
+		types[i].ForceEnumPrefix = true
+	}
+	return types
 }
 
 // checkOperationTypeNames reports a type declared for an operation (its

@@ -1543,6 +1543,7 @@ paths:
       operationId: FormRefOp
       responses:
         "200": {$ref: "#/components/responses/UntypedForm"}
+        "400": {$ref: "#/components/responses/InvalidForm"}
 components:
   responses:
     UntypedText:
@@ -1550,6 +1551,15 @@ components:
       content:
         text/plain:
           schema: {}
+    InvalidForm:
+      description: Invalid form
+      content:
+        application/x-www-form-urlencoded:
+          schema:
+            type: object
+            properties:
+              code: {type: string, enum: [missing, invalid]}
+              reason: {type: string, enum: [empty, malformed], x-go-type-name: FormReason}
     UntypedForm:
       description: Untyped form
       content:
@@ -1588,6 +1598,11 @@ components:
 			// how its visitor marshals it.
 			assert.Contains(t, code, "type UntypedFormFormdataResponse any\n")
 			assert.Contains(t, code, "type FormRefOp200FormdataResponse struct{ UntypedFormFormdataResponse }")
+
+			// The shared form envelope must refer to a declared enum (#2749).
+			assert.Contains(t, code, "*InvalidFormFormdataResponseBodyCode")
+			assert.Contains(t, code, "type InvalidFormFormdataResponseBodyCode string")
+			assert.Equal(t, 1, strings.Count(code, "type FormReason string"))
 		})
 	}
 }
