@@ -319,10 +319,9 @@ func contentTypeSuffix(ct string) string {
 	if ct == "" {
 		return ""
 	}
-	isJSON := isJSONMediaType(ct)
 	ct = strings.ToLower(ct)
 	switch {
-	case isJSON || strings.Contains(ct, "json"):
+	case strings.Contains(ct, "json"):
 		return "JSON"
 	case strings.Contains(ct, "xml"):
 		return "XML"

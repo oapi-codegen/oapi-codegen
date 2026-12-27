@@ -29,6 +29,8 @@ import (
 	"unicode"
 
 	"github.com/getkin/kin-openapi/openapi3"
+
+	"github.com/oapi-codegen/oapi-codegen/v2/pkg/util"
 )
 
 type ParameterDefinition struct {
@@ -377,6 +379,19 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		outParams = append(outParams, pd)
 	}
 	return outParams, nil
+}
+
+// isJSONMediaType reports whether values of the media type are JSON:
+// application/json, and any media type with a +json suffix, such as
+// application/vnd.api+json.
+//
+// It decides everything that depends on that: whether a body, a response or
+// a parameter with `content` is typed by its schema, and whether it is
+// encoded and decoded as JSON. Every such decision in this package goes
+// through here, so that they cannot disagree: issue #2732 was the type of a
+// parameter being decided by one rule and its decoding by another.
+func isJSONMediaType(mediaType string) bool {
+	return util.IsMediaTypeJson(mediaType)
 }
 
 // isPassThroughParameter reports whether the parameter is read as an opaque
@@ -1363,8 +1378,7 @@ func (r RequestBodyDefinition) IsText() bool {
 // IsSupported returns true if we support this content type for server. Otherwise io.Reader will be generated.
 // Wire-level support is derived from the media type, not from NameTag, so
 // user-configured short names (output-options.content-types) don't change
-// how a body is bound, except for the media types listed under the JSON short
-// name, which are JSON (see isJSONMediaType).
+// how a body is bound.
 func (r RequestBodyDefinition) IsSupported() bool {
 	return r.IsJSON() || r.IsFormdata() || r.IsMultipart() || r.IsText()
 }
@@ -1588,9 +1602,7 @@ func (r ResponseContentDefinition) TypeDef(opID string, statusCode int) *TypeDef
 // IsSupported returns true if we know how to serialize this content type.
 // Otherwise io.Reader will be generated. Wire-level support is derived from
 // the media type, not from NameTag, so user-configured short names
-// (output-options.content-types) don't change how a response is written,
-// except for the media types listed under the JSON short name, which are
-// JSON (see isJSONMediaType).
+// (output-options.content-types) don't change how a response is written.
 func (r ResponseContentDefinition) IsSupported() bool {
 	return r.IsJSON() || r.IsFormdata() || r.IsMultipart() || r.IsText()
 }
@@ -2501,8 +2513,8 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 			// output-options.content-types) names the response content;
 			// vendored JSON media types it doesn't cover get a name derived
 			// from the media type, and anything else is passed through
-			// untyped. Wire-level handling follows from the media type
-			// itself, not the name (see isJSONMediaType for what is JSON).
+			// untyped. Wire-level handling always follows from the media
+			// type itself, not the name.
 			tag, err := activeContentTypeNameTags().TagFor(contentType)
 			if err != nil {
 				return nil, fmt.Errorf("resolving content-types short name for %s.%s: %w", operationID, statusCode, err)
