@@ -138,7 +138,7 @@ func (pd *ParameterDefinition) IsJson() bool {
 	p := pd.Spec
 	if len(p.Content) == 1 {
 		for k := range p.Content {
-			if util.IsMediaTypeJson(k) {
+			if isJSONMediaType(k) {
 				return true
 			}
 		}
@@ -381,6 +381,19 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 	return outParams, nil
 }
 
+// isJSONMediaType reports whether values of the media type are JSON:
+// application/json, and any media type with a +json suffix, such as
+// application/vnd.api+json.
+//
+// It decides everything that depends on that: whether a body, a response or
+// a parameter with `content` is typed by its schema, and whether it is
+// encoded and decoded as JSON. Every such decision in this package goes
+// through here, so that they cannot disagree: issue #2732 was the type of a
+// parameter being decided by one rule and its decoding by another.
+func isJSONMediaType(mediaType string) bool {
+	return util.IsMediaTypeJson(mediaType)
+}
+
 // isPassThroughParameter reports whether the parameter is read as an opaque
 // string rather than decoded: its `content` is not JSON, or it lists more
 // than one media type, in which case there is no telling which to decode.
@@ -392,7 +405,7 @@ func isPassThroughParameter(param *openapi3.Parameter) bool {
 		return true
 	}
 	for mediaType := range param.Content {
-		return !util.IsMediaTypeJson(mediaType)
+		return !isJSONMediaType(mediaType)
 	}
 	return false
 }
@@ -1001,12 +1014,12 @@ func (o *OperationDefinition) DeprecationComment() string {
 // this identical decision — otherwise the wrapper references per-content-type
 // type names that were never declared (see issue #2389).
 func responseMediaTypeSuffix(content openapi3.Content, mediaType string) string {
-	if !util.IsMediaTypeJson(mediaType) {
+	if !isJSONMediaType(mediaType) {
 		return ""
 	}
 	jsonCount := 0
 	for mt := range content {
-		if util.IsMediaTypeJson(mt) {
+		if isJSONMediaType(mt) {
 			jsonCount++
 		}
 	}
@@ -1053,7 +1066,7 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 					// we know how to deserialize them; anything else is
 					// skipped (the raw body remains available).
 					case mappedTag != "":
-						if !util.IsMediaTypeJson(contentTypeName) &&
+						if !isJSONMediaType(contentTypeName) &&
 							!slices.Contains(contentTypesJSON, contentTypeName) &&
 							!slices.Contains(contentTypesHalJSON, contentTypeName) &&
 							!slices.Contains(contentTypesYAML, contentTypeName) &&
@@ -1068,7 +1081,7 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 						typeName = fmt.Sprintf("HALJSON%s", nameNormalizer(responseName))
 						tag = "HALJSON"
 					// Vendored JSON
-					case slices.Contains(contentTypesJSON, contentTypeName) || util.IsMediaTypeJson(contentTypeName):
+					case slices.Contains(contentTypesJSON, contentTypeName) || isJSONMediaType(contentTypeName):
 						baseTypeName := fmt.Sprintf("%s%s", nameNormalizer(contentTypeName), nameNormalizer(responseName))
 
 						typeName = strings.ReplaceAll(baseTypeName, "Json", "JSON")
@@ -1138,7 +1151,7 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 					// undeclared base type (e.g. an XML-only component response)
 					// nor silently decodes into the JSON type when the JSON and
 					// non-JSON schemas differ.
-					if IsGoTypeReference(responseRef.Ref) && util.IsMediaTypeJson(contentTypeName) {
+					if IsGoTypeReference(responseRef.Ref) && isJSONMediaType(contentTypeName) {
 						// Determine the imported package for an external response.
 						// Either the operation came from an externally-ref'd path
 						// item and the response ref is relative to that file
@@ -1344,7 +1357,7 @@ func (r RequestBodyDefinition) IsSupportedByClient() bool {
 // - application/vnd.api+json
 // - application/*+json
 func (r RequestBodyDefinition) IsJSON() bool {
-	return util.IsMediaTypeJson(r.ContentType)
+	return isJSONMediaType(r.ContentType)
 }
 
 // IsFormdata returns whether this body is form-urlencoded
@@ -1667,7 +1680,7 @@ func (r ResponseContentDefinition) NameTagOrContentType() string {
 // - application/vnd.api+json
 // - application/*+json
 func (r ResponseContentDefinition) IsJSON() bool {
-	return util.IsMediaTypeJson(r.ContentType)
+	return isJSONMediaType(r.ContentType)
 }
 
 // IsFormdata returns whether this content is form-urlencoded
@@ -2371,7 +2384,7 @@ func GenerateBodyDefinitions(operationID string, bodyOrRef *openapi3.RequestBody
 			return nil, nil, fmt.Errorf("resolving content-types short name for %s: %w", operationID, err)
 		}
 		if tag == "" {
-			if util.IsMediaTypeJson(contentType) {
+			if isJSONMediaType(contentType) {
 				tag = mediaTypeToCamelCase(contentType)
 			} else {
 				bd := RequestBodyDefinition{
@@ -2506,7 +2519,7 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 			if err != nil {
 				return nil, fmt.Errorf("resolving content-types short name for %s.%s: %w", operationID, statusCode, err)
 			}
-			if tag == "" && util.IsMediaTypeJson(contentType) {
+			if tag == "" && isJSONMediaType(contentType) {
 				tag = mediaTypeToCamelCase(contentType)
 			}
 			if tag == "" {
@@ -2553,7 +2566,7 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 			// declares JSON content, so only JSON media types can be
 			// redirected this way.
 			componentTypeName := ""
-			if externalPkg == "" && util.IsMediaTypeJson(contentType) {
+			if externalPkg == "" && isJSONMediaType(contentType) {
 				switch {
 				case responseOrRef.Ref != "":
 					// An operation (or another component) reaching a

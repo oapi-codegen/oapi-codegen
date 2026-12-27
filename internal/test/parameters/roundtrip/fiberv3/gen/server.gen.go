@@ -113,6 +113,12 @@ type ServerInterface interface {
 
 	// (GET /startingWithNumber/{1param})
 	GetStartingWithNumber(c fiber.Ctx, n1param string) error
+
+	// (GET /vendorJson)
+	GetVendorJson(c fiber.Ctx, params GetVendorJsonParams) error
+
+	// (GET /vendorJson/{param})
+	GetVendorJsonPath(c fiber.Ctx, param ComplexObject) error
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1492,6 +1498,138 @@ func (siw *ServerInterfaceWrapper) GetStartingWithNumber(c fiber.Ctx) error {
 	return handler(c)
 }
 
+// GetVendorJson operation middleware
+func (siw *ServerInterfaceWrapper) GetVendorJson(c fiber.Ctx) error {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetVendorJsonParams
+
+	// ------------- Optional query parameter "vj" -------------
+
+	if paramValue := strings.Clone(c.Query("vj")); paramValue != "" {
+
+		var value VendorJsonQuery
+		err = runtime.JSONUnmarshal([]byte(paramValue), &value)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unmarshaling parameter 'vj' as JSON: %w", err).Error())
+		}
+
+		params.Vj = &value
+
+	}
+
+	// ------------- Required query parameter "vjRequired" -------------
+
+	if paramValue := strings.Clone(c.Query("vjRequired")); paramValue != "" {
+
+		var value ComplexObject
+		err = runtime.JSONUnmarshal([]byte(paramValue), &value)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unmarshaling parameter 'vjRequired' as JSON: %w", err).Error())
+		}
+
+		params.VjRequired = value
+
+	} else {
+		return fiber.NewError(fiber.StatusBadRequest, "Query argument vjRequired is required, but not found")
+	}
+
+	headers := c.GetReqHeaders()
+
+	// ------------- Optional header parameter "X-Vendor-Json" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Vendor-Json")]; found {
+		var XVendorJson ComplexObject
+		n := len(valueList)
+		if n != 1 {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("Too many values for ParamName X-Vendor-Json, 1 is required, but %d found", n))
+		}
+		// Fiber returns strings that alias buffers it reuses for the next request,
+		// so the value is copied, in place, before it reaches the handler.
+		valueList[0] = strings.Clone(valueList[0])
+
+		err = runtime.JSONUnmarshal([]byte(valueList[0]), &XVendorJson)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unmarshaling parameter 'X-Vendor-Json' as JSON: %w", err).Error())
+		}
+
+		params.XVendorJson = &XVendorJson
+
+	}
+
+	{
+		cookie := strings.Clone(c.Cookies("vjCookie"))
+
+		if cookie != "" {
+			var value VendorJsonCookie
+			var decoded string
+			decoded, err := url.QueryUnescape(cookie)
+			if err != nil {
+				return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unescaping cookie parameter 'vjCookie': %w", err).Error())
+			}
+
+			err = runtime.JSONUnmarshal([]byte(decoded), &value)
+			if err != nil {
+				return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unmarshaling parameter 'vjCookie' as JSON: %w", err).Error())
+			}
+
+			params.VjCookie = &value
+
+		}
+	}
+
+	handler := func(c fiber.Ctx) error {
+		return siw.Handler.GetVendorJson(c, params)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// GetVendorJsonPath operation middleware
+func (siw *ServerInterfaceWrapper) GetVendorJsonPath(c fiber.Ctx) error {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "param" -------------
+	var param ComplexObject
+
+	{
+		paramValue, decErr := url.PathUnescape(strings.Clone(c.Params("param")))
+		if decErr != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unescaping path parameter 'param': %w", decErr).Error())
+		}
+		err = runtime.JSONUnmarshal([]byte(paramValue), &param)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unmarshaling parameter 'param' as JSON: %w", err).Error())
+		}
+	}
+
+	handler := func(c fiber.Ctx) error {
+		return siw.Handler.GetVendorJsonPath(c, param)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
 // FiberServerOptions provides options for the Fiber server.
 type FiberServerOptions struct {
 	BaseURL            string
@@ -1561,6 +1699,10 @@ func RegisterHandlersWithOptions(router fiber.Router, si ServerInterface, option
 
 	router.Get(options.BaseURL+"/refPassThrough", wrapper.GetRefPassThrough)
 
+	router.Get(options.BaseURL+"/vendorJson/:param", wrapper.GetVendorJsonPath)
+
+	router.Get(options.BaseURL+"/vendorJson", wrapper.GetVendorJson)
+
 	router.Get(options.BaseURL+"/startingWithNumber/:1param", wrapper.GetStartingWithNumber)
 
 	router.Get(options.BaseURL+"/queryForm", wrapper.GetQueryForm)
@@ -1584,32 +1726,34 @@ func RegisterHandlersWithOptions(router fiber.Router, si ServerInterface, option
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -2075,3 +2075,74 @@ components:
 		})
 	}
 }
+
+// A parameter whose content is a JSON media type other than application/json
+// is typed by its schema, as the templates decode it as JSON whichever JSON
+// media type it is (issue #2732). compatibility.old-param-type-mapping keeps
+// the string it used to be typed as.
+func TestVendorJSONParameterType(t *testing.T) {
+	const spec = `openapi: 3.0.0
+info: {title: repro, version: "1.0.0"}
+paths:
+  /things:
+    get:
+      operationId: getThings
+      parameters:
+        - name: inline
+          in: query
+          content:
+            application/vnd.api+json:
+              schema: {$ref: '#/components/schemas/Thing'}
+        - name: plain
+          in: query
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Thing'}
+        - $ref: '#/components/parameters/Vendor'
+      responses:
+        '200': {description: ok}
+components:
+  schemas:
+    Thing:
+      type: object
+      properties:
+        name: {type: string}
+  parameters:
+    Vendor:
+      name: vendor
+      in: query
+      content:
+        application/vnd.api+json; charset=utf-8:
+          schema: {$ref: '#/components/schemas/Thing'}
+`
+	for _, oldAliasing := range []bool{false, true} {
+		t.Run(fmt.Sprintf("old-aliasing=%v", oldAliasing), func(t *testing.T) {
+			code := generateSpec(t, spec, func(cfg *Configuration) {
+				cfg.Generate.Client = true
+				cfg.Generate.StdHTTPServer = true
+				cfg.Compatibility.OldAliasing = oldAliasing
+			})
+
+			assertField(t, code, "Inline", "*Thing")
+			assertField(t, code, "Plain", "*Thing")
+			assertField(t, code, "Vendor", "*Vendor")
+			if oldAliasing {
+				assert.Contains(t, code, "\ntype Vendor Thing\n")
+			} else {
+				assert.Contains(t, code, "\ntype Vendor = Thing\n")
+			}
+		})
+
+		t.Run(fmt.Sprintf("old-param-type-mapping,old-aliasing=%v", oldAliasing), func(t *testing.T) {
+			code := generateSpec(t, spec, func(cfg *Configuration) {
+				cfg.Compatibility.OldParamTypeMapping = true
+				cfg.Compatibility.OldAliasing = oldAliasing
+			})
+
+			assertField(t, code, "Inline", "*string")
+			assertField(t, code, "Plain", "*Thing")
+			assertField(t, code, "Vendor", "*Vendor")
+			assert.Contains(t, code, "\ntype Vendor string\n")
+		})
+	}
+}
