@@ -2539,7 +2539,7 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 			// names matched).
 			responseBodyTypeName := responseTypeName + "Body"
 			schemaPath := []string{responseBodyTypeName}
-			if operationID == "" && util.IsMediaTypeJson(contentType) {
+			if operationID == "" && isJSONMediaType(contentType) {
 				// The model pass declares the types nested in a component's
 				// JSON content, such as inline enums, so name them as it does.
 				schemaPath = componentResponseSchemaPath(statusCode, response.Content, contentType)
