@@ -821,7 +821,7 @@ func NewGetContentObjectRequest(server string, param ComplexObject) (*http.Reque
 	if err != nil {
 		return nil, err
 	}
-	pathParam0 = string(pathParamBuf0)
+	pathParam0 = url.PathEscape(string(pathParamBuf0))
 
 	serverURL, err := url.Parse(server)
 	if err != nil {
@@ -1592,7 +1592,7 @@ func NewGetPassThroughRequest(server string, param string) (*http.Request, error
 
 	var pathParam0 string
 
-	pathParam0 = param
+	pathParam0 = url.PathEscape(param)
 
 	serverURL, err := url.Parse(server)
 	if err != nil {
@@ -2001,7 +2001,7 @@ func NewGetRefPassThroughPathRequest(server string, param string) (*http.Request
 
 	var pathParam0 string
 
-	pathParam0 = param
+	pathParam0 = url.PathEscape(param)
 
 	serverURL, err := url.Parse(server)
 	if err != nil {
@@ -2270,7 +2270,7 @@ func NewGetStartingWithNumberRequest(server string, n1param string) (*http.Reque
 
 	var pathParam0 string
 
-	pathParam0 = n1param
+	pathParam0 = url.PathEscape(n1param)
 
 	serverURL, err := url.Parse(server)
 	if err != nil {
@@ -2400,7 +2400,7 @@ func NewGetVendorJsonPathRequest(server string, param ComplexObject) (*http.Requ
 	if err != nil {
 		return nil, err
 	}
-	pathParam0 = string(pathParamBuf0)
+	pathParam0 = url.PathEscape(string(pathParamBuf0))
 
 	serverURL, err := url.Parse(server)
 	if err != nil {
