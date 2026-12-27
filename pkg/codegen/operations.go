@@ -2714,6 +2714,17 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 				if err != nil {
 					return nil, fmt.Errorf("error turning reference (%s) into a Go type: %w", responseOrRef.Ref, err)
 				}
+				// The strict-server templates embed the reusable envelope of a
+				// $ref'd components/responses entry as <Ref><Tag>Response. That
+				// envelope is declared by strict-responses.tmpl under the
+				// component's own name, while RefPathToGoType returns the name
+				// of the response's model type, which follows x-go-name and the
+				// collision resolver. Use the component name so the operation
+				// embeds the envelope that is actually declared (issues #2747
+				// and #2746).
+				if name, ok := localComponentResponseName(responseOrRef.Ref); ok {
+					refType = SchemaNameToTypeName(name)
+				}
 			}
 			// Check if this ref is already used by another response definition. If not use the ref
 			// If we let multiple response definitions alias to same response it will break the type switch
@@ -3264,4 +3275,18 @@ func CombineOperationParameters(globalParams []ParameterDefinition, localParams 
 	}
 
 	return allParams, nil
+}
+
+// localComponentResponseName returns the component name of a $ref that points
+// at a components/responses entry of the spec being generated.
+func localComponentResponseName(ref string) (string, bool) {
+	const prefix = "#/components/responses/"
+	if !strings.HasPrefix(ref, prefix) {
+		return "", false
+	}
+	name := strings.TrimPrefix(ref, prefix)
+	if name == "" || strings.Contains(name, "/") {
+		return "", false
+	}
+	return name, true
 }
