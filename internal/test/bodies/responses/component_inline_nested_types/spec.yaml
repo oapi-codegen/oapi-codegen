@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info:
+  title: Component response with inline nested types
+  version: 1.0.0
+paths:
+  /things:
+    get:
+      operationId: listThings
+      responses:
+        '204':
+          description: Nothing to list
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/ServiceError'
+components:
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, message]
+            properties:
+              code:
+                type: string
+                enum: [invalid_id, missing_id]
+              message:
+                type: string
+    # With response headers the strict envelope has a Body field.
+    ServiceError:
+      description: Service error
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [reasons, detail]
+            properties:
+              reasons:
+                type: array
+                items:
+                  type: string
+                  enum: [timeout, overloaded]
+              detail:
+                oneOf:
+                  - $ref: '#/components/schemas/RetryDetail'
+                  - $ref: '#/components/schemas/LimitDetail'
+  schemas:
+    RetryDetail:
+      type: object
+      required: [retryAfter]
+      properties:
+        retryAfter:
+          type: integer
+    LimitDetail:
+      type: object
+      required: [limit]
+      properties:
+        limit:
+          type: integer
