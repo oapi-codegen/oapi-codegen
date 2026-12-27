@@ -121,3 +121,17 @@ func TestAdditionalProperties(t *testing.T) {
 	assert.Equal(t, bossSchemaNullable, obj7["boss"])
 	assert.Nil(t, employee)
 }
+
+func TestRequiredNullableContainers(t *testing.T) {
+	for _, input := range []string{
+		`{"tags":null,"attrs":null,"extra":"ok"}`,
+		`{"tags":[],"attrs":{},"extra":"ok"}`,
+		`{"tags":["a"],"attrs":{"x":1},"optional":[],"omitTags":[],"omitAttrs":{}}`,
+	} {
+		var obj RequiredNullableContainers
+		require.NoError(t, json.Unmarshal([]byte(input), &obj))
+		output, err := json.Marshal(obj)
+		require.NoError(t, err)
+		assert.JSONEq(t, input, string(output))
+	}
+}

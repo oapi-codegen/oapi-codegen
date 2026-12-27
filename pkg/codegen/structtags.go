@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"text/template"
 )
@@ -153,6 +154,13 @@ func jsonTagKey(tag, goFieldName string) (string, bool) {
 		return goFieldName, true
 	}
 	return key, true
+}
+
+// jsonTagOmitsEmpty reports whether a json tag leaves a nil field off the wire,
+// with omitempty or omitzero.
+func jsonTagOmitsEmpty(tag string) bool {
+	options := strings.Split(tag, ",")[1:]
+	return slices.Contains(options, "omitempty") || slices.Contains(options, "omitzero")
 }
 
 // generateTagsMap renders every configured template for the given field

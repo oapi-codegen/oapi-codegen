@@ -72,6 +72,9 @@ type ServerInterface interface {
 	// (GET /passThrough/{param})
 	GetPassThrough(c *fiber.Ctx, param string) error
 
+	// (GET /queryContent)
+	GetQueryContent(c *fiber.Ctx, params GetQueryContentParams) error
+
 	// (GET /queryDeepObject)
 	GetDeepObject(c *fiber.Ctx, params GetDeepObjectParams) error
 
@@ -80,6 +83,12 @@ type ServerInterface interface {
 
 	// (GET /queryForm)
 	GetQueryForm(c *fiber.Ctx, params GetQueryFormParams) error
+
+	// (GET /refPassThrough)
+	GetRefPassThrough(c *fiber.Ctx, params GetRefPassThroughParams) error
+
+	// (GET /refPassThrough/{param})
+	GetRefPassThroughPath(c *fiber.Ctx, param string) error
 
 	// (GET /simpleExplodeArray/{param*})
 	GetSimpleExplodeArray(c *fiber.Ctx, param []int32) error
@@ -104,6 +113,12 @@ type ServerInterface interface {
 
 	// (GET /startingWithNumber/{1param})
 	GetStartingWithNumber(c *fiber.Ctx, n1param string) error
+
+	// (GET /vendorJson)
+	GetVendorJson(c *fiber.Ctx, params GetVendorJsonParams) error
+
+	// (GET /vendorJson/{param})
+	GetVendorJsonPath(c *fiber.Ctx, param ComplexObject) error
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -915,6 +930,54 @@ func (siw *ServerInterfaceWrapper) GetPassThrough(c *fiber.Ctx) error {
 	return handler(c)
 }
 
+// GetQueryContent operation middleware
+func (siw *ServerInterfaceWrapper) GetQueryContent(c *fiber.Ctx) error {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetQueryContentParams
+
+	// ------------- Required query parameter "co" -------------
+
+	if paramValue := strings.Clone(c.Query("co")); paramValue != "" {
+
+		var value ComplexObject
+		err = runtime.JSONUnmarshal([]byte(paramValue), &value)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unmarshaling parameter 'co' as JSON: %w", err).Error())
+		}
+
+		params.Co = value
+
+	} else {
+		return fiber.NewError(fiber.StatusBadRequest, "Query argument co is required, but not found")
+	}
+
+	// ------------- Optional query parameter "note" -------------
+
+	if paramValue := strings.Clone(c.Query("note")); paramValue != "" {
+
+		params.Note = &paramValue
+
+	}
+
+	handler := func(c *fiber.Ctx) error {
+		return siw.Handler.GetQueryContent(c, params)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c *fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
 // GetDeepObject operation middleware
 func (siw *ServerInterfaceWrapper) GetDeepObject(c *fiber.Ctx) error {
 
@@ -1083,6 +1146,113 @@ func (siw *ServerInterfaceWrapper) GetQueryForm(c *fiber.Ctx) error {
 
 	handler := func(c *fiber.Ctx) error {
 		return siw.Handler.GetQueryForm(c, params)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c *fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// GetRefPassThrough operation middleware
+func (siw *ServerInterfaceWrapper) GetRefPassThrough(c *fiber.Ctx) error {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRefPassThroughParams
+
+	// ------------- Optional query parameter "refNote" -------------
+
+	if paramValue := strings.Clone(c.Query("refNote")); paramValue != "" {
+
+		params.RefNote = &paramValue
+
+	}
+
+	// ------------- Required query parameter "refNoteRequired" -------------
+
+	if paramValue := strings.Clone(c.Query("refNoteRequired")); paramValue != "" {
+
+		params.RefNoteRequired = paramValue
+
+	} else {
+		return fiber.NewError(fiber.StatusBadRequest, "Query argument refNoteRequired is required, but not found")
+	}
+
+	// ------------- Optional query parameter "refMulti" -------------
+
+	if paramValue := strings.Clone(c.Query("refMulti")); paramValue != "" {
+
+		params.RefMulti = &paramValue
+
+	}
+
+	headers := c.GetReqHeaders()
+
+	// ------------- Optional header parameter "X-Ref-Pass-Through" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Ref-Pass-Through")]; found {
+		var XRefPassThrough string
+		n := len(valueList)
+		if n != 1 {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("Too many values for ParamName X-Ref-Pass-Through, 1 is required, but %d found", n))
+		}
+		// Fiber returns strings that alias buffers it reuses for the next request,
+		// so the value is copied, in place, before it reaches the handler.
+		valueList[0] = strings.Clone(valueList[0])
+
+		XRefPassThrough = valueList[0]
+
+		params.XRefPassThrough = &XRefPassThrough
+
+	}
+
+	{
+		cookie := strings.Clone(c.Cookies("refCookie"))
+
+		if cookie != "" {
+			params.RefCookie = &cookie
+
+		}
+	}
+
+	handler := func(c *fiber.Ctx) error {
+		return siw.Handler.GetRefPassThrough(c, params)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c *fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// GetRefPassThroughPath operation middleware
+func (siw *ServerInterfaceWrapper) GetRefPassThroughPath(c *fiber.Ctx) error {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "param" -------------
+	var param string
+
+	param, err = url.PathUnescape(strings.Clone(c.Params("param")))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unescaping path parameter 'param': %w", err).Error())
+	}
+
+	handler := func(c *fiber.Ctx) error {
+		return siw.Handler.GetRefPassThroughPath(c, param)
 	}
 
 	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
@@ -1328,6 +1498,138 @@ func (siw *ServerInterfaceWrapper) GetStartingWithNumber(c *fiber.Ctx) error {
 	return handler(c)
 }
 
+// GetVendorJson operation middleware
+func (siw *ServerInterfaceWrapper) GetVendorJson(c *fiber.Ctx) error {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetVendorJsonParams
+
+	// ------------- Optional query parameter "vj" -------------
+
+	if paramValue := strings.Clone(c.Query("vj")); paramValue != "" {
+
+		var value VendorJsonQuery
+		err = runtime.JSONUnmarshal([]byte(paramValue), &value)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unmarshaling parameter 'vj' as JSON: %w", err).Error())
+		}
+
+		params.Vj = &value
+
+	}
+
+	// ------------- Required query parameter "vjRequired" -------------
+
+	if paramValue := strings.Clone(c.Query("vjRequired")); paramValue != "" {
+
+		var value ComplexObject
+		err = runtime.JSONUnmarshal([]byte(paramValue), &value)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unmarshaling parameter 'vjRequired' as JSON: %w", err).Error())
+		}
+
+		params.VjRequired = value
+
+	} else {
+		return fiber.NewError(fiber.StatusBadRequest, "Query argument vjRequired is required, but not found")
+	}
+
+	headers := c.GetReqHeaders()
+
+	// ------------- Optional header parameter "X-Vendor-Json" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Vendor-Json")]; found {
+		var XVendorJson ComplexObject
+		n := len(valueList)
+		if n != 1 {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("Too many values for ParamName X-Vendor-Json, 1 is required, but %d found", n))
+		}
+		// Fiber returns strings that alias buffers it reuses for the next request,
+		// so the value is copied, in place, before it reaches the handler.
+		valueList[0] = strings.Clone(valueList[0])
+
+		err = runtime.JSONUnmarshal([]byte(valueList[0]), &XVendorJson)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unmarshaling parameter 'X-Vendor-Json' as JSON: %w", err).Error())
+		}
+
+		params.XVendorJson = &XVendorJson
+
+	}
+
+	{
+		cookie := strings.Clone(c.Cookies("vjCookie"))
+
+		if cookie != "" {
+			var value VendorJsonCookie
+			var decoded string
+			decoded, err := url.QueryUnescape(cookie)
+			if err != nil {
+				return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unescaping cookie parameter 'vjCookie': %w", err).Error())
+			}
+
+			err = runtime.JSONUnmarshal([]byte(decoded), &value)
+			if err != nil {
+				return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unmarshaling parameter 'vjCookie' as JSON: %w", err).Error())
+			}
+
+			params.VjCookie = &value
+
+		}
+	}
+
+	handler := func(c *fiber.Ctx) error {
+		return siw.Handler.GetVendorJson(c, params)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c *fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
+// GetVendorJsonPath operation middleware
+func (siw *ServerInterfaceWrapper) GetVendorJsonPath(c *fiber.Ctx) error {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "param" -------------
+	var param ComplexObject
+
+	{
+		paramValue, decErr := url.PathUnescape(strings.Clone(c.Params("param")))
+		if decErr != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unescaping path parameter 'param': %w", decErr).Error())
+		}
+		err = runtime.JSONUnmarshal([]byte(paramValue), &param)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unmarshaling parameter 'param' as JSON: %w", err).Error())
+		}
+	}
+
+	handler := func(c *fiber.Ctx) error {
+		return siw.Handler.GetVendorJsonPath(c, param)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c *fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
 // FiberServerOptions provides options for the Fiber server.
 type FiberServerOptions struct {
 	BaseURL            string
@@ -1393,9 +1695,19 @@ func RegisterHandlersWithOptions(router fiber.Router, si ServerInterface, option
 
 	router.Get(options.BaseURL+"/passThrough/:param", wrapper.GetPassThrough)
 
+	router.Get(options.BaseURL+"/refPassThrough/:param", wrapper.GetRefPassThroughPath)
+
+	router.Get(options.BaseURL+"/refPassThrough", wrapper.GetRefPassThrough)
+
+	router.Get(options.BaseURL+"/vendorJson/:param", wrapper.GetVendorJsonPath)
+
+	router.Get(options.BaseURL+"/vendorJson", wrapper.GetVendorJson)
+
 	router.Get(options.BaseURL+"/startingWithNumber/:1param", wrapper.GetStartingWithNumber)
 
 	router.Get(options.BaseURL+"/queryForm", wrapper.GetQueryForm)
+
+	router.Get(options.BaseURL+"/queryContent", wrapper.GetQueryContent)
 
 	router.Get(options.BaseURL+"/queryDelimited", wrapper.GetQueryDelimited)
 
@@ -1414,29 +1726,34 @@ func RegisterHandlersWithOptions(router fiber.Router, si ServerInterface, option
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"3Fpbc6M2FP4rjNqnDjZ2tk/0KbPdtul0k7TOTDuTyYMCx7G2IGklOZuMh//ekQADAnOxIZe+2ejoXD7p",
-	"O0LnsEMBizmjQJVE/g4JkJxRCebPisQ8gr+yR/pJwKgCqvRPBU/K4xEmVP+TwQZibJ4/c0A+kkoQ+oCS",
-	"JHFRCDIQhCvCKPLRuSONXie35bD7LxAopEVTPcb6R6alnq7SQX+HuGAchCKpcxdhyRqhCh5AoMRFF/I8",
-	"jAktDd4zFgGmerBQ9r2ANfLRd14Rv5cZ964KfwR83RIBIfJv88muNl3Yuauorfq4JkKqSxxDAzAuEixq",
-	"GrCsGim3pOrOYEromunJEQkgWxxqDKHPFzdauyJKq0c3IJWzAvEIArnoEYRMl2E5X8wXWpBxoJgT5KMP",
-	"88V8iVzEsdoY/71svdP4vB3HAseJHnkAE64OFut11auBfgX1sTzBqBI4BgVCIv+2sn8w5xEJzGTvi2TW",
-	"LmpbnurGyNBAvnEbuTkMxjIqY6nEFpI7t7rHzxaLQ/b2cp5FhMTY9ALG/iXQjoaRqMFQJQQXJCaKPGpB",
-	"eOIRCwH5axxJyAILcjV5aMgtQbVmIsYqJcGHM+TWOJG4vSxqeA4YhJMtZlZCBwuBn/uaxRWzREEse9nf",
-	"P0mtNfhTc6MN7+nc2MPCcsL0woVVHOqXymzTdYttEBxncSq6VyMJUoECw8YIAobqIOgxRyosFKEPzjei",
-	"Ng7dxvcgDmlZygoQduq2s0sIa7yN1LEZBug2lgcTzCe6ja91YpFdGeY6H0xD1GqdRxxtQeZxft2CeC7C",
-	"BKNaba6zJFpErEeQf7tcLNyzxeLO7ZEM6in3R+TbLlLm5LslC34DOATRll5/SyVOTa+bXE0W/D+z69KU",
-	"SRNti+nZpyw3vEjqrTtyrqWbnXixRHzAq1dOx3Wv0tzUDNYU2fmQB+8uSdcDyRTlASXuOJcOyujs99XV",
-	"ZZ5kXOeebWnoYOmoDTgCf3NSX5xMx2GCYilnNxvBtg+bY04UW+NytsqkZ38TtZld5tIvdspE+B6ibO8a",
-	"fnm7ucmoP7S+6v9hT6sn4ib29HlLH4ffLpLq2dyBTIRozHf/Mmb57WgoaIcuSWOg1of8L4XP/kgbDlH5",
-	"IJ4ApR5bamKILlkT8brxqc5rQad8bPyPqLePv0q+AcB1su8U5N4E/Wq860anD99OweVVCRdjJciTxTcS",
-	"tmejz7VJx6QiEk5OtDS66QDbE20QYsefcR2QDWPY1OCUqPbTIHxOOuA6IBpAtsnwqZ1vJOwBzgin23tm",
-	"XP1wG4baCUfb+2BdlW49oDntXHvTPONYyuw62qdBc12It7ZnBty0X6X5YgqWPwPwovd2KOSSVEepMATg",
-	"7bUfq04apqqP5oxVNik2Slj4PPZ1P0Mu0oyAsA24P6uSHeBJjgNwwlzcaa3sWTjKsVosBYLGncL5htos",
-	"4ce6y8d3V3tT8nZspvzCRNy51EaoY5V7VZMtuGB8uPRUNLCabHn1Yk71qyrbmE3f47MsjmFwH2pX48OO",
-	"dpqWdhuFRzNoVYxtO+0Nw1euv1vOHtcjtZQMbJGekNnS74iqF4weBcZVbdrbrVynIaLJUKt82TMAtrdT",
-	"u54aodJdo/vtetU489WL15NhZF/v+yL0bsrX0yPX/9u6VdPEN1HAngylI8jXwrp3S7OVOTz7Y7DK30jG",
-	"AKD23eqU4WavGboTnjbCvd2yR9S1aRPWNpYTFzc0wuZz3dTvrYiQjzZKcd/zsm91FUg1DwF4jPkcE5Tc",
-	"Jf8NAA==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

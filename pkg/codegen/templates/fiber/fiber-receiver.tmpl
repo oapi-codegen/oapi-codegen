@@ -27,7 +27,7 @@ func {{$opid}}{{$.Prefix}}Handler(si {{$.Prefix}}ReceiverInterface) fiber.Handle
 
         // Parameter object where we will unmarshal all parameters from the context.
         var params {{$opid}}Params
-{{if .QueryParams}}
+{{if .HasStyledQueryParams}}
         var query url.Values
         query, err = url.ParseQuery(string(c.Request().URI().QueryString()))
         if err != nil {
@@ -74,22 +74,20 @@ func {{$opid}}{{$.Prefix}}Handler(si {{$.Prefix}}ReceiverInterface) fiber.Handle
           valueList[0] = strings.Clone(valueList[0])
             {{if .IsPassThrough}}
             {{.GoName}} = valueList[0]
-            params.{{.GoName}} = {{if .HasOptionalPointer}}&{{end}}{{.GoName}}
             {{end}}
             {{if .IsJson}}
             err = runtime.JSONUnmarshal([]byte(valueList[0]), &{{.GoName}})
             if err != nil {
                 return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Error unmarshaling parameter '{{.ParamName}}' as JSON: %w", err).Error())
             }
-            params.{{.GoName}} = {{if .HasOptionalPointer}}&{{end}}{{.GoName}}
             {{end}}
             {{if .IsStyled}}
             err = runtime.BindStyledParameterWithOptions("{{.Style}}", "{{.ParamName}}", valueList[0], &{{.GoName}}, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: {{.Explode}}, Required: {{.Required}}, Type: "{{.SchemaType}}", Format: "{{.SchemaFormat}}"{{unionTypes .SchemaTypes}}})
             if err != nil {
                 return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Invalid format for parameter {{.ParamName}}: %w", err).Error())
             }
-            params.{{.GoName}} = {{if .HasOptionalPointer}}&{{end}}{{.GoName}}
             {{end}}
+            params.{{.GoName}} = {{if .HasOptionalPointer}}&{{end}}{{.GoName}}
         }{{if .Required}} else {
             return fiber.NewError(fiber.StatusBadRequest, "Header parameter {{.ParamName}} is required, but not found")
         }{{end}}
