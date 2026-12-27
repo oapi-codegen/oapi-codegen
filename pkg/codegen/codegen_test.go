@@ -1568,3 +1568,62 @@ webhooks:
 		assert.Contains(t, code, `fmt.Errorf("header parameter X-Signature is required, but not found")`)
 	})
 }
+
+func TestGenerateResponseEnumTypes(t *testing.T) {
+	const operation = `
+openapi: 3.0.3
+info: {title: Job API, version: "1"}
+paths:
+  /jobs:
+    get:
+      operationId: listJobs
+      responses:
+        '409': `
+	const schema = `{type: object, properties: {reason: {type: string, enum: [queue_full, job_locked]}}}`
+	const response = `{description: Conflict, content: {MEDIA: {schema: SCHEMA}}}`
+
+	for _, media := range []string{"application/xml", "application/yaml", "application/json"} {
+		for _, tc := range []struct {
+			name string
+			spec string
+		}{
+			{"inline", operation + response},
+			{"responseRef", operation + `{$ref: '#/components/responses/Conflict'}
+components:
+  responses:
+    Conflict: ` + response},
+			{"schemaRef", operation + strings.Replace(response, "SCHEMA", `{$ref: '#/components/schemas/Conflict'}`, 1) + `
+components:
+  schemas:
+    Conflict: ` + schema},
+		} {
+			t.Run(media+"/"+tc.name, func(t *testing.T) {
+				spec := strings.NewReplacer("MEDIA", media, "SCHEMA", schema).Replace(tc.spec)
+				swagger, err := openapi3.NewLoader().LoadFromData([]byte(spec))
+				require.NoError(t, err)
+
+				code, err := Generate(swagger, Configuration{
+					PackageName: "api",
+					Generate:    GenerateOptions{Models: true},
+				})
+				require.NoError(t, err)
+
+				want := 1
+				if media == "application/json" && tc.name == "responseRef" {
+					want = 2 // Component and operation response enums.
+				}
+				for _, value := range []string{"queue_full", "job_locked"} {
+					re := regexp.MustCompile(`(?m)^\s*\w+\s+(\w+)\s*=\s*"` + value + `"$`)
+					matches := re.FindAllStringSubmatch(code, -1)
+					require.Len(t, matches, want, "unexpected enum constant count for %q:\n%s", value, code)
+
+					for _, match := range matches {
+						typeName := match[1]
+						decl := regexp.MustCompile(`(?m)^type\s+` + typeName + `\s+string$`)
+						assert.Len(t, decl.FindAllString(code, -1), 1, "expected one declaration of %s:\n%s", typeName, code)
+					}
+				}
+			})
+		}
+	}
+}

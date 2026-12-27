@@ -1072,7 +1072,8 @@ func collectComponentTypes(t *template.Template, swagger *openapi3.T, excludeSch
 // for inline types living inside operations.
 func collectOperationTypes(ops []OperationDefinition) ([]TypeDefinition, error) {
 	var out []TypeDefinition
-	for _, op := range ops {
+	for i := range ops {
+		op := &ops[i]
 		out = append(out, op.TypeDefinitions...)
 		respDefs, err := op.GetResponseTypeDefinitions()
 		if err != nil {
@@ -1080,6 +1081,17 @@ func collectOperationTypes(ops []OperationDefinition) ([]TypeDefinition, error) 
 		}
 		for _, rd := range respDefs {
 			out = append(out, rd.AdditionalTypeDefinitions...)
+
+			// The client types XML and YAML even when the server leaves
+			// them untyped. Declare any missing types via param-types.tmpl.
+			if !slices.Contains(contentTypesXML, rd.ContentTypeName) && !slices.Contains(contentTypesYAML, rd.ContentTypeName) {
+				continue
+			}
+			for _, td := range withModelComments(rd.AdditionalTypeDefinitions) {
+				if !slices.ContainsFunc(op.TypeDefinitions, func(d TypeDefinition) bool { return d.TypeName == td.TypeName }) {
+					op.TypeDefinitions = append(op.TypeDefinitions, td)
+				}
+			}
 		}
 	}
 	return out, nil
