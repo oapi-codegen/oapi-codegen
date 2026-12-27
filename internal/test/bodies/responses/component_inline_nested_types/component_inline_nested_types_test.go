@@ -43,6 +43,16 @@ func TestComponentInlineEnumProperty(t *testing.T) {
 	assert.Equal(t, BadRequestCodeInvalidId, resp.JSON400.Code)
 }
 
+// The same holds for an enum named by x-go-type-name (issue #2751).
+func TestComponentInlineEnumPropertyWithTypeName(t *testing.T) {
+	resp := listThings(t, ListThings409JSONResponse{ConflictJSONResponse{Reason: Locked}})
+
+	assert.Equal(t, http.StatusConflict, resp.StatusCode())
+	assert.JSONEq(t, `{"reason":"locked"}`, string(resp.Body))
+	require.NotNil(t, resp.JSON409)
+	assert.Equal(t, Locked, resp.JSON409.Reason)
+}
+
 // The same holds for array items and unions, and for an envelope with headers.
 func TestComponentInlineNestedTypesWithHeaders(t *testing.T) {
 	var detail ServiceError_Detail

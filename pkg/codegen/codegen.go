@@ -1345,6 +1345,26 @@ func componentResponseRefTypeName(ref string, mediaType string) (string, error) 
 	return componentResponseTypeName(responseName, componentRef, mediaType)
 }
 
+// withoutComponentResponseTypes returns typeDefs, the types nested in the
+// content under mediaType of the components/responses entry that ref points at,
+// without those GenerateTypesForResponses declares under the same name. Only
+// types named by x-go-type-name are: other names depend on the schema path.
+func withoutComponentResponseTypes(typeDefs []TypeDefinition, ref string, content openapi3.Content, mediaType string) ([]TypeDefinition, error) {
+	if len(typeDefs) == 0 {
+		return typeDefs, nil
+	}
+	responseName := strings.TrimPrefix(ref, "#/components/responses/")
+	declared, err := GenerateGoSchema(content[mediaType].Schema, componentResponseSchemaPath(responseName, content, mediaType))
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[string]bool, len(declared.AdditionalTypes))
+	for _, td := range declared.AdditionalTypes {
+		names[td.TypeName] = true
+	}
+	return slices.DeleteFunc(typeDefs, func(td TypeDefinition) bool { return names[td.TypeName] }), nil
+}
+
 // componentResponseSchemaPath returns the schema path that names the types
 // nested in a components/responses entry's JSON content under mediaType.
 //

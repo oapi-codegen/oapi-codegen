@@ -11,6 +11,8 @@ paths:
           description: Nothing to list
         '400':
           $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ServiceError'
 components:
@@ -28,6 +30,20 @@ components:
                 enum: [invalid_id, missing_id]
               message:
                 type: string
+    # Issue #2751: x-go-type-name gives the type the same name wherever the
+    # schema is generated, so only the component may declare it.
+    Conflict:
+      description: Conflicting request
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [reason]
+            properties:
+              reason:
+                type: string
+                enum: [duplicate, locked]
+                x-go-type-name: ConflictReason
     # With response headers the strict envelope has a Body field.
     ServiceError:
       description: Service error

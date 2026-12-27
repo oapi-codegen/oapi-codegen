@@ -2589,6 +2589,15 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 				}
 			}
 
+			// The model pass declares the types nested in that response too, so
+			// leave out those the operation would declare again (issue #2751).
+			if componentTypeName != "" && responseOrRef.Ref != "" {
+				contentSchema.AdditionalTypes, err = withoutComponentResponseTypes(contentSchema.AdditionalTypes, responseOrRef.Ref, response.Content, contentType)
+				if err != nil {
+					return nil, fmt.Errorf("error generating response body definition for %s (%s): %w", responseLabel, contentType, err)
+				}
+			}
+
 			if contentSchema.RefType == "" && (componentTypeName != "" || !IsGoTypeReference(responseOrRef.Ref)) &&
 				(len(contentSchema.UnionElements) != 0 || contentSchema.HasAdditionalProperties ||
 					(globalState.options.OutputOptions.GenerateTypesForAnonymousSchemas && len(contentSchema.Properties) > 0)) {

@@ -36,6 +36,24 @@ func (e BadRequestCode) Valid() bool {
 	}
 }
 
+// Defines values for ConflictReason.
+const (
+	Duplicate ConflictReason = "duplicate"
+	Locked    ConflictReason = "locked"
+)
+
+// Valid indicates whether the value is a known member of the ConflictReason enum.
+func (e ConflictReason) Valid() bool {
+	switch e {
+	case Duplicate:
+		return true
+	case Locked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ServiceErrorReasons.
 const (
 	ServiceErrorReasonsOverloaded ServiceErrorReasons = "overloaded"
@@ -108,6 +126,14 @@ type BadRequest struct {
 
 // BadRequestCode defines model for BadRequest.Code.
 type BadRequestCode string
+
+// Conflict defines model for Conflict.
+type Conflict struct {
+	Reason ConflictReason `json:"reason"`
+}
+
+// ConflictReason defines model for Conflict.reason.
+type ConflictReason string
 
 // ServiceError defines model for ServiceError.
 type ServiceError struct {
@@ -436,6 +462,8 @@ type ListThingsResponse struct {
 	HTTPResponse *http.Response
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *BadRequest
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *ServiceError
 	// Headers422 the parsed response headers for an HTTP 422 response
@@ -445,6 +473,11 @@ type ListThingsResponse struct {
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
 func (r ListThingsResponse) GetJSON400() *BadRequest {
 	return r.JSON400
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ListThingsResponse) GetJSON409() *Conflict {
+	return r.JSON409
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -515,6 +548,13 @@ func ParseListThingsResponse(rsp *http.Response) (*ListThingsResponse, error) {
 			return nil, err
 		}
 		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest ServiceError
@@ -701,6 +741,10 @@ type BadRequestJSONResponse struct {
 	Message string         `json:"message"`
 }
 
+type ConflictJSONResponse struct {
+	Reason ConflictReason `json:"reason"`
+}
+
 type ServiceErrorResponseHeaders struct {
 	XRequestId string
 }
@@ -738,6 +782,20 @@ func (response ListThings400JSONResponse) VisitListThingsResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListThings409JSONResponse struct{ ConflictJSONResponse }
+
+func (response ListThings409JSONResponse) VisitListThingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }

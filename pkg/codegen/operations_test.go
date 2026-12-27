@@ -1871,6 +1871,88 @@ components:
 	assert.Contains(t, err.Error(), "operation GetThing")
 }
 
+// TestTypeNameInComponentResponse: a type named by x-go-type-name inside a
+// components/responses entry is declared once, by the component, however many
+// operations reach the response through $ref (issue #2751).
+func TestTypeNameInComponentResponse(t *testing.T) {
+	const spec = `openapi: 3.0.3
+info: {title: repro, version: "1.0.0"}
+paths:
+  /things:
+    get:
+      operationId: listThings
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        default:
+          $ref: '#/components/responses/BadRequest'
+    post:
+      operationId: addThing
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+components:
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              code:
+                type: string
+                enum: [invalid_id, missing_id]
+                x-go-type-name: ErrorCode
+              detail:
+                type: object
+                x-go-type-name: ErrorDetail
+                properties:
+                  level:
+                    type: string
+                    enum: [low, high]
+`
+	for name, generate := range map[string]GenerateOptions{
+		"models": {Models: true},
+		"all":    {Models: true, Client: true, StdHTTPServer: true, Strict: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			code := generateSpec(t, spec, func(cfg *Configuration) { cfg.Generate = generate })
+			assert.Equal(t, 1, strings.Count(code, "type ErrorCode string"))
+			assert.Equal(t, 1, strings.Count(code, "type ErrorDetail struct {"))
+			assert.Equal(t, 1, strings.Count(code, "func (e ErrorCode) Valid() bool"))
+			assertField(t, code, "Code", "*ErrorCode")
+			assertField(t, code, "Detail", "*ErrorDetail")
+		})
+	}
+}
+
+// TestTypeNameInInlineResponse: an operation's own response still declares the
+// types x-go-type-name names in it.
+func TestTypeNameInInlineResponse(t *testing.T) {
+	const spec = `openapi: 3.0.3
+info: {title: repro, version: "1.0.0"}
+paths:
+  /things:
+    get:
+      operationId: listThings
+      responses:
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    enum: [invalid_id, missing_id]
+                    x-go-type-name: ErrorCode
+`
+	code := generateSpec(t, spec)
+	assert.Equal(t, 1, strings.Count(code, "type ErrorCode string"))
+}
+
 // TestComponentUnionParameter: a oneOf parameter under components/parameters
 // names its members after itself and declares them. They used to be named from
 // an empty path (N0, N1) and never declared.
