@@ -1182,18 +1182,28 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 							refType += responseMediaTypeSuffix(responseRef.Value.Content, contentTypeName)
 							td.Schema.RefType = fmt.Sprintf("%s.%s", externalPkg, refType)
 						} else {
-							refType, err := RefPathToGoType(responseRef.Ref)
-							if err != nil {
-								return nil, fmt.Errorf("error dereferencing response Ref: %w", err)
-							}
-							if suffix := responseMediaTypeSuffix(responseRef.Value.Content, contentTypeName); suffix != "" {
-								if resolved := resolvedNameForRefPath(responseRef.Ref, contentTypeName); resolved != "" {
-									refType = resolved + suffix
-								} else {
-									refType += suffix
+							// Resolve a local components/responses entry through
+							// `$ref` aliases the same way the model pass named
+							// the declared type; otherwise an alias points at a
+							// type nothing declares.
+							if componentTypeName, err := componentResponseRefTypeName(responseRef.Ref, contentTypeName); err != nil {
+								return nil, err
+							} else if componentTypeName != "" {
+								td.Schema.RefType = componentTypeName
+							} else {
+								refType, err := RefPathToGoType(responseRef.Ref)
+								if err != nil {
+									return nil, fmt.Errorf("error dereferencing response Ref: %w", err)
 								}
+								if suffix := responseMediaTypeSuffix(responseRef.Value.Content, contentTypeName); suffix != "" {
+									if resolved := resolvedNameForRefPath(responseRef.Ref, contentTypeName); resolved != "" {
+										refType = resolved + suffix
+									} else {
+										refType += suffix
+									}
+								}
+								td.Schema.RefType = refType
 							}
-							td.Schema.RefType = refType
 						}
 					}
 					tds = append(tds, td)

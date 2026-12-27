@@ -1568,3 +1568,41 @@ webhooks:
 		assert.Contains(t, code, `fmt.Errorf("header parameter X-Signature is required, but not found")`)
 	})
 }
+
+func TestClientComponentResponseAliasUsesDeclaredType(t *testing.T) {
+	specYAML := `openapi: 3.0.3
+info:
+  title: repro
+  version: 1.0.0
+paths:
+  /things:
+    get:
+      operationId: listThings
+      responses:
+        '400':
+          $ref: '#/components/responses/Alias'
+components:
+  responses:
+    Alias:
+      $ref: '#/components/responses/BadRequest'
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+`
+	loader := openapi3.NewLoader()
+	spec, err := loader.LoadFromData([]byte(specYAML))
+	require.NoError(t, err)
+	code, err := Generate(spec, Configuration{
+		PackageName: "repro",
+		Generate:    GenerateOptions{Models: true, Client: true},
+	})
+	require.NoError(t, err)
+	assert.Contains(t, code, "JSON400 *BadRequest")
+	assert.NotContains(t, code, "*Alias")
+}
