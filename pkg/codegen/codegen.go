@@ -37,8 +37,6 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"golang.org/x/tools/imports"
-
-	"github.com/oapi-codegen/oapi-codegen/v2/pkg/util"
 )
 
 // Embed the templates directory
@@ -540,6 +538,9 @@ func generateAsWritten(spec *openapi3.T, opts Configuration, validate bool) (str
 
 	var strictServerOut string
 	if opts.Generate.Strict {
+		if err := checkStrictResponseShortNames(ops); err != nil {
+			return "", err
+		}
 		var responses []ResponseDefinition
 		if spec.Components != nil {
 			responses, err = GenerateResponseDefinitions("", spec.Components.Responses, "")
@@ -568,6 +569,9 @@ func generateAsWritten(spec *openapi3.T, opts Configuration, validate bool) (str
 
 	var clientWithResponsesOut string
 	if opts.Generate.Client {
+		if err := checkClientResponseShortNames(ops); err != nil {
+			return "", err
+		}
 		clientWithResponsesOut, err = GenerateClientWithResponses(t, ops)
 		if err != nil {
 			return "", fmt.Errorf("error generating client with responses: %w", err)
@@ -1367,6 +1371,27 @@ func componentResponseRefTypeName(ref string, mediaType string) (string, error) 
 	return componentResponseTypeName(responseName, componentRef, mediaType)
 }
 
+// componentResponseSchemaPath returns the schema path that names the types
+// nested in a components/responses entry's JSON content under mediaType.
+//
+// When a response has multiple JSON content types, include the content type in
+// the schema path so that inline types (e.g., oneOf union members) get unique
+// names per content type. See the matching logic in GetResponseTypeDefinitions.
+//
+// We only add the content type segment when collision resolution is enabled
+// (resolve-type-name-collisions) and jsonCount > 1, to avoid changing type
+// names for existing users. Ideally the media type would always be part of the
+// path for consistency.
+// TODO: revisit this at the next major version change — always include the
+// media type in the schema path.
+func componentResponseSchemaPath(responseName string, content openapi3.Content, mediaType string) []string {
+	schemaPath := []string{responseName}
+	if suffix := responseMediaTypeSuffix(content, mediaType); suffix != "" && globalState.options.OutputOptions.ResolveTypeNameCollisions {
+		schemaPath = append(schemaPath, suffix)
+	}
+	return schemaPath
+}
+
 // GenerateTypesForResponses generates type definitions for any custom types defined in the
 // components/responses section of the Swagger spec.
 func GenerateTypesForResponses(t *template.Template, responses openapi3.ResponseBodies) ([]TypeDefinition, error) {
@@ -1384,25 +1409,11 @@ func GenerateTypesForResponses(t *template.Template, responses openapi3.Response
 		SortedMapKeys := SortedMapKeys(content)
 		for _, mediaType := range SortedMapKeys {
 			response := response.Content[mediaType]
-			if !util.IsMediaTypeJson(mediaType) {
+			if !isJSONMediaType(mediaType) {
 				continue
 			}
 
-			// When a response has multiple JSON content types, include the
-			// content type in the schema path so that inline types (e.g.,
-			// oneOf union members) get unique names per content type.
-			// See the matching logic in GetResponseTypeDefinitions.
-			//
-			// We only add the content type segment when collision resolution
-			// is enabled (resolve-type-name-collisions) and jsonCount > 1,
-			// to avoid changing type names for existing users. Ideally the
-			// media type would always be part of the path for consistency.
-			// TODO: revisit this at the next major version change —
-			// always include the media type in the schema path.
-			schemaPath := []string{responseName}
-			if suffix := responseMediaTypeSuffix(content, mediaType); suffix != "" && globalState.options.OutputOptions.ResolveTypeNameCollisions {
-				schemaPath = append(schemaPath, suffix)
-			}
+			schemaPath := componentResponseSchemaPath(responseName, content, mediaType)
 			goType, err := GenerateGoSchema(response.Schema, schemaPath)
 			if err != nil {
 				return nil, fmt.Errorf("error generating Go type for schema in response %s: %w", responseName, err)
@@ -1439,7 +1450,7 @@ func GenerateTypesForRequestBodies(t *template.Template, bodies map[string]*open
 		response := requestBodyRef.Value
 		for _, mediaType := range SortedMapKeys(response.Content) {
 			body := response.Content[mediaType]
-			if !util.IsMediaTypeJson(mediaType) {
+			if !isJSONMediaType(mediaType) {
 				continue
 			}
 
@@ -2199,7 +2210,7 @@ func GetRequestBodiesImports(bodies map[string]*openapi3.RequestBodyRef) (map[st
 	for _, r := range bodies {
 		response := r.Value
 		for mediaType, body := range response.Content {
-			if !util.IsMediaTypeJson(mediaType) {
+			if !isJSONMediaType(mediaType) {
 				continue
 			}
 
@@ -2218,7 +2229,7 @@ func GetResponsesImports(responses map[string]*openapi3.ResponseRef) (map[string
 	for _, r := range responses {
 		response := r.Value
 		for mediaType, body := range response.Content {
-			if !util.IsMediaTypeJson(mediaType) {
+			if !isJSONMediaType(mediaType) {
 				continue
 			}
 

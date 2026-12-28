@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"testing"
 
 	"github.com/labstack/echo/v4"
@@ -25,6 +26,8 @@ type testServer struct {
 	queryParams          *GetQueryFormParams
 	queryDelimitedParams *GetQueryDelimitedParams
 	headerParams         *GetHeaderParams
+	refPassThroughParams *GetRefPassThroughParams
+	vendorJsonParams     *GetVendorJsonParams
 }
 
 func (t *testServer) reset() {
@@ -39,6 +42,7 @@ func (t *testServer) reset() {
 	t.queryParams = nil
 	t.queryDelimitedParams = nil
 	t.headerParams = nil
+	t.refPassThroughParams = nil
 }
 
 // (GET /contentObject/{param})
@@ -125,6 +129,30 @@ func (t *testServer) GetPassThrough(ctx echo.Context, param string) error {
 	return nil
 }
 
+// (GET /refPassThrough/{param})
+func (t *testServer) GetRefPassThroughPath(ctx echo.Context, param string) error {
+	t.passThrough = &param
+	return nil
+}
+
+// (GET /refPassThrough)
+func (t *testServer) GetRefPassThrough(ctx echo.Context, params GetRefPassThroughParams) error {
+	t.refPassThroughParams = &params
+	return nil
+}
+
+// (GET /vendorJson/{param})
+func (t *testServer) GetVendorJsonPath(ctx echo.Context, param ComplexObject) error {
+	t.complexObject = &param
+	return nil
+}
+
+// (GET /vendorJson)
+func (t *testServer) GetVendorJson(ctx echo.Context, params GetVendorJsonParams) error {
+	t.vendorJsonParams = &params
+	return nil
+}
+
 // (GET /startingWithjNumber/{param})
 func (t *testServer) GetStartingWithNumber(ctx echo.Context, n1param string) error {
 	t.n1param = &n1param
@@ -175,6 +203,12 @@ func (t *testServer) GetMatrixPrimitive(ctx echo.Context, id int32) error {
 // (GET /matrixExplodePrimitive/{;id*})
 func (t *testServer) GetMatrixExplodePrimitive(ctx echo.Context, id int32) error {
 	t.primitive = &id
+	return nil
+}
+
+// (GET /queryContent)
+func (t *testServer) GetQueryContent(ctx echo.Context, params GetQueryContentParams) error {
+	t.complexObject = &params.Co
 	return nil
 }
 
@@ -320,6 +354,46 @@ func TestParameterBinding(t *testing.T) {
 	assert.EqualValues(t, "some string", *ts.passThrough)
 	ts.reset()
 
+	// The same for pass-through parameters referenced from components: each
+	// arrives as the raw string, whatever it looks like.
+	//  (GET /refPassThrough/{param})
+	result = testutil.NewRequest().Get("/refPassThrough/some%20string").GoWithHTTPHandler(t, e)
+	assert.Equal(t, http.StatusOK, result.Code())
+	assert.NotNil(t, ts.passThrough)
+	assert.EqualValues(t, "some string", *ts.passThrough)
+	ts.reset()
+
+	//  (GET /refPassThrough)
+	result = testutil.NewRequest().
+		WithHeader("X-Ref-Pass-Through", "1,2,3").
+		WithCookieNameValue("refCookie", "a=b").
+		Get("/refPassThrough?refNoteRequired=5&refNote=a%26b&refMulti=%7B%22firstName%22%3A1%7D").
+		GoWithHTTPHandler(t, e)
+	assert.Equal(t, http.StatusOK, result.Code())
+	if assert.NotNil(t, ts.refPassThroughParams) {
+		got := ts.refPassThroughParams
+		assert.Equal(t, "5", got.RefNoteRequired)
+		if assert.NotNil(t, got.RefNote) {
+			assert.Equal(t, "a&b", *got.RefNote)
+		}
+		if assert.NotNil(t, got.RefMulti) {
+			assert.Equal(t, `{"firstName":1}`, *got.RefMulti)
+		}
+		if assert.NotNil(t, got.XRefPassThrough) {
+			assert.Equal(t, "1,2,3", *got.XRefPassThrough)
+		}
+		if assert.NotNil(t, got.RefCookie) {
+			assert.Equal(t, "a=b", *got.RefCookie)
+		}
+	}
+	ts.reset()
+
+	// The required one is still required.
+	result = testutil.NewRequest().Get("/refPassThrough?refNote=x").GoWithHTTPHandler(t, e)
+	assert.Equal(t, http.StatusBadRequest, result.Code())
+	assert.Nil(t, ts.refPassThroughParams)
+	ts.reset()
+
 	// Check JSON marshaling of Content based parameter
 	//  (GET /contentObject/{param})
 	marshaledComplexObject, err := json.Marshal(expectedComplexObject)
@@ -328,6 +402,35 @@ func TestParameterBinding(t *testing.T) {
 	result = testutil.NewRequest().Get(q).GoWithHTTPHandler(t, e)
 	assert.Equal(t, http.StatusOK, result.Code())
 	assert.EqualValues(t, &expectedComplexObject, ts.complexObject)
+	ts.reset()
+
+	// Parameters with a JSON media type other than application/json are
+	// decoded as JSON into the type of their schema (issue #2732).
+	//  (GET /vendorJson/{param})
+	result = testutil.NewRequest().Get(fmt.Sprintf("/vendorJson/%s", string(marshaledComplexObject))).GoWithHTTPHandler(t, e)
+	assert.Equal(t, http.StatusOK, result.Code())
+	assert.EqualValues(t, &expectedComplexObject, ts.complexObject)
+	ts.reset()
+
+	//  (GET /vendorJson)
+	result = testutil.NewRequest().
+		WithHeader("X-Vendor-Json", string(marshaledComplexObject)).
+		WithCookieNameValue("vjCookie", url.QueryEscape(string(marshaledComplexObject))).
+		Get("/vendorJson?vjRequired="+url.QueryEscape(string(marshaledComplexObject))+"&vj="+url.QueryEscape(string(marshaledComplexObject))).
+		GoWithHTTPHandler(t, e)
+	assert.Equal(t, http.StatusOK, result.Code())
+	if assert.NotNil(t, ts.vendorJsonParams) {
+		got := ts.vendorJsonParams
+		assert.Equal(t, expectedComplexObject, got.VjRequired)
+		assert.EqualValues(t, &expectedComplexObject, got.Vj)
+		assert.EqualValues(t, &expectedComplexObject, got.XVendorJson)
+		assert.EqualValues(t, &expectedComplexObject, got.VjCookie)
+	}
+	ts.reset()
+
+	// A value which is not JSON is refused.
+	result = testutil.NewRequest().Get("/vendorJson?vjRequired=notjson").GoWithHTTPHandler(t, e)
+	assert.Equal(t, http.StatusBadRequest, result.Code())
 	ts.reset()
 
 	//  (GET /labelExplodeArray/{.param*})

@@ -47,6 +47,14 @@ type strictHandler struct {
                         // parameters are not also bound into the body struct.
                         if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
                             err = {{block "strict.echo.bindBodyCall" .}}binder.BindBody{{end}}(ctx, &body)
+                            {{if not .DecodedByEchoBinder -}}
+                            // Echo's binder does not decode this media type, and answers it with
+                            // a bare 415. Say what is missing: which binder runs is up to the
+                            // application, so the body is not decoded here in its place.
+                            if he := (*echo.HTTPError)(nil); errors.As(err, &he) && he.Code == http.StatusUnsupportedMediaType {
+                                err = echo.NewHTTPError(http.StatusUnsupportedMediaType, fmt.Sprintf("Echo's binder does not decode the request's Content-Type %q; the server needs an echo.Binder that decodes it to accept the %s body this operation declares", ctx.Request().Header.Get("Content-Type"), {{.ContentType | toGoString}}))
+                            }
+                            {{end -}}
                         }
                     } else {
                         // A custom binder is installed on the Echo instance; defer to it

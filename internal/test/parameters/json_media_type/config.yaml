@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../../../configuration-schema.json
+package: parametersjsonmediatype
+output: json_media_type.gen.go
+generate:
+  models: true
+  client: true
+  std-http-server: true

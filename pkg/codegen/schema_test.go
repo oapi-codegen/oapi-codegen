@@ -2013,6 +2013,129 @@ func TestDiscriminatorLiteralQuotesStrings(t *testing.T) {
 	assert.Equal(t, `7`, n.literal("7"))
 }
 
+// Issue #2732: a parameter whose content is a JSON media type other than
+// application/json was typed as string, while the generated server still
+// decoded it as JSON. Type generation must follow the same JSON media-type
+// check that decoding uses.
+func TestParamToGoTypeJSONMediaTypes(t *testing.T) {
+	resetGlobalState(t)
+
+	objectSchema := &openapi3.SchemaRef{Value: &openapi3.Schema{
+		Type: &openapi3.Types{"object"},
+		Properties: openapi3.Schemas{
+			"name": &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}},
+		},
+	}}
+
+	jsonContent := func(mediaType string) openapi3.Content {
+		return openapi3.Content{
+			mediaType: &openapi3.MediaType{Schema: objectSchema},
+		}
+	}
+
+	tests := []struct {
+		name     string
+		content  openapi3.Content
+		wantJSON bool
+	}{
+		{name: "application/json", content: jsonContent("application/json"), wantJSON: true},
+		{name: "application/vnd.api+json", content: jsonContent("application/vnd.api+json"), wantJSON: true},
+		{name: "application/json-patch+json", content: jsonContent("application/json-patch+json"), wantJSON: true},
+		{name: "application/json with charset", content: jsonContent("application/json; charset=utf-8"), wantJSON: true},
+		{name: "text/plain", content: openapi3.Content{
+			"text/plain": &openapi3.MediaType{Schema: &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}}},
+		}, wantJSON: false},
+		{name: "multiple content types", content: openapi3.Content{
+			"application/json":         &openapi3.MediaType{Schema: objectSchema},
+			"application/vnd.api+json": &openapi3.MediaType{Schema: objectSchema},
+		}, wantJSON: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			schema, err := paramToGoType(&openapi3.Parameter{
+				Name:    "filter",
+				In:      "query",
+				Content: tt.content,
+			}, []string{"SearchParams", "filter"})
+			require.NoError(t, err)
+
+			pd := ParameterDefinition{
+				Spec: &openapi3.Parameter{Content: tt.content},
+			}
+			if tt.wantJSON {
+				assert.True(t, pd.IsJson(), "server decoding treats this media type as JSON")
+				assert.NotEqual(t, "string", schema.GoType)
+				require.NotEmpty(t, schema.Properties)
+				assert.Equal(t, "name", schema.Properties[0].SpecName)
+			} else {
+				assert.False(t, pd.IsJson())
+				assert.Equal(t, "string", schema.GoType)
+			}
+		})
+	}
+}
+
+func TestGenerateJSONParameterMediaTypes(t *testing.T) {
+	spec := `
+openapi: 3.0.3
+info: {title: Example, version: "1"}
+paths:
+  /search:
+    get:
+      operationId: search
+      parameters:
+        - name: filter
+          in: query
+          required: true
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  name: {type: string}
+        - name: jsonFilter
+          in: query
+          required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: {type: string}
+        - name: plain
+          in: query
+          required: true
+          content:
+            text/plain:
+              schema:
+                type: string
+      responses:
+        "204": {description: OK}
+`
+	loader := openapi3.NewLoader()
+	swagger, err := loader.LoadFromData([]byte(spec))
+	require.NoError(t, err)
+
+	code, err := Generate(swagger, Configuration{
+		PackageName: "api",
+		Generate: GenerateOptions{
+			Models:        true,
+			StdHTTPServer: true,
+			Client:        true,
+			EmbeddedSpec:  false,
+		},
+	})
+	require.NoError(t, err)
+
+	assert.Regexp(t, `Filter\s+struct \{`, code)
+	assert.Regexp(t, `JsonFilter\s+struct \{`, code)
+	assert.Regexp(t, `Plain\s+string`, code)
+	assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(paramValue), &value)`)
+	assert.NotContains(t, code, "Filter string")
+	assert.NotContains(t, code, "JsonFilter string")
+}
+
 // A struct may declare any number of blank fields, so properties which are all
 // named "_" don't collide, whether or not collisions are being resolved.
 func TestResolvePropertyGoFieldNameCollisions_AllowsBlankFields(t *testing.T) {

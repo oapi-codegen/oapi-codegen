@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/oapi-codegen/oapi-codegen/v2/pkg/util"
 )
 
 // defaultStreamingContentTypes are the regex patterns matched against
@@ -441,6 +443,32 @@ type CompatibilityOptions struct {
 	// package.
 	// Please see https://github.com/oapi-codegen/oapi-codegen/issues/2502
 	OverlaysUseYamlJsonpath bool `yaml:"overlays-use-yaml-jsonpath,omitempty"`
+
+	// A parameter whose `content` is not JSON, or lists more than one media
+	// type, is not decoded: it is passed along as the string it arrived as.
+	// When such a parameter was declared under `components/parameters` and
+	// used by `$ref`, its field in a `<Operation>Params` struct, and its
+	// argument in a client or server method, used to be typed by the
+	// component's name, declared as `type Note string`. Clients and servers
+	// generated for such a parameter did not compile, as they assign a plain
+	// string to it; only the models did. New behavior types those fields and
+	// arguments as `string`, as it does for the same parameter declared
+	// inline, and declares the component's type as an alias,
+	// `type Note = string`, as it does for a parameter whose schema is a
+	// string. Code that defines methods on the component's type, or relies
+	// on it being distinct from `string`, no longer compiles.
+	//
+	// A parameter whose `content` is a JSON media type other than
+	// `application/json`, such as `application/vnd.api+json`, was typed as
+	// a `string` as well, although clients and servers encode and decode it
+	// as JSON, so that the only value they could exchange was a JSON string.
+	// New behavior types it by its schema, as it does for
+	// `application/json`.
+	//
+	// Set OldParamTypeMapping to true for old behavior in both cases.
+	// Please see https://github.com/oapi-codegen/oapi-codegen/issues/2731
+	// and https://github.com/oapi-codegen/oapi-codegen/issues/2732
+	OldParamTypeMapping bool `yaml:"old-param-type-mapping,omitempty"`
 }
 
 // The values of CompatibilityOptions.SchemaMergingBehavior.
@@ -662,6 +690,16 @@ type OutputOptions struct {
 	// (marshaling, binding) is still derived from the media type itself, so
 	// renaming e.g. `application/x-www-form-urlencoded` keeps form encoding.
 	//
+	// A key which ends in `+json` is the exception: the media types listed
+	// under it are handled as JSON, e.g.
+	// `AmzJSON+json: ['^application/x-amz-json-1\.1$']`. Such a media type
+	// is typed by its schema, and encoded and decoded as JSON by clients and
+	// servers, wherever it is used: in request bodies, in responses, and in
+	// parameters with `content`. The marker is not part of the short name,
+	// which is `AmzJSON` here. Without the marker a key only names types,
+	// `JSON` included. `application/json` and every media type with a
+	// `+json` suffix are JSON under any short name, or none.
+	//
 	// Typed fields on client response structs are only generated for media
 	// types the client knows how to deserialize (JSON-like, YAML and XML).
 	// Mapping any other media type (e.g. `CSV: ['^text/csv$']`) generates
@@ -684,7 +722,10 @@ type OutputOptions struct {
 	// remaining built-in behavior (vendored `+json` types get a name derived
 	// from the media type; anything else is passed through untyped).
 	// NOTE that mapping two media types that appear on the same request or
-	// response to the same short name produces colliding type names.
+	// response to the same short name produces colliding type names; give
+	// each a short name of its own.
+	//
+	// See https://github.com/oapi-codegen/oapi-codegen/blob/main/docs/content-types.md
 	ContentTypes map[string][]string `yaml:"content-types,omitempty"`
 }
 
@@ -762,22 +803,44 @@ func defaultContentTypes() map[string][]string {
 	}
 }
 
+// jsonContentTypeMarker, at the end of a key of output-options.content-types,
+// says that the media types listed under that key are JSON (see
+// isJSONMediaType): `Thing+json` names types with the short name `Thing`,
+// and handles its media types as JSON. It reads like the +json suffix of a
+// media type, and is no part of the short name.
+//
+// A key without it only names types, whatever the short name: a media type
+// listed under `JSON` is not JSON for that.
+const jsonContentTypeMarker = "+json"
+
 // contentTypeNameTags resolves media types to the short name (tag) used in
 // generated type names, from the defaults merged with
 // output-options.content-types.
 type contentTypeNameTags struct {
 	tags     []string
 	patterns [][]*regexp.Regexp
+	// json holds, for each tag, whether the media types under it are JSON:
+	// its key had the +json marker.
+	json []bool
 }
 
 // compileContentTypeNameTags validates and compiles the defaults merged with
 // the user's output-options.content-types mapping (user keys replace default
-// keys wholesale). Tags are stored sorted so matching (and ambiguity
-// reporting) is deterministic.
+// keys wholesale). A key is a short name, or a short name and the +json
+// marker. Tags are stored sorted so matching (and ambiguity reporting) is
+// deterministic.
 func compileContentTypeNameTags(user map[string][]string) (*contentTypeNameTags, error) {
 	mapping := defaultContentTypes()
-	for tag, patterns := range user {
-		mapping[tag] = patterns
+	marked := map[string]bool{}
+	keyOf := map[string]string{}
+	for _, key := range SortedMapKeys(user) {
+		tag, isJSON := strings.CutSuffix(key, jsonContentTypeMarker)
+		if other, found := keyOf[tag]; found {
+			return nil, fmt.Errorf("content-types keys %q and %q are both the short name %q: keep one of them", other, key, tag)
+		}
+		keyOf[tag] = key
+		mapping[tag] = user[key]
+		marked[tag] = isJSON
 	}
 
 	m := &contentTypeNameTags{}
@@ -788,7 +851,7 @@ func compileContentTypeNameTags(user map[string][]string) (*contentTypeNameTags,
 	sort.Strings(tags)
 	for _, tag := range tags {
 		if !contentTypeTagPattern.MatchString(tag) {
-			return nil, fmt.Errorf("content-types short name %q is not usable in Go type names: it must match %s", tag, contentTypeTagPattern)
+			return nil, fmt.Errorf("content-types short name %q is not usable in Go type names: it must match %s, and its key may end in %q to have its media types handled as JSON", tag, contentTypeTagPattern, jsonContentTypeMarker)
 		}
 		regexes := make([]*regexp.Regexp, 0, len(mapping[tag]))
 		for _, pattern := range mapping[tag] {
@@ -800,6 +863,7 @@ func compileContentTypeNameTags(user map[string][]string) (*contentTypeNameTags,
 		}
 		m.tags = append(m.tags, tag)
 		m.patterns = append(m.patterns, regexes)
+		m.json = append(m.json, marked[tag])
 	}
 	return m, nil
 }
@@ -846,6 +910,48 @@ func (m *contentTypeNameTags) TagFor(contentType string) (string, error) {
 	default:
 		return "", fmt.Errorf("content type %q matches content-types patterns under multiple short names: %s", contentType, strings.Join(matched, ", "))
 	}
+}
+
+// IsJSON reports whether the media type matches a pattern under a key with
+// the +json marker.
+func (m *contentTypeNameTags) IsJSON(contentType string) bool {
+	for i := range m.tags {
+		if !m.json[i] {
+			continue
+		}
+		for _, re := range m.patterns[i] {
+			if re.MatchString(contentType) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// isJSONMediaType reports whether values of the media type are JSON, which
+// decides everything that depends on it: whether a body, a response or a
+// parameter with `content` is typed by its schema, and whether it is
+// encoded and decoded as JSON.
+//
+// A media type is JSON if it is application/json or has a +json suffix,
+// such as application/vnd.api+json. It is also JSON if
+// output-options.content-types lists it under a key with the +json marker,
+// which is how to have a media type that does not look like JSON handled as
+// JSON.
+//
+// Every such decision in this package goes through here, so that they
+// cannot disagree: issue #2732 was the type of a parameter being decided by
+// one rule and its decoding by another.
+func isJSONMediaType(mediaType string) bool {
+	return isJSONMediaTypeByName(mediaType) || activeContentTypeNameTags().IsJSON(mediaType)
+}
+
+// isJSONMediaTypeByName reports whether the media type is JSON by its name:
+// application/json, or a +json suffix. Whether a media type is JSON is for
+// isJSONMediaType to say. This is for what differs between one which says so
+// itself and one which the configuration declares.
+func isJSONMediaTypeByName(mediaType string) bool {
+	return util.IsMediaTypeJson(mediaType)
 }
 
 type OutputOptionsOverlay struct {
