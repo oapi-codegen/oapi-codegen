@@ -30,8 +30,6 @@ import (
 	"unicode"
 
 	"github.com/getkin/kin-openapi/openapi3"
-
-	"github.com/oapi-codegen/oapi-codegen/v2/pkg/util"
 )
 
 type ParameterDefinition struct {
@@ -380,19 +378,6 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		outParams = append(outParams, pd)
 	}
 	return outParams, nil
-}
-
-// isJSONMediaType reports whether values of the media type are JSON:
-// application/json, and any media type with a +json suffix, such as
-// application/vnd.api+json.
-//
-// It decides everything that depends on that: whether a body, a response or
-// a parameter with `content` is typed by its schema, and whether it is
-// encoded and decoded as JSON. Every such decision in this package goes
-// through here, so that they cannot disagree: issue #2732 was the type of a
-// parameter being decided by one rule and its decoding by another.
-func isJSONMediaType(mediaType string) bool {
-	return util.IsMediaTypeJson(mediaType)
 }
 
 // isPassThroughParameter reports whether the parameter is read as an opaque
@@ -1098,7 +1083,6 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 					default:
 						continue
 					}
-
 					// Use the same body-type name as the server-side
 					// GenerateResponseDefinitions ("Body" suffixed so it
 					// doesn't collide with the strict envelope's struct
@@ -1374,6 +1358,24 @@ func (r RequestBodyDefinition) DecodedByEchoBinder() bool {
 	return err == nil && mediaType == "application/json"
 }
 
+// DecodedByFiberBinder reports whether Fiber's own body binder decodes a
+// request body of this media type as JSON. BodyParser in Fiber v2 and
+// Bind().Body() in Fiber v3 both take application/json and the application
+// media types with a +json suffix. A media type which is JSON only because
+// output-options.content-types declares it so is unknown to them, and they
+// refuse it.
+//
+// As with Echo, the strict Fiber server leaves the body to the binder, and
+// uses this to say why a request was refused.
+func (r RequestBodyDefinition) DecodedByFiberBinder() bool {
+	mediaType, _, err := mime.ParseMediaType(r.ContentType)
+	if err != nil {
+		return false
+	}
+	return mediaType == "application/json" ||
+		(strings.HasPrefix(mediaType, "application/") && strings.HasSuffix(mediaType, "+json"))
+}
+
 // IsFormdata returns whether this body is form-urlencoded
 func (r RequestBodyDefinition) IsFormdata() bool {
 	return r.ContentType == "application/x-www-form-urlencoded"
@@ -1392,7 +1394,8 @@ func (r RequestBodyDefinition) IsText() bool {
 // IsSupported returns true if we support this content type for server. Otherwise io.Reader will be generated.
 // Wire-level support is derived from the media type, not from NameTag, so
 // user-configured short names (output-options.content-types) don't change
-// how a body is bound.
+// how a body is bound, except for the media types under a key with the +json
+// marker, which are JSON (see isJSONMediaType).
 func (r RequestBodyDefinition) IsSupported() bool {
 	return r.IsJSON() || r.IsFormdata() || r.IsMultipart() || r.IsText()
 }
@@ -1616,7 +1619,9 @@ func (r ResponseContentDefinition) TypeDef(opID string, statusCode int) *TypeDef
 // IsSupported returns true if we know how to serialize this content type.
 // Otherwise io.Reader will be generated. Wire-level support is derived from
 // the media type, not from NameTag, so user-configured short names
-// (output-options.content-types) don't change how a response is written.
+// (output-options.content-types) don't change how a response is written,
+// except for the media types under a key with the +json marker, which are
+// JSON (see isJSONMediaType).
 func (r ResponseContentDefinition) IsSupported() bool {
 	return r.IsJSON() || r.IsFormdata() || r.IsMultipart() || r.IsText()
 }
@@ -2368,6 +2373,81 @@ func generateDefaultOperationID(opName string, requestPath string) (string, erro
 	return nameNormalizer(operationID), nil
 }
 
+// jsonShortNames holds the short names of the JSON media types of one request
+// body or one response, to find two of them under one short name.
+//
+// The short name is what tells their generated types, fields and methods
+// apart, so two JSON media types which share it would be declared twice. That
+// comes about when output-options.content-types lists both under one short
+// name. A media type declared as JSON under `JSON+json` shares that name with
+// application/json. To be used next to it, it needs a short name of its own.
+type jsonShortNames map[string]string
+
+// add records the short name of a JSON media type. where says which request
+// body or response it belongs to, for the error.
+func (n jsonShortNames) add(shortName, mediaType, where string) error {
+	if other, found := n[shortName]; found && other != mediaType {
+		return fmt.Errorf("%s: the JSON media types %q and %q both have the short name %q, so their generated code would have the same names; give each a short name of its own in output-options.content-types, where a key ending in %q keeps its media types JSON",
+			where, other, mediaType, shortName, jsonContentTypeMarker)
+	}
+	n[shortName] = mediaType
+	return nil
+}
+
+// checkClientResponseShortNames reports a response of ops in which two JSON
+// media types have the same short name. A client declares a field of the
+// response struct, such as JSON200, for every media type of a response that
+// it can decode, named by the short name.
+func checkClientResponseShortNames(ops []OperationDefinition) error {
+	for _, op := range ops {
+		responseTypes, err := op.GetResponseTypeDefinitions()
+		if err != nil {
+			return err
+		}
+		names := map[string]jsonShortNames{}
+		for _, responseType := range responseTypes {
+			if !isJSONMediaType(responseType.ContentTypeName) {
+				continue
+			}
+			shortName, err := activeContentTypeNameTags().TagFor(responseType.ContentTypeName)
+			if err != nil {
+				return err
+			}
+			if shortName == "" {
+				// Named after its own media type.
+				continue
+			}
+			if names[responseType.ResponseName] == nil {
+				names[responseType.ResponseName] = jsonShortNames{}
+			}
+			if err := names[responseType.ResponseName].add(shortName, responseType.ContentTypeName, fmt.Sprintf("response %s of %s", responseType.ResponseName, op.OperationId)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkStrictResponseShortNames reports a response of ops in which two JSON
+// media types have the same short name. A strict server declares a response
+// type for every media type of every response, named by the short name.
+func checkStrictResponseShortNames(ops []OperationDefinition) error {
+	for _, op := range ops {
+		for _, response := range op.Responses {
+			names := jsonShortNames{}
+			for _, content := range response.Contents {
+				if !content.IsJSON() {
+					continue
+				}
+				if err := names.add(content.NameTag, content.ContentType, fmt.Sprintf("response %s of %s", response.StatusCode, op.OperationId)); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // GenerateBodyDefinitions turns the Swagger body definitions into a list of our body
 // definitions which will be used for code generation.
 //
@@ -2385,6 +2465,7 @@ func GenerateBodyDefinitions(operationID string, bodyOrRef *openapi3.RequestBody
 
 	var bodyDefinitions []RequestBodyDefinition
 	var typeDefinitions []TypeDefinition
+	jsonNames := jsonShortNames{}
 
 	for _, contentType := range SortedMapKeys(body.Content) {
 		// The content type is written into line comments as it is.
@@ -2415,6 +2496,12 @@ func GenerateBodyDefinitions(operationID string, bodyOrRef *openapi3.RequestBody
 				}
 				bodyDefinitions = append(bodyDefinitions, bd)
 				continue
+			}
+		}
+		if isJSONMediaType(contentType) {
+			// Each declares a ...RequestBody type named by its short name.
+			if err := jsonNames.add(tag, contentType, "request body of "+operationID); err != nil {
+				return nil, nil, err
 			}
 		}
 
