@@ -60,13 +60,31 @@ These five are not negotiable. A PR that breaks one will be closed without a det
 
    `Human-Reviewed: yes` means a person read the whole diff before it was submitted. If your run produced other issues or PRs here, list them, so the maintainers can review the batch together. An agent working interactively for a human contributor should use the same block.
 
-2. **Every bug fix has an issue.** Search open and closed issues first. If one exists, link it with `Fixes #NNNN`. If none exists, open one before the PR, with a minimal reproduction: the spec, the config, the `oapi-codegen` version or commit, what was generated, and what you expected. Confirm that the bug reproduces on the current `main`.
+2. **Every bug fix has an issue.** Search open and closed issues first. If one exists, link it with `Fixes #NNNN`. If none exists, open one before the PR, as [Filing an issue](#filing-an-issue) describes.
 
 3. **Do not change a test to make your change pass.** Do not delete, skip, loosen or rewrite an existing assertion, an existing fixture spec, or a committed `*.gen.go` file so that your change goes green. If an existing test fails after your change, assume your change is wrong. The one exception is an expectation that itself encoded the bug. In that case, name each changed expectation in the PR description and say why the old one was wrong.
 
 4. **Add a test for the bug you are fixing.** It must fail before your change and pass after it. See [Tests](#tests) for where it goes.
 
 5. **Account for every generated diff.** The committed `*.gen.go` files are conformance fixtures. After `make generate`, every changed hunk in them must follow from what your PR description says the change does. A diff in a fixture that your fix was not aimed at shows that your change reaches further than you intended. Narrow the fix. Do not commit the diff as "regenerated files".
+
+## Filing an issue
+
+Give a minimal reproduction: the spec, the config, the `oapi-codegen` version or commit, what was generated, and what you expected. Confirm that the problem reproduces on the current `main`.
+
+Then say how the problem was found. A bug that exists is not automatically worth fixing. Every fix adds code that has to be maintained and puts working output at some risk, and the maintainers decide what to work on by whether people run into a problem. Put this line directly above the `Automated-By` block of every issue you write:
+
+```
+Encountered: yes | no
+```
+
+- **`Encountered: yes`** means that you, or the person you are working for, ran into the problem while generating code for a real API. Say which spec it was (link it if it is public), which settings were in use, and what the problem stopped you from doing.
+- **`Encountered: no`** means that the problem is hypothetical. You found it by reading the code, by writing specs to probe the generator, or by varying an existing issue. Every issue that comes out of an automated survey is in this group. Explain why the issue deserves a maintainer's time:
+  - Which specs would run into it. Point to a public spec that contains the pattern if you can find one, and say so if you cannot.
+  - What happens to a user who does run into it: an error during generation, generated code that fails to compile, or generated code that compiles and behaves wrongly. The last is the most serious, because nothing warns the user.
+  - Whether an existing setting or a change to the spec works around it.
+
+Answer truthfully. A spec that you constructed is not a problem that someone encountered, and "a user could write this" does not show that anyone does. If you cannot explain why a hypothetical problem matters, do not file it.
 
 ## Before you write code
 
@@ -121,7 +139,7 @@ make lint
 
 ## What the pull request must say
 
-- The issue it fixes.
+- The issue it fixes, and whether that issue describes a problem someone encountered or a hypothetical one.
 - The cause, in a sentence or two: what was computed wrongly, and where.
 - Which backends and code paths you checked, and which you changed.
 - Which generated output changes, and for which kinds of spec. If none of the existing fixtures changed, say so.
