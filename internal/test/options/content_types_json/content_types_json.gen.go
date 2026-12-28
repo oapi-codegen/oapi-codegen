@@ -1028,7 +1028,7 @@ func (sh *strictHandler) PostThing(w http.ResponseWriter, r *http.Request, param
 func (sh *strictHandler) PutWidget(w http.ResponseWriter, r *http.Request) {
 	var request PutWidgetRequestObject
 
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+	if strings.HasPrefix(r.Header.Get("Content-Type")+";", "application/json"+";") {
 
 		var body PutWidgetJSONRequestBody
 		if err := runtime.BindJSONBody(r, &body); err != nil {
@@ -1038,7 +1038,7 @@ func (sh *strictHandler) PutWidget(w http.ResponseWriter, r *http.Request) {
 		request.JSONBody = &body
 
 	}
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-widget") {
+	if strings.HasPrefix(r.Header.Get("Content-Type")+";", "application/x-widget"+";") {
 
 		var body PutWidgetWidgetRequestBody
 		if err := runtime.BindJSONBody(r, &body); err != nil {

@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../../../../configuration-schema.json
+package: jsonpatchprefix
+generate:
+  std-http-server: true
+  strict-server: true
+  models: true
+output: json_patch_prefix.gen.go

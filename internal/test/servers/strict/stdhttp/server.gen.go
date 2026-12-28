@@ -1681,7 +1681,7 @@ func (sh *strictHandler) MultipartRelatedExample(w http.ResponseWriter, r *http.
 func (sh *strictHandler) MultipleRequestAndResponseTypes(w http.ResponseWriter, r *http.Request) {
 	var request MultipleRequestAndResponseTypesRequestObject
 
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+	if strings.HasPrefix(r.Header.Get("Content-Type")+";", "application/json"+";") {
 
 		var body MultipleRequestAndResponseTypesJSONRequestBody
 		if err := runtime.BindJSONBody(r, &body); err != nil {
@@ -1693,7 +1693,7 @@ func (sh *strictHandler) MultipleRequestAndResponseTypes(w http.ResponseWriter, 
 			request.JSONBody = &body
 		}
 	}
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded") {
+	if strings.HasPrefix(r.Header.Get("Content-Type")+";", "application/x-www-form-urlencoded"+";") {
 		if err := r.ParseForm(); err != nil {
 			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode formdata: %w", err))
 			return
@@ -1705,10 +1705,10 @@ func (sh *strictHandler) MultipleRequestAndResponseTypes(w http.ResponseWriter, 
 		}
 		request.FormdataBody = &body
 	}
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "image/png") {
+	if strings.HasPrefix(r.Header.Get("Content-Type")+";", "image/png"+";") {
 		request.Body = r.Body
 	}
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+	if strings.HasPrefix(r.Header.Get("Content-Type")+";", "multipart/form-data"+";") {
 		if reader, err := r.MultipartReader(); err != nil {
 			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
 			return
@@ -1716,7 +1716,7 @@ func (sh *strictHandler) MultipleRequestAndResponseTypes(w http.ResponseWriter, 
 			request.MultipartBody = reader
 		}
 	}
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "text/plain") {
+	if strings.HasPrefix(r.Header.Get("Content-Type")+";", "text/plain"+";") {
 		data, err := io.ReadAll(r.Body)
 		if err != nil {
 			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't read body: %w", err))

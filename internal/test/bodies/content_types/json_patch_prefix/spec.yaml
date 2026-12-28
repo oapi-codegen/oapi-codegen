@@ -1,0 +1,24 @@
+openapi: 3.0.1
+info:
+  title: JSON Patch prefix routing
+  version: "1"
+paths:
+  /thing:
+    post:
+      operationId: postThing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+          application/json-patch+json:
+            schema:
+              type: array
+              items:
+                type: object
+      responses:
+        "204":
+          description: ok
