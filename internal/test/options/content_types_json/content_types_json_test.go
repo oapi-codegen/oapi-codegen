@@ -33,6 +33,13 @@ func (s *server) PostThing(_ context.Context, request PostThingRequestObject) (P
 	}, nil
 }
 
+func (s *server) PutWidget(_ context.Context, request PutWidgetRequestObject) (PutWidgetResponseObject, error) {
+	if request.WidgetBody != nil {
+		return PutWidget200WidgetResponse(*request.WidgetBody), nil
+	}
+	return PutWidget200JSONResponse(*request.JSONBody), nil
+}
+
 // A request made by the generated client reaches the handler of the
 // generated strict server, and its response the caller, with the body, both
 // parameters and the response decoded from JSON.
@@ -117,6 +124,63 @@ func TestClientFindsTheResponseByItsMediaType(t *testing.T) {
 			}
 			require.NotNil(t, rsp.JSON200)
 			assert.Equal(t, Things{Body: Thing{Name: "body"}, Filter: Thing{Name: "filter"}}, *rsp.JSON200)
+		})
+	}
+}
+
+// application/x-widget is JSON by the +json marker on its key, under a short
+// name of its own. So one request body and one response can have it and
+// application/json both: each has its type, its client method and its field.
+func TestOwnShortNameNextToApplicationJSON(t *testing.T) {
+	var requestContentType string
+	handler := Handler(NewStrictHandler(&server{}, nil))
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestContentType = r.Header.Get("Content-Type")
+		handler.ServeHTTP(w, r)
+	}))
+	defer ts.Close()
+
+	client, err := NewClientWithResponses(ts.URL)
+	require.NoError(t, err)
+
+	t.Run("application/x-widget", func(t *testing.T) {
+		rsp, err := client.PutWidgetWithWidgetBodyWithResponse(context.Background(), PutWidgetWidgetRequestBody{Name: "widget"})
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, rsp.StatusCode(), string(rsp.Body))
+		assert.Equal(t, "application/x-widget", requestContentType)
+		assert.Equal(t, "application/x-widget", rsp.HTTPResponse.Header.Get("Content-Type"))
+		require.NotNil(t, rsp.Widget200)
+		assert.Equal(t, Widget{Name: "widget"}, *rsp.Widget200)
+		assert.Nil(t, rsp.JSON200)
+	})
+
+	t.Run("application/json", func(t *testing.T) {
+		rsp, err := client.PutWidgetWithResponse(context.Background(), PutWidgetJSONRequestBody{Name: "widget"})
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, rsp.StatusCode(), string(rsp.Body))
+		assert.Equal(t, "application/json", requestContentType)
+		assert.Equal(t, "application/json", rsp.HTTPResponse.Header.Get("Content-Type"))
+		require.NotNil(t, rsp.JSON200)
+		assert.Equal(t, Widget{Name: "widget"}, *rsp.JSON200)
+		assert.Nil(t, rsp.Widget200)
+	})
+
+	// Among several JSON media types too, the response is looked for by its
+	// media type, whatever its parameters and its case.
+	for _, contentType := range []string{"application/x-widget; charset=utf-8", "Application/X-Widget"} {
+		t.Run(contentType, func(t *testing.T) {
+			other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", contentType)
+				_, _ = w.Write([]byte(`{"name":"widget"}`))
+			}))
+			defer other.Close()
+
+			client, err := NewClientWithResponses(other.URL)
+			require.NoError(t, err)
+			rsp, err := client.PutWidgetWithWidgetBodyWithResponse(context.Background(), PutWidgetWidgetRequestBody{Name: "widget"})
+			require.NoError(t, err)
+			require.NotNil(t, rsp.Widget200)
+			assert.Nil(t, rsp.JSON200)
 		})
 	}
 }

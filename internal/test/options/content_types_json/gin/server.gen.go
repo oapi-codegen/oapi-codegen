@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/binding"
@@ -28,6 +29,11 @@ type Things struct {
 	Trace  *Thing `json:"trace,omitempty"`
 }
 
+// Widget defines model for Widget.
+type Widget struct {
+	Name string `json:"name"`
+}
+
 // Trace defines model for Trace.
 type Trace = Thing
 
@@ -40,11 +46,20 @@ type PostThingParams struct {
 // PostThingJSONRequestBody defines body for PostThing for application/x-thing ContentType.
 type PostThingJSONRequestBody = Thing
 
+// PutWidgetJSONRequestBody defines body for PutWidget for application/json ContentType.
+type PutWidgetJSONRequestBody = Widget
+
+// PutWidgetWidgetRequestBody defines body for PutWidget for application/x-widget ContentType.
+type PutWidgetWidgetRequestBody = Widget
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
 	// (POST /things)
 	PostThing(c *gin.Context, params PostThingParams)
+
+	// (PUT /widgets)
+	PutWidget(c *gin.Context)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -114,6 +129,19 @@ func (siw *ServerInterfaceWrapper) PostThing(c *gin.Context) {
 	siw.Handler.PostThing(c, params)
 }
 
+// PutWidget operation middleware
+func (siw *ServerInterfaceWrapper) PutWidget(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PutWidget(c)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -142,6 +170,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	}
 
 	router.POST(options.BaseURL+"/things", wrapper.PostThing)
+	router.PUT(options.BaseURL+"/widgets", wrapper.PutWidget)
 }
 
 type PostThingRequestObject struct {
@@ -181,11 +210,79 @@ func (response PostThing200JSONResponse) VisitPostThingResponse(w http.ResponseW
 	return err
 }
 
+type PutWidgetRequestObject struct {
+	JSONBody   *PutWidgetJSONRequestBody
+	WidgetBody *PutWidgetWidgetRequestBody
+}
+
+type PutWidgetResponseObject interface {
+	VisitPutWidgetResponse(w http.ResponseWriter) error
+}
+
+type PutWidget200JSONResponse Widget
+
+func (response PutWidget200JSONResponse) VisitPutWidgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	// The response type doesn't have the methods of Widget, so marshal it as Widget,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Widget
+	var body any = (*Widget)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutWidget200WidgetResponse Widget
+
+func (response PutWidget200WidgetResponse) VisitPutWidgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	// The response type doesn't have the methods of Widget, so marshal it as Widget,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Widget
+	var body any = (*Widget)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/x-widget")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
 	// (POST /things)
 	PostThing(ctx context.Context, request PostThingRequestObject) (PostThingResponseObject, error)
+
+	// (PUT /widgets)
+	PutWidget(ctx context.Context, request PutWidgetRequestObject) (PutWidgetResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -285,6 +382,73 @@ func (sh *strictHandler) PostThing(ctx *gin.Context, params PostThingParams) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(PostThingResponseObject); ok {
 		if err := validResponse.VisitPostThingResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutWidget operation middleware
+func (sh *strictHandler) PutWidget(ctx *gin.Context) {
+	var request PutWidgetRequestObject
+
+	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/json") {
+
+		var body PutWidgetJSONRequestBody
+		var err error
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = ctx.ShouldBindJSON(&body)
+		} else if binding.Validator != nil {
+			// ShouldBindJSON runs the struct validator after decoding; keep that.
+			err = binding.Validator.ValidateStruct(&body)
+		}
+		if err != nil {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+		request.JSONBody = &body
+
+	}
+	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/x-widget") {
+
+		var body PutWidgetWidgetRequestBody
+		var err error
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = ctx.ShouldBindJSON(&body)
+		} else if binding.Validator != nil {
+			// ShouldBindJSON runs the struct validator after decoding; keep that.
+			err = binding.Validator.ValidateStruct(&body)
+		}
+		if err != nil {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+		request.WidgetBody = &body
+
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.PutWidget(ctx, request.(PutWidgetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutWidget")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PutWidgetResponseObject); ok {
+		if err := validResponse.VisitPutWidgetResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

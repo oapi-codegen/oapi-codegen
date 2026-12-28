@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/kataras/iris/v12"
 	"github.com/oapi-codegen/runtime"
@@ -26,6 +27,11 @@ type Things struct {
 	Trace  *Thing `json:"trace,omitempty"`
 }
 
+// Widget defines model for Widget.
+type Widget struct {
+	Name string `json:"name"`
+}
+
 // Trace defines model for Trace.
 type Trace = Thing
 
@@ -38,11 +44,20 @@ type PostThingParams struct {
 // PostThingJSONRequestBody defines body for PostThing for application/x-thing ContentType.
 type PostThingJSONRequestBody = Thing
 
+// PutWidgetJSONRequestBody defines body for PutWidget for application/json ContentType.
+type PutWidgetJSONRequestBody = Widget
+
+// PutWidgetWidgetRequestBody defines body for PutWidget for application/x-widget ContentType.
+type PutWidgetWidgetRequestBody = Widget
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
 	// (POST /things)
 	PostThing(ctx iris.Context, params PostThingParams)
+
+	// (PUT /widgets)
+	PutWidget(ctx iris.Context)
 }
 
 // ServerInterfaceWrapper converts echo contexts to parameters.
@@ -104,6 +119,13 @@ func (w *ServerInterfaceWrapper) PostThing(ctx iris.Context) {
 	w.Handler.PostThing(ctx, params)
 }
 
+// PutWidget converts iris context to params.
+func (w *ServerInterfaceWrapper) PutWidget(ctx iris.Context) {
+
+	// Invoke the callback with all the unmarshaled arguments
+	w.Handler.PutWidget(ctx)
+}
+
 // IrisServerOption is the option for iris server
 type IrisServerOptions struct {
 	BaseURL     string
@@ -126,6 +148,7 @@ func RegisterHandlersWithOptions(router *iris.Application, si ServerInterface, o
 	}
 
 	router.Post(options.BaseURL+"/things", wrapper.PostThing)
+	router.Put(options.BaseURL+"/widgets", wrapper.PutWidget)
 
 	router.Build()
 }
@@ -162,11 +185,69 @@ func (response PostThing200JSONResponse) VisitPostThingResponse(ctx iris.Context
 	return ctx.JSON(body)
 }
 
+type PutWidgetRequestObject struct {
+	JSONBody   *PutWidgetJSONRequestBody
+	WidgetBody *PutWidgetWidgetRequestBody
+}
+
+type PutWidgetResponseObject interface {
+	VisitPutWidgetResponse(ctx iris.Context) error
+}
+
+type PutWidget200JSONResponse Widget
+
+func (response PutWidget200JSONResponse) VisitPutWidgetResponse(ctx iris.Context) error {
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+
+	// The response type doesn't have the methods of Widget, so marshal it as Widget,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Widget
+	var body any = (*Widget)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
+}
+
+type PutWidget200WidgetResponse Widget
+
+func (response PutWidget200WidgetResponse) VisitPutWidgetResponse(ctx iris.Context) error {
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/x-widget")
+	ctx.StatusCode(200)
+
+	// The response type doesn't have the methods of Widget, so marshal it as Widget,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Widget
+	var body any = (*Widget)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
 	// (POST /things)
 	PostThing(ctx context.Context, request PostThingRequestObject) (PostThingResponseObject, error)
+
+	// (PUT /widgets)
+	PutWidget(ctx context.Context, request PutWidgetRequestObject) (PutWidgetResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -222,6 +303,76 @@ func (sh *strictHandler) PostThing(ctx iris.Context, params PostThingParams) {
 		return
 	} else if validResponse, ok := response.(PostThingResponseObject); ok {
 		if err := validResponse.VisitPostThingResponse(ctx); err != nil {
+			ctx.StopWithError(http.StatusInternalServerError, err)
+			return
+		}
+	} else if response != nil {
+		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
+		return
+	}
+}
+
+// PutWidget operation middleware
+func (sh *strictHandler) PutWidget(ctx iris.Context) {
+	var request PutWidgetRequestObject
+
+	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/json") {
+
+		var body PutWidgetJSONRequestBody
+		var err error
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = ctx.ReadJSON(&body)
+		} else {
+			// ReadJSON runs the application's validator after decoding; keep that.
+			err = ctx.Application().Validate(&body)
+		}
+		if err != nil {
+			ctx.StopWithError(http.StatusBadRequest, err)
+			return
+		}
+		request.JSONBody = &body
+
+	}
+	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/x-widget") {
+
+		var body PutWidgetWidgetRequestBody
+		var err error
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = ctx.ReadJSON(&body)
+		} else {
+			// ReadJSON runs the application's validator after decoding; keep that.
+			err = ctx.Application().Validate(&body)
+		}
+		if err != nil {
+			ctx.StopWithError(http.StatusBadRequest, err)
+			return
+		}
+		request.WidgetBody = &body
+
+	}
+
+	handler := func(ctx iris.Context, request any) (any, error) {
+		return sh.ssi.PutWidget(ctx, request.(PutWidgetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutWidget")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.StopWithError(http.StatusInternalServerError, err)
+		return
+	} else if validResponse, ok := response.(PutWidgetResponseObject); ok {
+		if err := validResponse.VisitPutWidgetResponse(ctx); err != nil {
 			ctx.StopWithError(http.StatusInternalServerError, err)
 			return
 		}

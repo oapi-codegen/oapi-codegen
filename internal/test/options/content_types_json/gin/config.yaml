@@ -7,6 +7,8 @@ generate:
   strict-server: true
 output-options:
   # The same mapping as ../config.yaml: application/x-thing is JSON because
-  # it is listed under the JSON short name.
+  # it is listed under the JSON short name, and application/x-widget because
+  # of the +json marker on its key.
   content-types:
     JSON: ['^application/json$', '^application/x-thing$']
+    Widget+json: ['^application/x-widget$']

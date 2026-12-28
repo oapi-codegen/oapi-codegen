@@ -115,6 +115,20 @@ func TestRequestBodyOnEveryServer(t *testing.T) {
 
 			rec = postThing(handler, thingMediaType, "not json")
 			assert.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+
+			// application/x-widget is JSON by the +json marker on its key,
+			// and shares the request body with application/json.
+			for _, mediaType := range []string{"application/x-widget", "application/json"} {
+				req := httptest.NewRequest(http.MethodPut, "/widgets", strings.NewReader(`{"name":"widget"}`))
+				req.Header.Set("Content-Type", mediaType)
+				rec = httptest.NewRecorder()
+				handler.ServeHTTP(rec, req)
+				require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+				assert.JSONEq(t, `{"name":"widget"}`, rec.Body.String())
+				if name != "iris" {
+					assert.Equal(t, mediaType, rec.Header().Get("Content-Type"))
+				}
+			}
 		})
 	}
 

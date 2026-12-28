@@ -143,7 +143,7 @@ api.RegisterHandlers(app, server)
 
 A [strict server](../README.md#strict-server) leaves decoding a JSON request body to Fiber's `BodyParser`, which goes by the `Content-Type` of the request. It decodes `application/json`, the media types with a `+json` suffix, such as `application/vnd.example+json`, and any other media type whose name ends in `json`.
 
-A media type which is JSON because [`output-options.content-types`](content-types.md) lists it under `JSON`, such as `application/x-thing`, is not among them. A request in it is answered with a 400 which says so:
+A media type which is JSON because [`output-options.content-types`](content-types.md) declares it so, such as `application/x-thing`, is not among them. A request in it is answered with a 400 which says so:
 
 ```
 Fiber's BodyParser does not decode the request's Content-Type "application/x-thing", so the application/x-thing body this operation declares cannot be read

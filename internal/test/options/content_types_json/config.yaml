@@ -12,3 +12,6 @@ output-options:
   # nothing of being JSON, so nothing but this mapping makes it so.
   content-types:
     JSON: ['^application/json$', '^application/x-thing$']
+    # The +json marker on a key does the same for a short name of one's own:
+    # the types of application/x-widget are named with Widget, and it is JSON.
+    Widget+json: ['^application/x-widget$']

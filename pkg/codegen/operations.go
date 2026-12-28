@@ -2380,15 +2380,16 @@ func generateDefaultOperationID(opName string, requestPath string) (string, erro
 // apart, so two JSON media types which share it would be declared twice. That
 // comes about when output-options.content-types lists both under one short
 // name. A media type listed under JSON to be handled as JSON shares that name
-// with application/json, so the two cannot be used together.
+// with application/json. To be used next to it, it needs a short name of its
+// own, with the +json marker on its key.
 type jsonShortNames map[string]string
 
 // add records the short name of a JSON media type. where says which request
 // body or response it belongs to, for the error.
 func (n jsonShortNames) add(shortName, mediaType, where string) error {
 	if other, found := n[shortName]; found && other != mediaType {
-		return fmt.Errorf("%s: the JSON media types %q and %q both have the short name %q, so their generated code would have the same names; give each a short name of its own in output-options.content-types, or do not list one of them under %q",
-			where, other, mediaType, shortName, shortName)
+		return fmt.Errorf("%s: the JSON media types %q and %q both have the short name %q, so their generated code would have the same names; give each a short name of its own in output-options.content-types, where a key ending in %q keeps its media types JSON",
+			where, other, mediaType, shortName, jsonContentTypeMarker)
 	}
 	n[shortName] = mediaType
 	return nil

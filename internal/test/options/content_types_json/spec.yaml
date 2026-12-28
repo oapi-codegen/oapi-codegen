@@ -28,6 +28,31 @@ paths:
             application/x-thing:
               schema:
                 $ref: "#/components/schemas/Things"
+  # application/x-widget has a short name of its own, and the +json marker on
+  # its key makes it JSON. So it can be used next to application/json, on a
+  # request body and on a response.
+  /widgets:
+    put:
+      operationId: putWidget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Widget"
+          application/x-widget:
+            schema:
+              $ref: "#/components/schemas/Widget"
+      responses:
+        "200":
+          description: the widget, in the media type it was sent in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Widget"
+            application/x-widget:
+              schema:
+                $ref: "#/components/schemas/Widget"
 components:
   parameters:
     Trace:
@@ -54,3 +79,9 @@ components:
           $ref: "#/components/schemas/Thing"
         trace:
           $ref: "#/components/schemas/Thing"
+    Widget:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string

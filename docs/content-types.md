@@ -29,18 +29,33 @@ output-options:
 
 This gives `FindPetsV1RequestBody`.
 
-Two media types under one short name get the same type names. When both are JSON and one request body or one response uses both, the generator stops with an error which names them. Give each a short name of its own.
+Two media types under one short name get the same type names. When both are JSON and one request body or one response uses both, the generator stops with an error which names them. Give each a short name of its own, with the `+json` marker described below for one which is not JSON by its name.
 
 ## Which media types are JSON
 
 A JSON media type is typed by its schema, and encoded and decoded as JSON by generated clients and servers. Any other is passed along as it is: a body as an `io.Reader`, a parameter as a `string`.
 
-A media type is JSON if either holds:
+A media type is JSON if one of these holds:
 
 - It is `application/json`, or has the `+json` suffix, such as `application/vnd.example+json` and `application/problem+json`. This does not depend on the mapping: such a media type is JSON under any short name, or none.
 - It matches a pattern under the `JSON` short name.
+- It matches a pattern under a key which ends in `+json`.
 
-So a media type which is JSON without looking like it is declared by listing it under `JSON`:
+So there are two ways to declare a media type which is JSON without looking like it.
+
+### A short name of its own, with the `+json` marker
+
+```yaml
+output-options:
+  content-types:
+    AmzJSON+json: ['^application/x-amz-json-1\.1$']
+```
+
+The marker says that the media types under the key are JSON. It is not part of the short name, which is `AmzJSON` here: the request body type of a `PutItem` operation is `PutItemAmzJSONRequestBody`. A short name is written with the marker or without it, not both.
+
+With a short name of its own, the media type can be used next to `application/json`, or next to any other JSON media type, on one request body or one response. Each has its own type, its own client method and its own response field.
+
+### Under the `JSON` short name
 
 ```yaml
 output-options:
@@ -50,15 +65,17 @@ output-options:
 
 Keep `^application/json$` in the list, since yours replaces the default one. The types of the media type are named with `JSON`, like those of `application/json`.
 
-A generated client decodes a response in such a media type when the `Content-Type` of the response names that media type, with any parameters and in any case.
+Sharing that name is the limit of this way: the media type cannot be used next to `application/json` on one request body or response, and the generator stops with an error when it finds the two together. Give it a short name of its own, as above, when it has to.
 
-That makes for one limit. A media type which is JSON only by being listed under `JSON` cannot be used next to `application/json` on one request body or response: both are named `JSON`, and it cannot be listed under a second short name as well. The generator stops with an error when it finds the two together.
+### Responses in such a media type
+
+A generated client decodes a response in a media type declared in either way when the `Content-Type` of the response names that media type, with any parameters and in any case.
 
 `text/json` is an example. It is not JSON by default, and specifications written by ASP.NET tooling list it next to `application/json` on every response. Such a specification works as it is: the generated client decodes any response whose `Content-Type` contains `json`.
 
 ## Servers which do not decode a media type
 
-A strict server takes a typed request body for every JSON media type. Decoding the request is left to the router's own binder where the router has one, and Echo and Fiber have binders which go by the `Content-Type` of the request. They know `application/json`, and Fiber knows the `+json` suffix. Neither knows a media type which is JSON because you listed it under `JSON`, so they refuse such a request, and the response says that the binder does not decode that `Content-Type`.
+A strict server takes a typed request body for every JSON media type. Decoding the request is left to the router's own binder where the router has one, and Echo and Fiber have binders which go by the `Content-Type` of the request. They know `application/json`, and Fiber knows the `+json` suffix. Neither knows a media type which is JSON because the mapping says so, so they refuse such a request, and the response says that the binder does not decode that `Content-Type`.
 
 Echo and Fiber v3 can be given a binder for the media type: see the [Echo](echo-server.md#json-request-bodies-in-other-media-types), [Echo v5](echo5-server.md#json-request-bodies-in-other-media-types) and [Fiber v3](fiber-v3-server.md#json-request-bodies-in-other-media-types) pages. [Fiber v2](fiber-server.md#json-request-bodies-in-other-media-types) cannot. The other servers decode the body whatever its `Content-Type` says. The [README](../README.md#servers-clients-and-media-types) has the table.
 

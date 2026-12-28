@@ -8,6 +8,11 @@
 // it, each is typed by its schema, and encoded and decoded as JSON, by the
 // client and by the server alike.
 //
+// A key which ends in +json does the same under a short name of its own. The
+// specification uses application/x-widget, listed under Widget+json, next to
+// application/json on one request body and one response, which a media type
+// listed under JSON cannot be: both would have that name.
+//
 // This package holds the client and the net/http strict server. The strict
 // server of every other backend is generated from the same specification into
 // a package below this one, and servers_test.go sends each the same request:

@@ -31,6 +31,11 @@ type Things struct {
 	Trace  *Thing `json:"trace,omitempty"`
 }
 
+// Widget defines model for Widget.
+type Widget struct {
+	Name string `json:"name"`
+}
+
 // Trace defines model for Trace.
 type Trace = Thing
 
@@ -42,6 +47,12 @@ type PostThingParams struct {
 
 // PostThingJSONRequestBody defines body for PostThing for application/x-thing ContentType.
 type PostThingJSONRequestBody = Thing
+
+// PutWidgetJSONRequestBody defines body for PutWidget for application/json ContentType.
+type PutWidgetJSONRequestBody = Widget
+
+// PutWidgetWidgetRequestBody defines body for PutWidget for application/x-widget ContentType.
+type PutWidgetWidgetRequestBody = Widget
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -124,6 +135,18 @@ type ClientInterface interface {
 	// PostThingWithJSONBody performs a POST /things (the `PostThing` operationId) request.
 	// Takes a body of the `application/x-thing` content type.
 	PostThingWithJSONBody(ctx context.Context, params *PostThingParams, body PostThingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutWidgetWithBody performs a PUT /widgets (the `PutWidget` operationId) request,
+	// with any type of body and a specified content type.
+	PutWidgetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutWidget performs a PUT /widgets (the `PutWidget` operationId) request.
+	// Takes a body of the `application/json` content type.
+	PutWidget(ctx context.Context, body PutWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutWidgetWithWidgetBody performs a PUT /widgets (the `PutWidget` operationId) request.
+	// Takes a body of the `application/x-widget` content type.
+	PutWidgetWithWidgetBody(ctx context.Context, body PutWidgetWidgetRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // PostThingWithBody performs a POST /things (the `PostThing` operationId) request,
@@ -144,6 +167,48 @@ func (c *Client) PostThingWithBody(ctx context.Context, params *PostThingParams,
 // Takes a body of the `application/x-thing` content type.
 func (c *Client) PostThingWithJSONBody(ctx context.Context, params *PostThingParams, body PostThingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostThingRequestWithJSONBody(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutWidgetWithBody performs a PUT /widgets (the `PutWidget` operationId) request,
+// with any type of body and a specified content type.
+func (c *Client) PutWidgetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutWidgetRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutWidget performs a PUT /widgets (the `PutWidget` operationId) request.
+// Takes a body of the `application/json` content type.
+func (c *Client) PutWidget(ctx context.Context, body PutWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutWidgetRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutWidgetWithWidgetBody performs a PUT /widgets (the `PutWidget` operationId) request.
+// Takes a body of the `application/x-widget` content type.
+func (c *Client) PutWidgetWithWidgetBody(ctx context.Context, body PutWidgetWidgetRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutWidgetRequestWithWidgetBody(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -232,6 +297,57 @@ func NewPostThingRequestWithBody(server string, params *PostThingParams, content
 	return req, nil
 }
 
+// NewPutWidgetRequest calls the generic PutWidget builder with application/json body
+func NewPutWidgetRequest(server string, body PutWidgetJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutWidgetRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPutWidgetRequestWithWidgetBody calls the generic PutWidget builder with application/x-widget body
+func NewPutWidgetRequestWithWidgetBody(server string, body PutWidgetWidgetRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutWidgetRequestWithBody(server, "application/x-widget", bodyReader)
+}
+
+// NewPutWidgetRequestWithBody constructs an http.Request for the PutWidget method, with any body, and a specified content type
+func NewPutWidgetRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/widgets"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -285,6 +401,20 @@ type ClientWithResponsesInterface interface {
 	// PostThingWithJSONBodyWithResponse performs a POST /things (the `PostThing` operationId) request.
 	// Takes a body of the `application/x-thing` content type, and returns a wrapper object for the known response body format(s).
 	PostThingWithJSONBodyWithResponse(ctx context.Context, params *PostThingParams, body PostThingJSONRequestBody, reqEditors ...RequestEditorFn) (*PostThingResponse, error)
+
+	// PutWidgetWithBodyWithResponse performs a PUT /widgets (the `PutWidget` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	PutWidgetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutWidgetResponse, error)
+
+	// PutWidgetWithResponse performs a PUT /widgets (the `PutWidget` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	PutWidgetWithResponse(ctx context.Context, body PutWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*PutWidgetResponse, error)
+
+	// PutWidgetWithWidgetBodyWithResponse performs a PUT /widgets (the `PutWidget` operationId) request.
+	// Takes a body of the `application/x-widget` content type, and returns a wrapper object for the known response body format(s).
+	PutWidgetWithWidgetBodyWithResponse(ctx context.Context, body PutWidgetWidgetRequestBody, reqEditors ...RequestEditorFn) (*PutWidgetResponse, error)
 }
 
 type PostThingResponse struct {
@@ -328,6 +458,54 @@ func (r PostThingResponse) ContentType() string {
 	return ""
 }
 
+type PutWidgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Widget
+	// Widget200 the response for an HTTP 200 `application/x-widget` response
+	Widget200 *Widget
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutWidgetResponse) GetJSON200() *Widget {
+	return r.JSON200
+}
+
+// GetWidget200 returns the response for an HTTP 200 `application/x-widget` response
+func (r PutWidgetResponse) GetWidget200() *Widget {
+	return r.Widget200
+}
+
+// GetBody returns the raw response body bytes
+func (r PutWidgetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutWidgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutWidgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutWidgetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // PostThingWithBodyWithResponse performs a POST /things (the `PostThing` operationId) request,
 // with any type of body and a specified content type.
 //
@@ -348,6 +526,38 @@ func (c *ClientWithResponses) PostThingWithJSONBodyWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParsePostThingResponse(rsp)
+}
+
+// PutWidgetWithBodyWithResponse performs a PUT /widgets (the `PutWidget` operationId) request,
+// with any type of body and a specified content type.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) PutWidgetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutWidgetResponse, error) {
+	rsp, err := c.PutWidgetWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutWidgetResponse(rsp)
+}
+
+// PutWidgetWithResponse performs a PUT /widgets (the `PutWidget` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) PutWidgetWithResponse(ctx context.Context, body PutWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*PutWidgetResponse, error) {
+	rsp, err := c.PutWidget(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutWidgetResponse(rsp)
+}
+
+// PutWidgetWithWidgetBodyWithResponse performs a PUT /widgets (the `PutWidget` operationId) request.
+// Takes a body of the `application/x-widget` content type, and returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) PutWidgetWithWidgetBodyWithResponse(ctx context.Context, body PutWidgetWidgetRequestBody, reqEditors ...RequestEditorFn) (*PutWidgetResponse, error) {
+	rsp, err := c.PutWidgetWithWidgetBody(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutWidgetResponse(rsp)
 }
 
 // ParsePostThingResponse parses an HTTP response from a PostThingWithResponse call
@@ -376,11 +586,47 @@ func ParsePostThingResponse(rsp *http.Response) (*PostThingResponse, error) {
 	return response, nil
 }
 
+// ParsePutWidgetResponse parses an HTTP response from a PutWidgetWithResponse call
+func ParsePutWidgetResponse(rsp *http.Response) (*PutWidgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutWidgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
+		var dest Widget
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.EqualFold(strings.TrimSpace(strings.SplitN(rsp.Header.Get("Content-Type"), ";", 2)[0]), "application/x-widget") && rsp.StatusCode == 200:
+		var dest Widget
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.Widget200 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
 	// (POST /things)
 	PostThing(w http.ResponseWriter, r *http.Request, params PostThingParams)
+
+	// (PUT /widgets)
+	PutWidget(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -442,6 +688,20 @@ func (siw *ServerInterfaceWrapper) PostThing(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PostThing(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutWidget operation middleware
+func (siw *ServerInterfaceWrapper) PutWidget(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutWidget(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -572,6 +832,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/things", wrapper.PostThing)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/widgets", wrapper.PutWidget)
 
 	return m
 }
@@ -613,11 +874,79 @@ func (response PostThing200JSONResponse) VisitPostThingResponse(w http.ResponseW
 	return err
 }
 
+type PutWidgetRequestObject struct {
+	JSONBody   *PutWidgetJSONRequestBody
+	WidgetBody *PutWidgetWidgetRequestBody
+}
+
+type PutWidgetResponseObject interface {
+	VisitPutWidgetResponse(w http.ResponseWriter) error
+}
+
+type PutWidget200JSONResponse Widget
+
+func (response PutWidget200JSONResponse) VisitPutWidgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	// The response type doesn't have the methods of Widget, so marshal it as Widget,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Widget
+	var body any = (*Widget)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutWidget200WidgetResponse Widget
+
+func (response PutWidget200WidgetResponse) VisitPutWidgetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	// The response type doesn't have the methods of Widget, so marshal it as Widget,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Widget
+	var body any = (*Widget)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/x-widget")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
 	// (POST /things)
 	PostThing(ctx context.Context, request PostThingRequestObject) (PostThingResponseObject, error)
+
+	// (PUT /widgets)
+	PutWidget(ctx context.Context, request PutWidgetRequestObject) (PutWidgetResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -688,6 +1017,51 @@ func (sh *strictHandler) PostThing(w http.ResponseWriter, r *http.Request, param
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PostThingResponseObject); ok {
 		if err := validResponse.VisitPostThingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutWidget operation middleware
+func (sh *strictHandler) PutWidget(w http.ResponseWriter, r *http.Request) {
+	var request PutWidgetRequestObject
+
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+
+		var body PutWidgetJSONRequestBody
+		if err := runtime.BindJSONBody(r, &body); err != nil {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+		request.JSONBody = &body
+
+	}
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-widget") {
+
+		var body PutWidgetWidgetRequestBody
+		if err := runtime.BindJSONBody(r, &body); err != nil {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+		request.WidgetBody = &body
+
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutWidget(ctx, request.(PutWidgetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutWidget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutWidgetResponseObject); ok {
+		if err := validResponse.VisitPutWidgetResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

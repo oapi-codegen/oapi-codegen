@@ -173,7 +173,7 @@ func main() {
 }
 ```
 
-A media type which is JSON because [`output-options.content-types`](content-types.md) lists it under `JSON`, such as `application/x-thing`, is refused in the same way. Have the binder compare the media type with yours where this one looks for the `+json` suffix.
+A media type which is JSON because [`output-options.content-types`](content-types.md) declares it so, such as `application/x-thing`, is refused in the same way. Have the binder compare the media type with yours where this one looks for the `+json` suffix.
 
 The binder serves every handler of the Echo instance. This one binds the request body and nothing else, which is what the strict server needs. Handlers of your own which call `Bind` to read path or query parameters need a binder that does that too.
 

@@ -490,7 +490,7 @@ currently Go 1.26 for all of them, because the generated code imports
 
 `oapi-codegen` can generate models for any media type an OpenAPI specification declares, but most of the work has gone into JSON. The generated models do not depend on the server backend. Decoding a request body does: a strict server hands the body to the router's own binder where the router has one, and each router has its own rules for which `Content-Type` it decodes.
 
-`oapi-codegen` treats `application/json` and every media type with a `+json` suffix, such as `application/vnd.example+json`, as JSON, and generates a typed request body for it. So is any media type you list under the `JSON` short name of [`output-options.content-types`](docs/content-types.md). Your router may not agree. When it does not, the generated code still compiles, and the router answers the request with an error at run time. If your router lets you register more media types, do that. Otherwise, change your OpenAPI specification to use a media type your router decodes.
+`oapi-codegen` treats `application/json` and every media type with a `+json` suffix, such as `application/vnd.example+json`, as JSON, and generates a typed request body for it. So is any media type you declare as JSON in [`output-options.content-types`](docs/content-types.md). Your router may not agree. When it does not, the generated code still compiles, and the router answers the request with an error at run time. If your router lets you register more media types, do that. Otherwise, change your OpenAPI specification to use a media type your router decodes.
 
 For example, this operation takes its request body in a media type of its own:
 

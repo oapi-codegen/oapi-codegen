@@ -162,6 +162,9 @@ output-options:
   # one is typed by its schema and encoded and decoded as JSON, in request
   # bodies, responses and parameters with `content`. application/json and
   # media types with a +json suffix are JSON under any short name, or none.
+  # A key ending in +json does the same under a short name of its own:
+  # `AmzJSON+json: ['^application/x-amz-json-1\.1$']` names types with
+  # AmzJSON and handles that media type as JSON.
   # See <a href="content-types.md">content-types.md</a>
   content-types:
     JSON:      ['^application/json$']

@@ -28,6 +28,11 @@ type Things struct {
 	Trace  *Thing `json:"trace,omitempty"`
 }
 
+// Widget defines model for Widget.
+type Widget struct {
+	Name string `json:"name"`
+}
+
 // Trace defines model for Trace.
 type Trace = Thing
 
@@ -40,11 +45,20 @@ type PostThingParams struct {
 // PostThingJSONRequestBody defines body for PostThing for application/x-thing ContentType.
 type PostThingJSONRequestBody = Thing
 
+// PutWidgetJSONRequestBody defines body for PutWidget for application/json ContentType.
+type PutWidgetJSONRequestBody = Widget
+
+// PutWidgetWidgetRequestBody defines body for PutWidget for application/x-widget ContentType.
+type PutWidgetWidgetRequestBody = Widget
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
 	// (POST /things)
 	PostThing(c *fiber.Ctx, params PostThingParams) error
+
+	// (PUT /widgets)
+	PutWidget(c *fiber.Ctx) error
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -123,6 +137,24 @@ func (siw *ServerInterfaceWrapper) PostThing(c *fiber.Ctx) error {
 	return handler(c)
 }
 
+// PutWidget operation middleware
+func (siw *ServerInterfaceWrapper) PutWidget(c *fiber.Ctx) error {
+
+	handler := func(c *fiber.Ctx) error {
+		return siw.Handler.PutWidget(c)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c *fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
 // FiberServerOptions provides options for the Fiber server.
 type FiberServerOptions struct {
 	BaseURL            string
@@ -147,6 +179,8 @@ func RegisterHandlersWithOptions(router fiber.Router, si ServerInterface, option
 	}
 
 	router.Post(options.BaseURL+"/things", wrapper.PostThing)
+
+	router.Put(options.BaseURL+"/widgets", wrapper.PutWidget)
 
 }
 
@@ -182,11 +216,69 @@ func (response PostThing200JSONResponse) VisitPostThingResponse(ctx *fiber.Ctx) 
 	return ctx.JSON(body)
 }
 
+type PutWidgetRequestObject struct {
+	JSONBody   *PutWidgetJSONRequestBody
+	WidgetBody *PutWidgetWidgetRequestBody
+}
+
+type PutWidgetResponseObject interface {
+	VisitPutWidgetResponse(ctx *fiber.Ctx) error
+}
+
+type PutWidget200JSONResponse Widget
+
+func (response PutWidget200JSONResponse) VisitPutWidgetResponse(ctx *fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/json")
+	ctx.Status(200)
+
+	// The response type doesn't have the methods of Widget, so marshal it as Widget,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Widget
+	var body any = (*Widget)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
+}
+
+type PutWidget200WidgetResponse Widget
+
+func (response PutWidget200WidgetResponse) VisitPutWidgetResponse(ctx *fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/x-widget")
+	ctx.Status(200)
+
+	// The response type doesn't have the methods of Widget, so marshal it as Widget,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Widget
+	var body any = (*Widget)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
 	// (POST /things)
 	PostThing(ctx context.Context, request PostThingRequestObject) (PostThingResponseObject, error)
+
+	// (PUT /widgets)
+	PutWidget(ctx context.Context, request PutWidgetRequestObject) (PutWidgetResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -249,6 +341,72 @@ func (sh *strictHandler) PostThing(ctx *fiber.Ctx, params PostThingParams) error
 		return err
 	} else if validResponse, ok := response.(PostThingResponseObject); ok {
 		if err := validResponse.VisitPostThingResponse(ctx); err != nil {
+			return err
+		}
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// PutWidget operation middleware
+func (sh *strictHandler) PutWidget(ctx *fiber.Ctx) error {
+	var request PutWidgetRequestObject
+
+	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "application/json") {
+
+		var body PutWidgetJSONRequestBody
+		var err error
+		// The validation middleware stores the value a kin-openapi validator
+		// validated in the Fiber context. Bind that value, matching member
+		// names exactly, so the handler receives what was validated instead
+		// of a second, case-insensitive decode.
+		if v := ctx.Locals(validatedBodyLocalsKey); v == nil || runtime.BindJSONValue(v, &body) != nil {
+			err = ctx.BodyParser(&body)
+		}
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		}
+		request.JSONBody = &body
+
+	}
+	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "application/x-widget") {
+
+		var body PutWidgetWidgetRequestBody
+		var err error
+		// The validation middleware stores the value a kin-openapi validator
+		// validated in the Fiber context. Bind that value, matching member
+		// names exactly, so the handler receives what was validated instead
+		// of a second, case-insensitive decode.
+		if v := ctx.Locals(validatedBodyLocalsKey); v == nil || runtime.BindJSONValue(v, &body) != nil {
+			err = ctx.BodyParser(&body)
+			// Fiber's binder does not know this media type, and refuses it
+			// without saying so. Say what is missing: the body is not decoded
+			// here in the binder's place.
+			if errors.Is(err, fiber.ErrUnprocessableEntity) {
+				err = fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("Fiber's BodyParser does not decode the request's Content-Type %q, so the %s body this operation declares cannot be read", string(ctx.Request().Header.ContentType()), "application/x-widget"))
+			}
+		}
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		}
+		request.WidgetBody = &body
+
+	}
+
+	handler := func(ctx *fiber.Ctx, request any) (any, error) {
+		return sh.ssi.PutWidget(ctx.UserContext(), request.(PutWidgetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutWidget")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(PutWidgetResponseObject); ok {
+		if err := validResponse.VisitPutWidgetResponse(ctx); err != nil {
 			return err
 		}
 	} else if response != nil {

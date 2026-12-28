@@ -312,6 +312,19 @@ func TestIsJSONMediaType(t *testing.T) {
 			want:      true,
 		},
 		{
+			name:      "listed under a short name with the +json marker",
+			mapping:   map[string][]string{"Thing+json": {`^application/x-thing$`}},
+			mediaType: "application/x-thing",
+			want:      true,
+		},
+		{
+			// The marker says so of its own key alone.
+			name:      "listed under a short name next to one with the marker",
+			mapping:   map[string][]string{"Thing+json": {`^application/x-thing$`}, "Other": {`^application/x-other$`}},
+			mediaType: "application/x-other",
+			want:      false,
+		},
+		{
 			name:      "listed under another short name",
 			mapping:   map[string][]string{"Thing": {`^application/x-thing$`}},
 			mediaType: "application/x-thing",
@@ -475,4 +488,77 @@ func TestContentTypesJSONShortNameCollision(t *testing.T) {
 			require.NoError(t, generate(t, spec, GenerateOptions{StdHTTPServer: true, Strict: true, Client: true, Models: true}, nil))
 		}
 	})
+}
+
+// A key of the mapping is a short name, or a short name and the +json marker,
+// which says that its media types are JSON. The marker is no part of the
+// short name.
+func TestContentTypesJSONMarker(t *testing.T) {
+	t.Run("the short name is the key without the marker", func(t *testing.T) {
+		tags, err := compileContentTypeNameTags(map[string][]string{"Thing+json": {`^application/x-thing$`}})
+		require.NoError(t, err)
+
+		tag, err := tags.TagFor("application/x-thing")
+		require.NoError(t, err)
+		assert.Equal(t, "Thing", tag)
+		assert.True(t, tags.IsJSON("application/x-thing"))
+	})
+
+	t.Run("a key with the marker replaces the default of that short name", func(t *testing.T) {
+		tags, err := compileContentTypeNameTags(map[string][]string{"JSON+json": {`^application/x-thing$`}})
+		require.NoError(t, err)
+
+		tag, err := tags.TagFor("application/x-thing")
+		require.NoError(t, err)
+		assert.Equal(t, "JSON", tag)
+
+		// The default pattern of JSON went with the entry it replaced.
+		tag, err = tags.TagFor("application/json")
+		require.NoError(t, err)
+		assert.Empty(t, tag)
+	})
+
+	t.Run("one short name, with and without the marker", func(t *testing.T) {
+		_, err := compileContentTypeNameTags(map[string][]string{
+			"Thing":      {`^application/x-thing$`},
+			"Thing+json": {`^application/x-other$`},
+		})
+		require.ErrorContains(t, err, `content-types keys "Thing" and "Thing+json" are both the short name "Thing"`)
+	})
+
+	for _, key := range []string{"Thing+yaml", "Thing+JSON", "+json", "Thing+json+json", "Thing +json"} {
+		t.Run("not a key: "+key, func(t *testing.T) {
+			_, err := compileContentTypeNameTags(map[string][]string{key: {`^application/x-thing$`}})
+			require.ErrorContains(t, err, "is not usable in Go type names")
+			assert.ErrorContains(t, err, `its key may end in "+json"`)
+		})
+	}
+}
+
+// With a short name of its own, a media type which is JSON by the +json
+// marker can be used next to application/json on one request body and on one
+// response: nothing is declared twice.
+func TestContentTypesJSONMarkerNextToApplicationJSON(t *testing.T) {
+	for _, spec := range []string{contentTypesCollisionBodySpec, contentTypesCollisionResponseSpec} {
+		resetGlobalState(t)
+		swagger, err := openapi3.NewLoader().LoadFromData([]byte(spec))
+		require.NoError(t, err)
+
+		code, err := Generate(swagger, contentTypesTestConfiguration(map[string][]string{
+			"XThing+json": {`^application/x-thing$`},
+		}))
+		require.NoError(t, err)
+		_, err = format.Source([]byte(code))
+		require.NoError(t, err)
+
+		if spec == contentTypesCollisionBodySpec {
+			assert.Contains(t, code, "type PostThingJSONRequestBody = Thing")
+			assert.Contains(t, code, "type PostThingXThingRequestBody = Thing")
+			assert.Contains(t, code, "XThingBody *PostThingXThingRequestBody")
+		} else {
+			assert.Contains(t, code, "JSON200 *Thing")
+			assert.Contains(t, code, "XThing200 *Thing")
+			assert.Contains(t, code, "type GetThing200XThingResponse Thing")
+		}
+	}
 }

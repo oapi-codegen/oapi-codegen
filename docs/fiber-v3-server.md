@@ -138,7 +138,7 @@ func main() {
 
 A [strict server](../README.md#strict-server) leaves decoding a JSON request body to Fiber's `Bind().Body()`, which goes by the `Content-Type` of the request. It decodes `application/json` and the `application` media types with a `+json` suffix, such as `application/vnd.example+json`.
 
-A media type which is JSON because [`output-options.content-types`](content-types.md) lists it under `JSON`, such as `application/x-thing`, is not among them. A request in it is answered with a 400 which says so:
+A media type which is JSON because [`output-options.content-types`](content-types.md) declares it so, such as `application/x-thing`, is not among them. A request in it is answered with a 400 which says so:
 
 ```
 Fiber's binder does not decode the request's Content-Type "application/x-thing"; the server needs a custom binder registered for it to accept the application/x-thing body this operation declares
