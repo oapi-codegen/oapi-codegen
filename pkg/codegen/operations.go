@@ -22,6 +22,7 @@ import (
 	"go/token"
 	"hash/fnv"
 	"maps"
+	"mime"
 	"slices"
 	"strconv"
 	"strings"
@@ -1358,6 +1359,19 @@ func (r RequestBodyDefinition) IsSupportedByClient() bool {
 // - application/*+json
 func (r RequestBodyDefinition) IsJSON() bool {
 	return isJSONMediaType(r.ContentType)
+}
+
+// DecodedByEchoBinder reports whether Echo's own binder decodes a request
+// body of this media type. Its BindBody decodes application/json, and
+// answers anything it does not know with 415. That includes the media types
+// with a +json suffix, which this generator types as JSON all the same.
+//
+// The strict Echo server leaves the body to the binder either way, since
+// which binder an application runs is its own choice. It uses this to say
+// why a request was refused.
+func (r RequestBodyDefinition) DecodedByEchoBinder() bool {
+	mediaType, _, err := mime.ParseMediaType(r.ContentType)
+	return err == nil && mediaType == "application/json"
 }
 
 // IsFormdata returns whether this body is form-urlencoded

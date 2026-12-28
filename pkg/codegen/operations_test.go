@@ -2151,3 +2151,27 @@ components:
 		})
 	}
 }
+
+// Echo's binder decodes application/json and no other JSON media type. The
+// strict Echo server uses this to explain a request the binder refused
+// (issue #2744).
+func TestRequestBodyDefinition_DecodedByEchoBinder(t *testing.T) {
+	tests := []struct {
+		contentType string
+		want        bool
+	}{
+		{"application/json", true},
+		{"application/json; charset=utf-8", true},
+		{"Application/JSON", true},
+		{"application/vnd.api+json", false},
+		{"application/merge-patch+json", false},
+		{"application/*+json", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.contentType, func(t *testing.T) {
+			body := RequestBodyDefinition{ContentType: tt.contentType}
+			require.True(t, body.IsJSON())
+			assert.Equal(t, tt.want, body.DecodedByEchoBinder())
+		})
+	}
+}
