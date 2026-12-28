@@ -516,7 +516,7 @@ $ curl -i localhost:8080/things -H 'Content-Type: application/vnd.example+json' 
 HTTP/1.1 415 Unsupported Media Type
 Content-Type: application/json
 
-{"message":"Unsupported Media Type"}
+{"message":"Echo's binder does not decode the request's Content-Type \"application/vnd.example+json\"; the server needs an echo.Binder that decodes it to accept the application/vnd.example+json body this operation declares"}
 ```
 
 This is how each backend's strict server decodes a JSON request body:
@@ -526,7 +526,7 @@ This is how each backend's strict server decodes a JSON request body:
 | Chi, gorilla/mux, `net/http` | the generated code | any; the header is not checked | Not needed |
 | Gin | `ShouldBindJSON` | any; the header is not checked | Not needed |
 | Iris | `ReadJSON` | any; the header is not checked | Not needed |
-| Echo, Echo v5 | the Echo instance's `Binder` | `application/json` only | Yes, by replacing the `Binder` |
+| Echo, Echo v5 | the Echo instance's `Binder` | `application/json` only | Yes, by replacing the `Binder`: see the [Echo](docs/echo-server.md#json-request-bodies-in-other-media-types) and [Echo v5](docs/echo5-server.md#json-request-bodies-in-other-media-types) documentation |
 | Fiber | `BodyParser` | `application/json`, `+json` types, and any other type ending in `json` | No |
 | Fiber v3 | `Bind().Body()` | `application/json`, and `+json` types under `application/` | Yes, with `app.RegisterCustomBinder` |
 

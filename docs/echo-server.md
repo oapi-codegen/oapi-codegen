@@ -137,3 +137,44 @@ func main() {
 
 > [!NOTE]
 > This doesn't include [validation of incoming requests](../README.md#requestresponse-validation-middleware).
+
+## JSON request bodies in other media types
+
+`oapi-codegen` treats every media type with a `+json` suffix, such as `application/vnd.example+json`, as JSON, and a [strict server](../README.md#strict-server) takes a typed request body for it. The strict server leaves decoding to the `Binder` of the Echo instance, and Echo's own binder decodes `application/json` alone. A request in any other JSON media type is answered with a 415 which says so:
+
+```json
+{"message":"Echo's binder does not decode the request's Content-Type \"application/vnd.example+json\"; the server needs an echo.Binder that decodes it to accept the application/vnd.example+json body this operation declares"}
+```
+
+To accept such requests, give the Echo instance a binder which decodes them:
+
+```go
+// jsonBinder decodes request bodies with a +json suffix, which Echo's own
+// binder refuses.
+type jsonBinder struct{ echo.DefaultBinder }
+
+func (b *jsonBinder) Bind(i any, c echo.Context) error {
+	mediaType, _, _ := strings.Cut(c.Request().Header.Get(echo.HeaderContentType), ";")
+	if !strings.HasSuffix(strings.TrimSpace(mediaType), "+json") {
+		// Bind the body alone. DefaultBinder.Bind would bind path and query
+		// parameters into it as well.
+		return b.BindBody(c, i)
+	}
+	err := c.Echo().JSONSerializer.Deserialize(c, i)
+	var httpError *echo.HTTPError
+	if err != nil && !errors.As(err, &httpError) {
+		return echo.NewHTTPError(http.StatusBadRequest, err.Error()).SetInternal(err)
+	}
+	return err
+}
+
+func main() {
+	e := echo.New()
+	e.Binder = &jsonBinder{}
+	// ...
+}
+```
+
+The binder serves every handler of the Echo instance. This one binds the request body and nothing else, which is what the strict server needs. Handlers of your own which call `Bind` to read path or query parameters need a binder that does that too.
+
+The [README](../README.md#servers-clients-and-media-types) has the rules of the other server backends.
