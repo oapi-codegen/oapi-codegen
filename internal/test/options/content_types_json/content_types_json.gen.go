@@ -364,7 +364,7 @@ func ParsePostThingResponse(rsp *http.Response) (*PostThingResponse, error) {
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "application/x-thing") && rsp.StatusCode == 200:
+	case strings.EqualFold(strings.TrimSpace(strings.SplitN(rsp.Header.Get("Content-Type"), ";", 2)[0]), "application/x-thing") && rsp.StatusCode == 200:
 		var dest Things
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err

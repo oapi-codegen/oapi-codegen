@@ -82,3 +82,41 @@ func TestServerRefusesWhatIsNotJSON(t *testing.T) {
 		})
 	}
 }
+
+// The client looks for the response by its media type. Parameters and case do
+// not matter, and another media type is not it for containing its name.
+func TestClientFindsTheResponseByItsMediaType(t *testing.T) {
+	for contentType, decoded := range map[string]bool{
+		"application/x-thing":                true,
+		"application/x-thing; charset=utf-8": true,
+		"application/x-thing;charset=utf-8":  true,
+		"Application/X-Thing":                true,
+		"application/x-thing-v2":             false,
+		"application/x-thingamajig":          false,
+		"text/plain":                         false,
+	} {
+		t.Run(contentType, func(t *testing.T) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", contentType)
+				_, _ = w.Write([]byte(`{"body":{"name":"body"},"filter":{"name":"filter"}}`))
+			}))
+			defer ts.Close()
+
+			client, err := NewClientWithResponses(ts.URL)
+			require.NoError(t, err)
+
+			rsp, err := client.PostThingWithJSONBodyWithResponse(context.Background(),
+				&PostThingParams{Filter: Thing{Name: "filter"}},
+				PostThingJSONRequestBody{Name: "body"})
+			require.NoError(t, err)
+			require.Equal(t, http.StatusOK, rsp.StatusCode())
+
+			if !decoded {
+				assert.Nil(t, rsp.JSON200)
+				return
+			}
+			require.NotNil(t, rsp.JSON200)
+			assert.Equal(t, Things{Body: Thing{Name: "body"}, Filter: Thing{Name: "filter"}}, *rsp.JSON200)
+		})
+	}
+}

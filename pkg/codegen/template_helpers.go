@@ -16,6 +16,7 @@ package codegen
 import (
 	"bytes"
 	"fmt"
+	"mime"
 	"os"
 	"slices"
 	"strconv"
@@ -188,8 +189,9 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 					default:
 						// A media type listed under the JSON short name of
 						// output-options.content-types need not say so in
-						// its name, so it is looked for by that name.
-						caseKey, caseClause := buildUnmarshalCase(typeDefinition, caseAction, contentTypeName)
+						// its name, so the response is looked for by its
+						// media type.
+						caseKey, caseClause := buildUnmarshalCaseMediaType(typeDefinition, caseAction, contentTypeName)
 						handledCaseClauses[caseKey] = caseClause
 					}
 				}
@@ -311,6 +313,21 @@ func buildUnmarshalCaseStrict(typeDefinition ResponseTypeDefinition, caseAction 
 	caseClauseKey := getConditionOfResponseName("rsp.StatusCode", typeDefinition.ResponseName)
 	contentTypeLiteral := StringToGoString(contentType)
 	caseClause = fmt.Sprintf("case rsp.Header.Get(\"%s\") == %s && %s:\n%s\n", "Content-Type", contentTypeLiteral, caseClauseKey, caseAction)
+	return caseKey, caseClause
+}
+
+// buildUnmarshalCaseMediaType is buildUnmarshalCase for a response in one
+// media type. The Content-Type has to name that media type, with whatever
+// parameters and in whatever case. A media type which merely contains its
+// name, as application/x-thing-v2 does application/x-thing, is another one.
+func buildUnmarshalCaseMediaType(typeDefinition ResponseTypeDefinition, caseAction string, contentType string) (caseKey string, caseClause string) {
+	caseKey = fmt.Sprintf("%s.%s.%s", prefixLeastSpecific, typeDefinition.ResponseName, contentType)
+	caseClauseKey := getConditionOfResponseName("rsp.StatusCode", typeDefinition.ResponseName)
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		mediaType = contentType
+	}
+	caseClause = fmt.Sprintf("case strings.EqualFold(strings.TrimSpace(strings.SplitN(rsp.Header.Get(\"%s\"), \";\", 2)[0]), %s) && %s:\n%s\n", "Content-Type", StringToGoString(mediaType), caseClauseKey, caseAction)
 	return caseKey, caseClause
 }
 

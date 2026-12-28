@@ -50,6 +50,8 @@ output-options:
 
 Keep `^application/json$` in the list, since yours replaces the default one. The types of the media type are named with `JSON`, like those of `application/json`.
 
+A generated client decodes a response in such a media type when the `Content-Type` of the response names that media type, with any parameters and in any case.
+
 That makes for one limit. A media type which is JSON only by being listed under `JSON` cannot be used next to `application/json` on one request body or response: both are named `JSON`, and it cannot be listed under a second short name as well. The generator stops with an error when it finds the two together.
 
 `text/json` is an example. It is not JSON by default, and specifications written by ASP.NET tooling list it next to `application/json` on every response. Such a specification works as it is: the generated client decodes any response whose `Content-Type` contains `json`.
