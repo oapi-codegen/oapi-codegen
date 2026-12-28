@@ -600,19 +600,19 @@ func ParsePutWidgetResponse(rsp *http.Response) (*PutWidgetResponse, error) {
 	}
 
 	switch {
-	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
-		var dest Widget
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
 	case strings.EqualFold(strings.TrimSpace(strings.SplitN(rsp.Header.Get("Content-Type"), ";", 2)[0]), "application/x-widget") && rsp.StatusCode == 200:
 		var dest Widget
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.Widget200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Widget
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	}
 

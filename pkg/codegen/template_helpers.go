@@ -150,9 +150,15 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 
 		// If we made it this far then we need to handle unmarshaling for each content-type:
 		SortedMapKeys := SortedMapKeys(responseRef.Value.Content)
+		// The media types which are JSON by their name are told apart by
+		// the whole Content-Type when there are several, and found by
+		// "json" in it when there is one. One which the configuration
+		// declares as JSON is found by its media type either way, so it is
+		// not counted: declaring one does not change how the others of its
+		// response are found.
 		jsonCount := 0
 		for _, contentTypeName := range SortedMapKeys {
-			if slices.Contains(contentTypesJSON, contentTypeName) || isJSONMediaType(contentTypeName) {
+			if slices.Contains(contentTypesJSON, contentTypeName) || isJSONMediaTypeByName(contentTypeName) {
 				jsonCount++
 			}
 		}
@@ -316,12 +322,21 @@ func buildUnmarshalCaseStrict(typeDefinition ResponseTypeDefinition, caseAction 
 	return caseKey, caseClause
 }
 
+// mediaTypeCaseKey is the part of the key of a buildUnmarshalCaseMediaType
+// case which sorts it before the other cases of its response, whose keys
+// have the name of a media type or of a format there.
+const mediaTypeCaseKey = "0"
+
 // buildUnmarshalCaseMediaType is buildUnmarshalCase for a response in one
 // media type. The Content-Type has to name that media type, with whatever
 // parameters and in whatever case. A media type which merely contains its
 // name, as application/x-thing-v2 does application/x-thing, is another one.
+//
+// The cases of a response are written in the order of their keys. This one
+// goes before those which look for a substring such as "json", so that a
+// media type whose name contains it, like text/json, is found by its own case.
 func buildUnmarshalCaseMediaType(typeDefinition ResponseTypeDefinition, caseAction string, contentType string) (caseKey string, caseClause string) {
-	caseKey = fmt.Sprintf("%s.%s.%s", prefixLeastSpecific, typeDefinition.ResponseName, contentType)
+	caseKey = fmt.Sprintf("%s.%s.%s.%s", prefixLeastSpecific, typeDefinition.ResponseName, mediaTypeCaseKey, contentType)
 	caseClauseKey := getConditionOfResponseName("rsp.StatusCode", typeDefinition.ResponseName)
 	mediaType, _, err := mime.ParseMediaType(contentType)
 	if err != nil {

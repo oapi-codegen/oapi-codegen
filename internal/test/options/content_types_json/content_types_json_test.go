@@ -165,6 +165,25 @@ func TestOwnShortNameNextToApplicationJSON(t *testing.T) {
 		assert.Nil(t, rsp.Widget200)
 	})
 
+	// Declaring application/x-widget as JSON does not change how the
+	// application/json response is found: by "json" in the Content-Type,
+	// as when it is the only JSON media type.
+	t.Run("application/json; charset=utf-8", func(t *testing.T) {
+		other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			_, _ = w.Write([]byte(`{"name":"widget"}`))
+		}))
+		defer other.Close()
+
+		client, err := NewClientWithResponses(other.URL)
+		require.NoError(t, err)
+		rsp, err := client.PutWidgetWithResponse(context.Background(), PutWidgetJSONRequestBody{Name: "widget"})
+		require.NoError(t, err)
+		require.NotNil(t, rsp.JSON200)
+		assert.Equal(t, Widget{Name: "widget"}, *rsp.JSON200)
+		assert.Nil(t, rsp.Widget200)
+	})
+
 	// Among several JSON media types too, the response is looked for by its
 	// media type, whatever its parameters and its case.
 	for _, contentType := range []string{"application/x-widget; charset=utf-8", "Application/X-Widget"} {

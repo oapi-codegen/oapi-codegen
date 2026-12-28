@@ -562,3 +562,27 @@ func TestContentTypesJSONMarkerNextToApplicationJSON(t *testing.T) {
 		}
 	}
 }
+
+// A client finds the response of a media type which the configuration
+// declares as JSON by its media type, and that of application/json by "json"
+// in the Content-Type, as when it is alone. The first comes first, or a
+// declared media type with "json" in its name, here text/json, would be
+// taken for application/json.
+func TestContentTypesJSONMarkerResponseCases(t *testing.T) {
+	resetGlobalState(t)
+	spec := strings.ReplaceAll(contentTypesCollisionResponseSpec, "application/x-thing", "text/json")
+	swagger, err := openapi3.NewLoader().LoadFromData([]byte(spec))
+	require.NoError(t, err)
+
+	code, err := Generate(swagger, contentTypesTestConfiguration(map[string][]string{
+		"TextJSON+json": {`^text/json$`},
+	}))
+	require.NoError(t, err)
+
+	byMediaType := strings.Index(code, `strings.EqualFold(strings.TrimSpace(strings.SplitN(rsp.Header.Get("Content-Type"), ";", 2)[0]), "text/json") && rsp.StatusCode == 200`)
+	byJSON := strings.Index(code, `strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200`)
+	require.NotEqual(t, -1, byMediaType, "text/json is found by its media type")
+	require.NotEqual(t, -1, byJSON, `application/json is found by "json"`)
+	assert.Less(t, byMediaType, byJSON)
+	assert.NotContains(t, code, `rsp.Header.Get("Content-Type") == "application/json"`)
+}
