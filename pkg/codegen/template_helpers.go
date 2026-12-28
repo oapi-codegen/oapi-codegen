@@ -178,11 +178,18 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 						typeDefinition.Schema.TypeDecl(),
 						typeDefinition.TypeName)
 
-					if jsonCount > 1 {
+					switch {
+					case jsonCount > 1:
 						caseKey, caseClause := buildUnmarshalCaseStrict(typeDefinition, caseAction, contentTypeName)
 						handledCaseClauses[caseKey] = caseClause
-					} else {
+					case strings.Contains(contentTypeName, "json"):
 						caseKey, caseClause := buildUnmarshalCase(typeDefinition, caseAction, "json")
+						handledCaseClauses[caseKey] = caseClause
+					default:
+						// A media type listed under the JSON short name of
+						// output-options.content-types need not say so in
+						// its name, so it is looked for by that name.
+						caseKey, caseClause := buildUnmarshalCase(typeDefinition, caseAction, contentTypeName)
 						handledCaseClauses[caseKey] = caseClause
 					}
 				}

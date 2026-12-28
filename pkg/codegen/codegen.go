@@ -518,6 +518,9 @@ func generate(spec *openapi3.T, opts Configuration, validate bool) (string, erro
 
 	var strictServerOut string
 	if opts.Generate.Strict {
+		if err := checkStrictResponseShortNames(ops); err != nil {
+			return "", err
+		}
 		var responses []ResponseDefinition
 		if spec.Components != nil {
 			responses, err = GenerateResponseDefinitions("", spec.Components.Responses, "")
@@ -546,6 +549,9 @@ func generate(spec *openapi3.T, opts Configuration, validate bool) (string, erro
 
 	var clientWithResponsesOut string
 	if opts.Generate.Client {
+		if err := checkClientResponseShortNames(ops); err != nil {
+			return "", err
+		}
 		clientWithResponsesOut, err = GenerateClientWithResponses(t, ops)
 		if err != nil {
 			return "", fmt.Errorf("error generating client with responses: %w", err)

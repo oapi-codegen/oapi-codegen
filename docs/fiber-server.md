@@ -138,3 +138,17 @@ app := fiber.New(fiber.Config{
 
 api.RegisterHandlers(app, server)
 ```
+
+## JSON request bodies in other media types
+
+A [strict server](../README.md#strict-server) leaves decoding a JSON request body to Fiber's `BodyParser`, which goes by the `Content-Type` of the request. It decodes `application/json`, the media types with a `+json` suffix, such as `application/vnd.example+json`, and any other media type whose name ends in `json`.
+
+A media type which is JSON because [`output-options.content-types`](content-types.md) lists it under `JSON`, such as `application/x-thing`, is not among them. A request in it is answered with a 400 which says so:
+
+```
+Fiber's BodyParser does not decode the request's Content-Type "application/x-thing", so the application/x-thing body this operation declares cannot be read
+```
+
+Fiber v2 has no way to teach `BodyParser` another media type. Use a media type it decodes in your OpenAPI specification, or [Fiber v3](fiber-v3-server.md#json-request-bodies-in-other-media-types), which can register a binder for one.
+
+The [README](../README.md#servers-clients-and-media-types) has the rules of the other server backends.

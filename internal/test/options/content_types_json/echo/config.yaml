@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../../../../configuration-schema.json
+package: api
+output: server.gen.go
+generate:
+  models: true
+  echo-server: true
+  strict-server: true
+output-options:
+  # The same mapping as ../config.yaml: application/x-thing is JSON because
+  # it is listed under the JSON short name.
+  content-types:
+    JSON: ['^application/json$', '^application/x-thing$']

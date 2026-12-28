@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../../../../configuration-schema.json
+package: optionscontenttypesjson
+output: content_types_json.gen.go
+generate:
+  models: true
+  client: true
+  std-http-server: true
+  strict-server: true
+output-options:
+  # A media type matching a pattern under the JSON short name is JSON: it is
+  # named as one, and encoded and decoded as one. The media type here says
+  # nothing of being JSON, so nothing but this mapping makes it so.
+  content-types:
+    JSON: ['^application/json$', '^application/x-thing$']
