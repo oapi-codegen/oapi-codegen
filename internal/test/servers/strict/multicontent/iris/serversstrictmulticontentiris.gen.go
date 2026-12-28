@@ -482,9 +482,7 @@ type TestResponseObject interface {
 type Test200JSONResponse Test
 
 func (response Test200JSONResponse) VisitTestResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of Test, so marshal it as Test,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Test
@@ -499,15 +497,19 @@ func (response Test200JSONResponse) VisitTestResponse(ctx iris.Context) error {
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type Test200ApplicationJSONProfileBarResponse Test
 
 func (response Test200ApplicationJSONProfileBarResponse) VisitTestResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json; profile=\"Bar\"")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of Test, so marshal it as Test,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Test
@@ -522,15 +524,19 @@ func (response Test200ApplicationJSONProfileBarResponse) VisitTestResponse(ctx i
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json; profile=\"Bar\"")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type Test200ApplicationJSONProfileFooResponse Test
 
 func (response Test200ApplicationJSONProfileFooResponse) VisitTestResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json; profile=\"Foo\"")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of Test, so marshal it as Test,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Test
@@ -545,7 +551,13 @@ func (response Test200ApplicationJSONProfileFooResponse) VisitTestResponse(ctx i
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json; profile=\"Foo\"")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type UploadRequestObject struct {

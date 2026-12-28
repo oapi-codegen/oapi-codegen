@@ -1331,6 +1331,7 @@ components:
 	}{
 		{name: "standard", generate: GenerateOptions{ChiServer: true}},
 		{name: "fiber", generate: GenerateOptions{FiberServer: true}},
+		{name: "fiber v3", generate: GenerateOptions{FiberV3Server: true}},
 		{name: "iris", generate: GenerateOptions{IrisServer: true}},
 	}
 
@@ -1351,9 +1352,14 @@ components:
 			}
 			// The embedded envelope itself is encoded, or its Body when it
 			// has one. Only the pointer envelope has a Body here.
-			assert.Contains(t, code, "response.UntypedJSONResponse)")
-			assert.Contains(t, code, "response.Body)")
-			assert.NotContains(t, code, "response.PointerJSONResponse)")
+			if server.generate.FiberServer || server.generate.FiberV3Server {
+				assert.Contains(t, code, `ctx.JSON(&response.UntypedJSONResponse, "application/json")`)
+				assert.Contains(t, code, `ctx.JSON(&response.Body, "application/json")`)
+			} else {
+				assert.Contains(t, code, "response.UntypedJSONResponse)")
+				assert.Contains(t, code, "response.Body)")
+			}
+			assert.NotContains(t, code, "response.PointerJSONResponse")
 		})
 	}
 }

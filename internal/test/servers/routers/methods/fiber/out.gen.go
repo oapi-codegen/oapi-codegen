@@ -181,10 +181,9 @@ type ListItemsResponseObject interface {
 type ListItems200JSONResponse []Item
 
 func (response ListItems200JSONResponse) VisitListItemsResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response)
+	return ctx.JSON(&response, "application/json")
 }
 
 type QueryItemsRequestObject struct {
@@ -198,10 +197,9 @@ type QueryItemsResponseObject interface {
 type QueryItems200JSONResponse []Item
 
 func (response QueryItems200JSONResponse) VisitQueryItemsResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response)
+	return ctx.JSON(&response, "application/json")
 }
 
 type PurgeItemRequestObject struct {

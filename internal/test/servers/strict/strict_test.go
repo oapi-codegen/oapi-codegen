@@ -43,6 +43,34 @@ func TestIrisServer(t *testing.T) {
 	testVendorJSON(t, i)
 }
 
+type failingJSONCodec struct{ runtime.StdJSONCodec }
+
+func (failingJSONCodec) MarshalWrite(w io.Writer, _ any) error {
+	_, _ = io.WriteString(w, `{"partial":`)
+	return errors.New("encoding failed")
+}
+
+func (failingJSONCodec) UnmarshalRead(r io.Reader, v any) error {
+	return json.NewDecoder(r).Decode(v)
+}
+
+// From issue-2764: Iris must be able to send a 500 even when the runtime
+// codec fails after writing part of the response.
+func TestIrisResponseEncodingError(t *testing.T) {
+	runtime.SetJSONCodec(failingJSONCodec{})
+	t.Cleanup(func() { runtime.SetJSONCodec(nil) })
+
+	app := iris.New()
+	irisAPI.RegisterHandlers(app, irisAPI.NewStrictHandler(irisAPI.StrictServer{}, nil))
+	rr := testutil.NewRequest().Post("/with-headers").WithHeader("header1", "value1").WithHeader("header2", "890").
+		WithContentType("application/json").WithBody([]byte(`{"value":"test"}`)).GoWithHTTPHandler(t, app).Recorder
+	assert.Equal(t, http.StatusInternalServerError, rr.Code)
+	assert.Equal(t, "encoding failed", rr.Body.String())
+	assert.Empty(t, rr.Header().Get("header1"))
+	assert.Empty(t, rr.Header().Get("header2"))
+	assert.NotContains(t, rr.Header().Get("Content-Type"), "application/json")
+}
+
 func TestChiServer(t *testing.T) {
 	server := chiAPI.StrictServer{}
 	strictHandler := chiAPI.NewStrictHandler(server, nil)
@@ -120,6 +148,7 @@ func testVendorJSON(t *testing.T, handler http.Handler) {
 		for _, contentType := range []string{"application/vnd.example+json", "application/vnd.example+json; charset=utf-8"} {
 			rr := testutil.NewRequest().Post("/vendor-json/path-value").WithContentType(contentType).WithBody([]byte(`{"name":"body-value"}`)).GoWithHTTPHandler(t, handler).Recorder
 			assert.Equal(t, http.StatusOK, rr.Code, contentType)
+			assert.Equal(t, "application/json", rr.Header().Get("Content-Type"), contentType)
 			assert.JSONEq(t, `{"name":"body-value"}`, rr.Body.String(), contentType)
 		}
 	})

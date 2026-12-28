@@ -67,6 +67,7 @@ func testImpl(t *testing.T, handler http.Handler) {
 		for _, contentType := range []string{"application/vnd.example+json", "application/vnd.example+json; charset=utf-8"} {
 			rr := testutil.NewRequest().Post("/vendor-json/path-value").WithContentType(contentType).WithBody([]byte(`{"name":"body-value"}`)).GoWithHTTPHandler(t, handler).Recorder
 			assert.Equal(t, http.StatusOK, rr.Code, contentType)
+			assert.Equal(t, "application/json", rr.Header().Get("Content-Type"), contentType)
 			assert.JSONEq(t, `{"name":"body-value"}`, rr.Body.String(), contentType)
 		}
 	})

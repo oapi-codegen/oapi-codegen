@@ -586,7 +586,6 @@ type GetDateResponseObject interface {
 type GetDate200JSONResponse openapi_types.Date
 
 func (response GetDate200JSONResponse) VisitGetDateResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
@@ -603,7 +602,7 @@ func (response GetDate200JSONResponse) VisitGetDateResponse(ctx *fiber.Ctx) erro
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type GetDefaultTimeRequestObject struct {
@@ -619,10 +618,9 @@ type GetDefaultTimedefaultJSONResponse struct {
 }
 
 func (response GetDefaultTimedefaultJSONResponse) VisitGetDefaultTimeResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(response.StatusCode)
 
-	return ctx.JSON(&response.Body)
+	return ctx.JSON(&response.Body, "application/json")
 }
 
 type GetEventRequestObject struct {
@@ -635,7 +633,6 @@ type GetEventResponseObject interface {
 type GetEvent200JSONResponse EventResponse
 
 func (response GetEvent200JSONResponse) VisitGetEventResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of EventResponse, so marshal it as EventResponse,
@@ -652,7 +649,7 @@ func (response GetEvent200JSONResponse) VisitGetEventResponse(ctx *fiber.Ctx) er
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type GetExtCustomRequestObject struct {
@@ -667,7 +664,6 @@ type GetExtCustom200JSONResponse struct {
 }
 
 func (response GetExtCustom200JSONResponse) VisitGetExtCustomResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of types.CustomEvent, so marshal it as types.CustomEvent,
@@ -684,7 +680,7 @@ func (response GetExtCustom200JSONResponse) VisitGetExtCustomResponse(ctx *fiber
 			body = &response.CustomJSONResponse
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type GetExtLocalRequestObject struct {
@@ -697,10 +693,9 @@ type GetExtLocalResponseObject interface {
 type GetExtLocal200JSONResponse struct{ externalRef0.LocalJSONResponse }
 
 func (response GetExtLocal200JSONResponse) VisitGetExtLocalResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response.LocalJSONResponse)
+	return ctx.JSON(&response.LocalJSONResponse, "application/json")
 }
 
 type GetExtUnRequestObject struct {
@@ -713,10 +708,9 @@ type GetExtUnResponseObject interface {
 type GetExtUn200JSONResponse struct{ externalRef0.UnJSONResponse }
 
 func (response GetExtUn200JSONResponse) VisitGetExtUnResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response.UnJSONResponse)
+	return ctx.JSON(&response.UnJSONResponse, "application/json")
 }
 
 type GetExtWhenRequestObject struct {
@@ -729,7 +723,6 @@ type GetExtWhenResponseObject interface {
 type GetExtWhen200JSONResponse struct{ externalRef0.WhenJSONResponse }
 
 func (response GetExtWhen200JSONResponse) VisitGetExtWhenResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
@@ -746,7 +739,7 @@ func (response GetExtWhen200JSONResponse) VisitGetExtWhenResponse(ctx *fiber.Ctx
 			body = &response.WhenJSONResponse
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type GetGenericRequestObject struct {
@@ -759,7 +752,6 @@ type GetGenericResponseObject interface {
 type GetGeneric200JSONResponse types.Box[string]
 
 func (response GetGeneric200JSONResponse) VisitGetGenericResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of types.Box[string], so marshal it as types.Box[string],
@@ -776,7 +768,7 @@ func (response GetGeneric200JSONResponse) VisitGetGenericResponse(ctx *fiber.Ctx
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type GetHeadersTimeRequestObject struct {
@@ -805,10 +797,9 @@ func (response GetHeadersTime200JSONResponse) VisitGetHeadersTimeResponse(ctx *f
 			ctx.Response().Header.Set("X-Trace", v)
 		}
 	}
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response.Body)
+	return ctx.JSON(&response.Body, "application/json")
 }
 
 type GetLocalWhenRequestObject struct {
@@ -821,7 +812,6 @@ type GetLocalWhenResponseObject interface {
 type GetLocalWhen200JSONResponse struct{ WhenJSONResponse }
 
 func (response GetLocalWhen200JSONResponse) VisitGetLocalWhenResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
@@ -838,7 +828,7 @@ func (response GetLocalWhen200JSONResponse) VisitGetLocalWhenResponse(ctx *fiber
 			body = &response.WhenJSONResponse
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type GetObjectRequestObject struct {
@@ -853,10 +843,9 @@ type GetObject200JSONResponse struct {
 }
 
 func (response GetObject200JSONResponse) VisitGetObjectResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response)
+	return ctx.JSON(&response, "application/json")
 }
 
 type GetOverriddenJSONRequestObject struct {
@@ -869,7 +858,6 @@ type GetOverriddenJSONResponseObject interface {
 type GetOverriddenJSON200JSONResponse time.Time
 
 func (response GetOverriddenJSON200JSONResponse) VisitGetOverriddenJSONResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
@@ -886,7 +874,7 @@ func (response GetOverriddenJSON200JSONResponse) VisitGetOverriddenJSONResponse(
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type GetOverriddenModelRequestObject struct {
@@ -899,7 +887,6 @@ type GetOverriddenModelResponseObject interface {
 type GetOverriddenModel200JSONResponse Dog
 
 func (response GetOverriddenModel200JSONResponse) VisitGetOverriddenModelResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of Dog, so marshal it as Dog,
@@ -916,7 +903,7 @@ func (response GetOverriddenModel200JSONResponse) VisitGetOverriddenModelRespons
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type GetOverriddenTextRequestObject struct {
@@ -929,7 +916,6 @@ type GetOverriddenTextResponseObject interface {
 type GetOverriddenText200JSONResponse time.Time
 
 func (response GetOverriddenText200JSONResponse) VisitGetOverriddenTextResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
@@ -946,7 +932,7 @@ func (response GetOverriddenText200JSONResponse) VisitGetOverriddenTextResponse(
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type GetPetRequestObject struct {
@@ -959,7 +945,6 @@ type GetPetResponseObject interface {
 type GetPet200JSONResponse Pet
 
 func (response GetPet200JSONResponse) VisitGetPetResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of Pet, so marshal it as Pet,
@@ -976,7 +961,7 @@ func (response GetPet200JSONResponse) VisitGetPetResponse(ctx *fiber.Ctx) error 
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type GetProblemRequestObject struct {
@@ -989,7 +974,6 @@ type GetProblemResponseObject interface {
 type GetProblem200JSONResponse openapi_types.Date
 
 func (response GetProblem200JSONResponse) VisitGetProblemResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
@@ -1006,13 +990,12 @@ func (response GetProblem200JSONResponse) VisitGetProblemResponse(ctx *fiber.Ctx
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type GetProblem200ApplicationProblemPlusJSONResponse openapi_types.Date
 
 func (response GetProblem200ApplicationProblemPlusJSONResponse) VisitGetProblemResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/problem+json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
@@ -1029,7 +1012,7 @@ func (response GetProblem200ApplicationProblemPlusJSONResponse) VisitGetProblemR
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/problem+json")
 }
 
 type GetPtrEventRequestObject struct {
@@ -1042,7 +1025,6 @@ type GetPtrEventResponseObject interface {
 type GetPtrEvent200JSONResponse types.PtrEvent
 
 func (response GetPtrEvent200JSONResponse) VisitGetPtrEventResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of types.PtrEvent, so marshal it as types.PtrEvent,
@@ -1059,7 +1041,7 @@ func (response GetPtrEvent200JSONResponse) VisitGetPtrEventResponse(ctx *fiber.C
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type GetRawRequestObject struct {
@@ -1072,7 +1054,6 @@ type GetRawResponseObject interface {
 type GetRaw200JSONResponse json.RawMessage
 
 func (response GetRaw200JSONResponse) VisitGetRawResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of json.RawMessage, so marshal it as json.RawMessage,
@@ -1089,7 +1070,7 @@ func (response GetRaw200JSONResponse) VisitGetRawResponse(ctx *fiber.Ctx) error 
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type GetRefDayRequestObject struct {
@@ -1102,7 +1083,6 @@ type GetRefDayResponseObject interface {
 type GetRefDay200JSONResponse Day
 
 func (response GetRefDay200JSONResponse) VisitGetRefDayResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of Day, so marshal it as Day,
@@ -1119,7 +1099,7 @@ func (response GetRefDay200JSONResponse) VisitGetRefDayResponse(ctx *fiber.Ctx) 
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type GetTimeRequestObject struct {
@@ -1132,7 +1112,6 @@ type GetTimeResponseObject interface {
 type GetTime200JSONResponse time.Time
 
 func (response GetTime200JSONResponse) VisitGetTimeResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
@@ -1149,7 +1128,7 @@ func (response GetTime200JSONResponse) VisitGetTimeResponse(ctx *fiber.Ctx) erro
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type GetUUIDRequestObject struct {
@@ -1162,7 +1141,6 @@ type GetUUIDResponseObject interface {
 type GetUUID200JSONResponse openapi_types.UUID
 
 func (response GetUUID200JSONResponse) VisitGetUUIDResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of openapi_types.UUID, so marshal it as openapi_types.UUID,
@@ -1179,7 +1157,7 @@ func (response GetUUID200JSONResponse) VisitGetUUIDResponse(ctx *fiber.Ctx) erro
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 // StrictServerInterface represents all server handlers.

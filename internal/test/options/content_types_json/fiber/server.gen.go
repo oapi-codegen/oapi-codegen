@@ -196,7 +196,6 @@ type PostThingResponseObject interface {
 type PostThing200JSONResponse Things
 
 func (response PostThing200JSONResponse) VisitPostThingResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/x-thing")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of Things, so marshal it as Things,
@@ -213,7 +212,7 @@ func (response PostThing200JSONResponse) VisitPostThingResponse(ctx *fiber.Ctx) 
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/x-thing")
 }
 
 type PutWidgetRequestObject struct {
@@ -228,7 +227,6 @@ type PutWidgetResponseObject interface {
 type PutWidget200JSONResponse Widget
 
 func (response PutWidget200JSONResponse) VisitPutWidgetResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of Widget, so marshal it as Widget,
@@ -245,13 +243,12 @@ func (response PutWidget200JSONResponse) VisitPutWidgetResponse(ctx *fiber.Ctx) 
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type PutWidget200WidgetResponse Widget
 
 func (response PutWidget200WidgetResponse) VisitPutWidgetResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/x-widget")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of Widget, so marshal it as Widget,
@@ -268,7 +265,7 @@ func (response PutWidget200WidgetResponse) VisitPutWidgetResponse(ctx *fiber.Ctx
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/x-widget")
 }
 
 // StrictServerInterface represents all server handlers.

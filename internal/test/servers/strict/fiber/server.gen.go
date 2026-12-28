@@ -591,7 +591,6 @@ type JSONExampleResponseObject interface {
 type JSONExample200JSONResponse Example
 
 func (response JSONExample200JSONResponse) VisitJSONExampleResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of Example, so marshal it as Example,
@@ -608,7 +607,7 @@ func (response JSONExample200JSONResponse) VisitJSONExampleResponse(ctx *fiber.C
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type JSONExample400Response = BadrequestResponse
@@ -712,7 +711,6 @@ type MultipleRequestAndResponseTypesResponseObject interface {
 type MultipleRequestAndResponseTypes200JSONResponse Example
 
 func (response MultipleRequestAndResponseTypes200JSONResponse) VisitMultipleRequestAndResponseTypesResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of Example, so marshal it as Example,
@@ -729,7 +727,7 @@ func (response MultipleRequestAndResponseTypes200JSONResponse) VisitMultipleRequ
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type MultipleRequestAndResponseTypes200FormdataResponse Example
@@ -843,7 +841,6 @@ type RequiredJSONBodyResponseObject interface {
 type RequiredJSONBody200JSONResponse Example
 
 func (response RequiredJSONBody200JSONResponse) VisitRequiredJSONBodyResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of Example, so marshal it as Example,
@@ -860,7 +857,7 @@ func (response RequiredJSONBody200JSONResponse) VisitRequiredJSONBodyResponse(ct
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type RequiredJSONBody400Response = BadrequestResponse
@@ -956,10 +953,9 @@ func (response ReusableResponses200JSONResponse) VisitReusableResponsesResponse(
 		}
 		ctx.Response().Header.Set("header2", v)
 	}
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response.Body)
+	return ctx.JSON(&response.Body, "application/json")
 }
 
 type ReusableResponses400Response = BadrequestResponse
@@ -1030,7 +1026,6 @@ type SameNameParamAndBodyPropertyResponseObject interface {
 type SameNameParamAndBodyProperty200JSONResponse SameName
 
 func (response SameNameParamAndBodyProperty200JSONResponse) VisitSameNameParamAndBodyPropertyResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of SameName, so marshal it as SameName,
@@ -1047,7 +1042,7 @@ func (response SameNameParamAndBodyProperty200JSONResponse) VisitSameNameParamAn
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type TextExampleRequestObject struct {
@@ -1238,7 +1233,6 @@ type VendorJSONExampleResponseObject interface {
 type VendorJSONExample200JSONResponse SameName
 
 func (response VendorJSONExample200JSONResponse) VisitVendorJSONExampleResponse(ctx *fiber.Ctx) error {
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
 	// The response type doesn't have the methods of SameName, so marshal it as SameName,
@@ -1255,7 +1249,7 @@ func (response VendorJSONExample200JSONResponse) VisitVendorJSONExampleResponse(
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	return ctx.JSON(body, "application/json")
 }
 
 type HeadersExampleRequestObject struct {
@@ -1312,10 +1306,9 @@ func (response HeadersExample200JSONResponse) VisitHeadersExampleResponse(ctx *f
 			ctx.Response().Header.Set("optional-header", v)
 		}
 	}
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response.Body)
+	return ctx.JSON(&response.Body, "application/json")
 }
 
 type HeadersExample400Response = BadrequestResponse
@@ -1367,10 +1360,9 @@ func (response UnionExample200ApplicationAlternativePlusJSONResponse) VisitUnion
 		}
 		ctx.Response().Header.Set("header2", v)
 	}
-	ctx.Response().Header.Set("Content-Type", "application/alternative+json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response.Body)
+	return ctx.JSON(&response.Body, "application/alternative+json")
 }
 
 type UnionExample200JSONResponse struct {
@@ -1393,10 +1385,9 @@ func (response UnionExample200JSONResponse) VisitUnionExampleResponse(ctx *fiber
 		}
 		ctx.Response().Header.Set("header2", v)
 	}
-	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response.Body)
+	return ctx.JSON(&response.Body, "application/json")
 }
 
 type UnionExample400Response = BadrequestResponse

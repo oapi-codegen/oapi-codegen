@@ -4,6 +4,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding"
 	"encoding/json"
@@ -165,9 +166,7 @@ type PostThingResponseObject interface {
 type PostThing200JSONResponse Things
 
 func (response PostThing200JSONResponse) VisitPostThingResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/x-thing")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of Things, so marshal it as Things,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Things
@@ -182,7 +181,13 @@ func (response PostThing200JSONResponse) VisitPostThingResponse(ctx iris.Context
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/x-thing")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type PutWidgetRequestObject struct {
@@ -197,9 +202,7 @@ type PutWidgetResponseObject interface {
 type PutWidget200JSONResponse Widget
 
 func (response PutWidget200JSONResponse) VisitPutWidgetResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of Widget, so marshal it as Widget,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Widget
@@ -214,15 +217,19 @@ func (response PutWidget200JSONResponse) VisitPutWidgetResponse(ctx iris.Context
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type PutWidget200WidgetResponse Widget
 
 func (response PutWidget200WidgetResponse) VisitPutWidgetResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/x-widget")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of Widget, so marshal it as Widget,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Widget
@@ -237,7 +244,13 @@ func (response PutWidget200WidgetResponse) VisitPutWidgetResponse(ctx iris.Conte
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/x-widget")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 // StrictServerInterface represents all server handlers.

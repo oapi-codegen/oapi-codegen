@@ -72,6 +72,15 @@ params["boundary"] = writer.Boundary()
 multipartContentType := mime.FormatMediaType(mediaType, params)
 {{- end -}}
 
+{{/* A wildcard JSON response needs a concrete media type even when the
+handler leaves ContentType empty. */}}
+{{define "strict.jsonContentType" -}}
+contentType := response.ContentType
+if contentType == "" {
+    contentType = "application/json"
+}
+{{- end -}}
+
 {{/*
 "strict.jsonBody" declares `body`, the value a Visit*Response method encodes for
 a JSON response whose envelope is a defined type over a named Go type (see

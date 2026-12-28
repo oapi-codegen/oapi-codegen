@@ -4,6 +4,7 @@
 package custommarshaliris
 
 import (
+	"bytes"
 	"context"
 	"encoding"
 	"encoding/json"
@@ -328,9 +329,7 @@ type GetDateResponseObject interface {
 type GetDate200JSONResponse openapi_types.Date
 
 func (response GetDate200JSONResponse) VisitGetDateResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted openapi_types.Date
@@ -345,7 +344,13 @@ func (response GetDate200JSONResponse) VisitGetDateResponse(ctx iris.Context) er
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetDefaultTimeRequestObject struct {
@@ -361,10 +366,14 @@ type GetDefaultTimedefaultJSONResponse struct {
 }
 
 func (response GetDefaultTimedefaultJSONResponse) VisitGetDefaultTimeResponse(ctx iris.Context) error {
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, &response.Body); err != nil {
+		return err
+	}
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(response.StatusCode)
-
-	return ctx.JSON(&response.Body)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetEventRequestObject struct {
@@ -377,9 +386,7 @@ type GetEventResponseObject interface {
 type GetEvent200JSONResponse EventResponse
 
 func (response GetEvent200JSONResponse) VisitGetEventResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of EventResponse, so marshal it as EventResponse,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted EventResponse
@@ -394,7 +401,13 @@ func (response GetEvent200JSONResponse) VisitGetEventResponse(ctx iris.Context) 
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetExtCustomRequestObject struct {
@@ -409,9 +422,7 @@ type GetExtCustom200JSONResponse struct {
 }
 
 func (response GetExtCustom200JSONResponse) VisitGetExtCustomResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of types.CustomEvent, so marshal it as types.CustomEvent,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted types.CustomEvent
@@ -426,7 +437,13 @@ func (response GetExtCustom200JSONResponse) VisitGetExtCustomResponse(ctx iris.C
 			body = &response.CustomJSONResponse
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetExtLocalRequestObject struct {
@@ -439,10 +456,14 @@ type GetExtLocalResponseObject interface {
 type GetExtLocal200JSONResponse struct{ externalRef0.LocalJSONResponse }
 
 func (response GetExtLocal200JSONResponse) VisitGetExtLocalResponse(ctx iris.Context) error {
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, &response.LocalJSONResponse); err != nil {
+		return err
+	}
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
-	return ctx.JSON(&response.LocalJSONResponse)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetExtUnRequestObject struct {
@@ -455,10 +476,14 @@ type GetExtUnResponseObject interface {
 type GetExtUn200JSONResponse struct{ externalRef0.UnJSONResponse }
 
 func (response GetExtUn200JSONResponse) VisitGetExtUnResponse(ctx iris.Context) error {
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, &response.UnJSONResponse); err != nil {
+		return err
+	}
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
-	return ctx.JSON(&response.UnJSONResponse)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetExtWhenRequestObject struct {
@@ -471,9 +496,7 @@ type GetExtWhenResponseObject interface {
 type GetExtWhen200JSONResponse struct{ externalRef0.WhenJSONResponse }
 
 func (response GetExtWhen200JSONResponse) VisitGetExtWhenResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted time.Time
@@ -488,7 +511,13 @@ func (response GetExtWhen200JSONResponse) VisitGetExtWhenResponse(ctx iris.Conte
 			body = &response.WhenJSONResponse
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetGenericRequestObject struct {
@@ -501,9 +530,7 @@ type GetGenericResponseObject interface {
 type GetGeneric200JSONResponse types.Box[string]
 
 func (response GetGeneric200JSONResponse) VisitGetGenericResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of types.Box[string], so marshal it as types.Box[string],
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted types.Box[string]
@@ -518,7 +545,13 @@ func (response GetGeneric200JSONResponse) VisitGetGenericResponse(ctx iris.Conte
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetHeadersTimeRequestObject struct {
@@ -538,6 +571,10 @@ type GetHeadersTime200JSONResponse struct {
 }
 
 func (response GetHeadersTime200JSONResponse) VisitGetHeadersTimeResponse(ctx iris.Context) error {
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, &response.Body); err != nil {
+		return err
+	}
 	if response.Headers.XTrace != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "X-Trace", *response.Headers.XTrace, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -549,8 +586,8 @@ func (response GetHeadersTime200JSONResponse) VisitGetHeadersTimeResponse(ctx ir
 	}
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
-	return ctx.JSON(&response.Body)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetLocalWhenRequestObject struct {
@@ -563,9 +600,7 @@ type GetLocalWhenResponseObject interface {
 type GetLocalWhen200JSONResponse struct{ WhenJSONResponse }
 
 func (response GetLocalWhen200JSONResponse) VisitGetLocalWhenResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted time.Time
@@ -580,7 +615,13 @@ func (response GetLocalWhen200JSONResponse) VisitGetLocalWhenResponse(ctx iris.C
 			body = &response.WhenJSONResponse
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetObjectRequestObject struct {
@@ -595,10 +636,14 @@ type GetObject200JSONResponse struct {
 }
 
 func (response GetObject200JSONResponse) VisitGetObjectResponse(ctx iris.Context) error {
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, &response); err != nil {
+		return err
+	}
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-
-	return ctx.JSON(&response)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetOverriddenJSONRequestObject struct {
@@ -611,9 +656,7 @@ type GetOverriddenJSONResponseObject interface {
 type GetOverriddenJSON200JSONResponse time.Time
 
 func (response GetOverriddenJSON200JSONResponse) VisitGetOverriddenJSONResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted time.Time
@@ -628,7 +671,13 @@ func (response GetOverriddenJSON200JSONResponse) VisitGetOverriddenJSONResponse(
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetOverriddenModelRequestObject struct {
@@ -641,9 +690,7 @@ type GetOverriddenModelResponseObject interface {
 type GetOverriddenModel200JSONResponse Dog
 
 func (response GetOverriddenModel200JSONResponse) VisitGetOverriddenModelResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of Dog, so marshal it as Dog,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Dog
@@ -658,7 +705,13 @@ func (response GetOverriddenModel200JSONResponse) VisitGetOverriddenModelRespons
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetOverriddenTextRequestObject struct {
@@ -671,9 +724,7 @@ type GetOverriddenTextResponseObject interface {
 type GetOverriddenText200JSONResponse time.Time
 
 func (response GetOverriddenText200JSONResponse) VisitGetOverriddenTextResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted time.Time
@@ -688,7 +739,13 @@ func (response GetOverriddenText200JSONResponse) VisitGetOverriddenTextResponse(
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetPetRequestObject struct {
@@ -701,9 +758,7 @@ type GetPetResponseObject interface {
 type GetPet200JSONResponse Pet
 
 func (response GetPet200JSONResponse) VisitGetPetResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of Pet, so marshal it as Pet,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Pet
@@ -718,7 +773,13 @@ func (response GetPet200JSONResponse) VisitGetPetResponse(ctx iris.Context) erro
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetProblemRequestObject struct {
@@ -731,9 +792,7 @@ type GetProblemResponseObject interface {
 type GetProblem200JSONResponse openapi_types.Date
 
 func (response GetProblem200JSONResponse) VisitGetProblemResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted openapi_types.Date
@@ -748,15 +807,19 @@ func (response GetProblem200JSONResponse) VisitGetProblemResponse(ctx iris.Conte
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetProblem200ApplicationProblemPlusJSONResponse openapi_types.Date
 
 func (response GetProblem200ApplicationProblemPlusJSONResponse) VisitGetProblemResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/problem+json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of openapi_types.Date, so marshal it as openapi_types.Date,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted openapi_types.Date
@@ -771,7 +834,13 @@ func (response GetProblem200ApplicationProblemPlusJSONResponse) VisitGetProblemR
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/problem+json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetPtrEventRequestObject struct {
@@ -784,9 +853,7 @@ type GetPtrEventResponseObject interface {
 type GetPtrEvent200JSONResponse types.PtrEvent
 
 func (response GetPtrEvent200JSONResponse) VisitGetPtrEventResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of types.PtrEvent, so marshal it as types.PtrEvent,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted types.PtrEvent
@@ -801,7 +868,13 @@ func (response GetPtrEvent200JSONResponse) VisitGetPtrEventResponse(ctx iris.Con
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetRawRequestObject struct {
@@ -814,9 +887,7 @@ type GetRawResponseObject interface {
 type GetRaw200JSONResponse json.RawMessage
 
 func (response GetRaw200JSONResponse) VisitGetRawResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of json.RawMessage, so marshal it as json.RawMessage,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted json.RawMessage
@@ -831,7 +902,13 @@ func (response GetRaw200JSONResponse) VisitGetRawResponse(ctx iris.Context) erro
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetRefDayRequestObject struct {
@@ -844,9 +921,7 @@ type GetRefDayResponseObject interface {
 type GetRefDay200JSONResponse Day
 
 func (response GetRefDay200JSONResponse) VisitGetRefDayResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of Day, so marshal it as Day,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Day
@@ -861,7 +936,13 @@ func (response GetRefDay200JSONResponse) VisitGetRefDayResponse(ctx iris.Context
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetTimeRequestObject struct {
@@ -874,9 +955,7 @@ type GetTimeResponseObject interface {
 type GetTime200JSONResponse time.Time
 
 func (response GetTime200JSONResponse) VisitGetTimeResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of time.Time, so marshal it as time.Time,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted time.Time
@@ -891,7 +970,13 @@ func (response GetTime200JSONResponse) VisitGetTimeResponse(ctx iris.Context) er
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 type GetUUIDRequestObject struct {
@@ -904,9 +989,7 @@ type GetUUIDResponseObject interface {
 type GetUUID200JSONResponse openapi_types.UUID
 
 func (response GetUUID200JSONResponse) VisitGetUUIDResponse(ctx iris.Context) error {
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-
+	var buf bytes.Buffer
 	// The response type doesn't have the methods of openapi_types.UUID, so marshal it as openapi_types.UUID,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted openapi_types.UUID
@@ -921,7 +1004,13 @@ func (response GetUUID200JSONResponse) VisitGetUUIDResponse(ctx iris.Context) er
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+	_, err := buf.WriteTo(ctx.ResponseWriter())
+	return err
 }
 
 // StrictServerInterface represents all server handlers.

@@ -107,11 +107,7 @@ func TestRequestBodyOnEveryServer(t *testing.T) {
 			rec := postThing(handler, thingMediaType, body)
 			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 			assert.JSONEq(t, want, rec.Body.String())
-			if name != "iris" {
-				// Iris sends every JSON response as application/json,
-				// whatever media type the response declares.
-				assert.Equal(t, thingMediaType, rec.Header().Get("Content-Type"))
-			}
+			assert.Equal(t, thingMediaType, rec.Header().Get("Content-Type"))
 
 			rec = postThing(handler, thingMediaType, "not json")
 			assert.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
@@ -125,9 +121,7 @@ func TestRequestBodyOnEveryServer(t *testing.T) {
 				handler.ServeHTTP(rec, req)
 				require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 				assert.JSONEq(t, `{"name":"widget"}`, rec.Body.String())
-				if name != "iris" {
-					assert.Equal(t, mediaType, rec.Header().Get("Content-Type"))
-				}
+				assert.Equal(t, mediaType, rec.Header().Get("Content-Type"))
 			}
 		})
 	}
@@ -191,11 +185,10 @@ func TestRequestBodyOnEveryServer(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
 		assert.Equal(t, `Fiber's BodyParser does not decode the request's Content-Type "application/x-thing", so the application/x-thing body this operation declares cannot be read`, rec.Body.String())
 
-		// Fiber sends every JSON response as application/json, so only the
-		// body is looked at.
 		rec = postThing(handler, "application/json", body)
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		assert.JSONEq(t, want, rec.Body.String())
+		assert.Equal(t, thingMediaType, rec.Header().Get("Content-Type"))
 	})
 	t.Run("fiber v3", func(t *testing.T) {
 		app := fiberv3.New()
@@ -209,6 +202,7 @@ func TestRequestBodyOnEveryServer(t *testing.T) {
 		rec = postThing(handler, "application/json", body)
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		assert.JSONEq(t, want, rec.Body.String())
+		assert.Equal(t, thingMediaType, rec.Header().Get("Content-Type"))
 	})
 	t.Run("fiber v3 with a binder for it", func(t *testing.T) {
 		app := fiberv3.New()
@@ -219,8 +213,32 @@ func TestRequestBodyOnEveryServer(t *testing.T) {
 		rec := postThing(handler, thingMediaType, body)
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		assert.JSONEq(t, want, rec.Body.String())
+		assert.Equal(t, thingMediaType, rec.Header().Get("Content-Type"))
 
 		rec = postThing(handler, thingMediaType, "not json")
 		assert.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
 	})
+}
+
+// From issue-2764: sending the declared media type must still use the
+// application's JSON encoder on both versions of Fiber.
+func TestFiberResponseJSONEncoder(t *testing.T) {
+	const encoded = `{"encoded":true}`
+	encode := func(any) ([]byte, error) { return []byte(encoded), nil }
+	v2 := fiberv2.New(fiberv2.Config{JSONEncoder: encode})
+	fiberAPI.RegisterHandlers(v2, fiberAPI.NewStrictHandler(fiberAPI.Server{}, nil))
+	v3 := fiberv3.New(fiberv3.Config{JSONEncoder: encode})
+	fiberv3API.RegisterHandlers(v3, fiberv3API.NewStrictHandler(fiberv3API.Server{}, nil))
+
+	for name, handler := range map[string]http.Handler{
+		"fiber":    fiberv2adaptor.FiberApp(v2),
+		"fiber v3": fiberv3adaptor.FiberApp(v3),
+	} {
+		t.Run(name, func(t *testing.T) {
+			rec := postThing(handler, "application/json", `{"name":"body"}`)
+			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+			assert.Equal(t, encoded, rec.Body.String())
+			assert.Equal(t, thingMediaType, rec.Header().Get("Content-Type"))
+		})
+	}
 }
