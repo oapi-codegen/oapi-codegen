@@ -1362,8 +1362,8 @@ func (r RequestBodyDefinition) DecodedByEchoBinder() bool {
 // request body of this media type as JSON. BodyParser in Fiber v2 and
 // Bind().Body() in Fiber v3 both take application/json and the application
 // media types with a +json suffix. A media type which is JSON only because
-// output-options.content-types lists it under JSON is unknown to them, and
-// they refuse it.
+// output-options.content-types declares it so is unknown to them, and they
+// refuse it.
 //
 // As with Echo, the strict Fiber server leaves the body to the binder, and
 // uses this to say why a request was refused.
@@ -1394,8 +1394,8 @@ func (r RequestBodyDefinition) IsText() bool {
 // IsSupported returns true if we support this content type for server. Otherwise io.Reader will be generated.
 // Wire-level support is derived from the media type, not from NameTag, so
 // user-configured short names (output-options.content-types) don't change
-// how a body is bound, except for the media types listed under the JSON short
-// name, which are JSON (see isJSONMediaType).
+// how a body is bound, except for the media types under a key with the +json
+// marker, which are JSON (see isJSONMediaType).
 func (r RequestBodyDefinition) IsSupported() bool {
 	return r.IsJSON() || r.IsFormdata() || r.IsMultipart() || r.IsText()
 }
@@ -1620,7 +1620,7 @@ func (r ResponseContentDefinition) TypeDef(opID string, statusCode int) *TypeDef
 // Otherwise io.Reader will be generated. Wire-level support is derived from
 // the media type, not from NameTag, so user-configured short names
 // (output-options.content-types) don't change how a response is written,
-// except for the media types listed under the JSON short name, which are
+// except for the media types under a key with the +json marker, which are
 // JSON (see isJSONMediaType).
 func (r ResponseContentDefinition) IsSupported() bool {
 	return r.IsJSON() || r.IsFormdata() || r.IsMultipart() || r.IsText()
@@ -2379,9 +2379,8 @@ func generateDefaultOperationID(opName string, requestPath string) (string, erro
 // The short name is what tells their generated types, fields and methods
 // apart, so two JSON media types which share it would be declared twice. That
 // comes about when output-options.content-types lists both under one short
-// name. A media type listed under JSON to be handled as JSON shares that name
-// with application/json. To be used next to it, it needs a short name of its
-// own, with the +json marker on its key.
+// name. A media type declared as JSON under `JSON+json` shares that name with
+// application/json. To be used next to it, it needs a short name of its own.
 type jsonShortNames map[string]string
 
 // add records the short name of a JSON media type. where says which request

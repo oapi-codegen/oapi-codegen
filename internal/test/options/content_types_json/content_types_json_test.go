@@ -12,7 +12,7 @@ import (
 )
 
 // Compile-time checks: everything declared for application/x-thing is typed
-// by its schema, and named after the JSON short name.
+// by its schema, and named with JSON, the short name of its key.
 var (
 	_ PostThingJSONRequestBody  = Thing{}
 	_ PostThing200JSONResponse  = PostThing200JSONResponse(Things{})

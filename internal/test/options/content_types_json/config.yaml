@@ -7,11 +7,14 @@ generate:
   std-http-server: true
   strict-server: true
 output-options:
-  # A media type matching a pattern under the JSON short name is JSON: it is
-  # named as one, and encoded and decoded as one. The media type here says
-  # nothing of being JSON, so nothing but this mapping makes it so.
+  # A media type matching a pattern under a key which ends in +json is JSON:
+  # it is typed by its schema, and encoded and decoded as JSON. The media
+  # types here say nothing of being JSON, so nothing but the marker makes
+  # them so. The marker is no part of the short name.
   content-types:
-    JSON: ['^application/json$', '^application/x-thing$']
-    # The +json marker on a key does the same for a short name of one's own:
-    # the types of application/x-widget are named with Widget, and it is JSON.
+    # The types of application/x-thing are named with JSON, like those of
+    # application/json, which this entry replaces the default one for.
+    JSON+json: ['^application/json$', '^application/x-thing$']
+    # Those of application/x-widget are named with Widget, a short name of
+    # its own, so it can be used next to application/json.
     Widget+json: ['^application/x-widget$']

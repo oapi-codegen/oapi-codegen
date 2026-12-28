@@ -2177,12 +2177,12 @@ func TestRequestBodyDefinition_DecodedByEchoBinder(t *testing.T) {
 }
 
 // Fiber's binders decode application/json and the application media types
-// with a +json suffix. A media type which is JSON by being listed under the
-// JSON short name is not among them, and the strict Fiber server uses this to
+// with a +json suffix. A media type which is JSON because the configuration
+// declares it so is not among them, and the strict Fiber server uses this to
 // explain a request the binder refused (issue #2744).
 func TestRequestBodyDefinition_DecodedByFiberBinder(t *testing.T) {
 	resetGlobalState(t)
-	tags, err := compileContentTypeNameTags(map[string][]string{"JSON": {`^application/json$`, `^application/x-thing$`}})
+	tags, err := compileContentTypeNameTags(map[string][]string{"Thing+json": {`^application/x-thing$`}})
 	require.NoError(t, err)
 	globalState.contentTypeNameTags = tags
 

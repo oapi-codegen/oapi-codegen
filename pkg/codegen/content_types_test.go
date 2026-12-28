@@ -306,8 +306,15 @@ func TestIsJSONMediaType(t *testing.T) {
 		{name: "text/json", mediaType: "text/json", want: false},
 		{name: "JSON lines", mediaType: "application/jsonl", want: false},
 		{
+			// A key without the marker only names types, JSON included.
 			name:      "listed under JSON",
 			mapping:   map[string][]string{"JSON": {`^application/json$`, `^application/x-thing$`}},
+			mediaType: "application/x-thing",
+			want:      false,
+		},
+		{
+			name:      "listed under JSON with the +json marker",
+			mapping:   map[string][]string{"JSON+json": {`^application/json$`, `^application/x-thing$`}},
 			mediaType: "application/x-thing",
 			want:      true,
 		},
@@ -433,7 +440,7 @@ components:
 // the generator says so instead of writing code which does not compile
 // (issue #2744).
 func TestContentTypesJSONShortNameCollision(t *testing.T) {
-	listedUnderJSON := map[string][]string{"JSON": {`^application/json$`, `^application/x-thing$`}}
+	listedUnderJSON := map[string][]string{"JSON+json": {`^application/json$`, `^application/x-thing$`}}
 
 	generate := func(t *testing.T, spec string, opts GenerateOptions, contentTypes map[string][]string) error {
 		t.Helper()
@@ -487,6 +494,13 @@ func TestContentTypesJSONShortNameCollision(t *testing.T) {
 		for _, spec := range []string{contentTypesCollisionBodySpec, contentTypesCollisionResponseSpec} {
 			require.NoError(t, generate(t, spec, GenerateOptions{StdHTTPServer: true, Strict: true, Client: true, Models: true}, nil))
 		}
+	})
+
+	t.Run("under JSON without the marker", func(t *testing.T) {
+		// The short name alone does not make application/x-thing JSON, so a
+		// client has one typed field for this response, as it always had.
+		require.NoError(t, generate(t, contentTypesCollisionResponseSpec, GenerateOptions{Client: true, Models: true},
+			map[string][]string{"JSON": {`^application/json$`, `^application/x-thing$`}}))
 	})
 }
 

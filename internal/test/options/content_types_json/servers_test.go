@@ -79,8 +79,8 @@ func (thingBinderFiberV3) Parse(c fiberv3.Ctx, out any) error {
 }
 
 // From issue-2744: application/x-thing is JSON because the configuration lists
-// it under the JSON short name, so every strict server takes a typed request
-// body for it. Whether a request in that media type is decoded is up to the
+// it under a key with the +json marker, so every strict server takes a typed
+// request body for it. Whether a request in that media type is decoded is up to the
 // router's binder, where the router has one.
 func TestRequestBodyOnEveryServer(t *testing.T) {
 	const (

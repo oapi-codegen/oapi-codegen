@@ -35,15 +35,12 @@ Two media types under one short name get the same type names. When both are JSON
 
 A JSON media type is typed by its schema, and encoded and decoded as JSON by generated clients and servers. Any other is passed along as it is: a body as an `io.Reader`, a parameter as a `string`.
 
-A media type is JSON if one of these holds:
+A media type is JSON if either holds:
 
 - It is `application/json`, or has the `+json` suffix, such as `application/vnd.example+json` and `application/problem+json`. This does not depend on the mapping: such a media type is JSON under any short name, or none.
-- It matches a pattern under the `JSON` short name.
 - It matches a pattern under a key which ends in `+json`.
 
-So there are two ways to declare a media type which is JSON without looking like it.
-
-### A short name of its own, with the `+json` marker
+So a media type which is JSON without looking like it is declared with the `+json` marker on its key:
 
 ```yaml
 output-options:
@@ -53,25 +50,31 @@ output-options:
 
 The marker says that the media types under the key are JSON. It is not part of the short name, which is `AmzJSON` here: the request body type of a `PutItem` operation is `PutItemAmzJSONRequestBody`. A short name is written with the marker or without it, not both.
 
-With a short name of its own, the media type can be used next to `application/json`, or next to any other JSON media type, on one request body or one response. Each has its own type, its own client method and its own response field.
+A key without the marker only names types, whatever its short name. A media type listed under `JSON` is named with `JSON` and is still passed along as it is.
 
-### Under the `JSON` short name
+### Next to `application/json`
+
+With a short name of its own, as above, the media type can be used next to `application/json`, or next to any other JSON media type, on one request body or one response. Each has its own type, its own client method and its own response field.
+
+### Sharing the `JSON` name
+
+To have the types of the media type named with `JSON`, like those of `application/json`, put the marker on that key:
 
 ```yaml
 output-options:
   content-types:
-    JSON: ['^application/json$', '^application/x-amz-json-1\.1$']
+    JSON+json: ['^application/json$', '^application/x-amz-json-1\.1$']
 ```
 
-Keep `^application/json$` in the list, since yours replaces the default one. The types of the media type are named with `JSON`, like those of `application/json`.
+Keep `^application/json$` in the list, since this entry replaces the default one for `JSON`.
 
-Sharing that name is the limit of this way: the media type cannot be used next to `application/json` on one request body or response, and the generator stops with an error when it finds the two together. Give it a short name of its own, as above, when it has to.
+Sharing the name has a limit: the media type cannot be used next to `application/json` on one request body or response, and the generator stops with an error when it finds the two together. Give it a short name of its own when it has to.
 
 ### Responses in such a media type
 
-A generated client decodes a response in a media type declared in either way when the `Content-Type` of the response names that media type, with any parameters and in any case.
+A generated client decodes a response in a media type declared with the marker when the `Content-Type` of the response names that media type, with any parameters and in any case.
 
-`text/json` is an example. It is not JSON by default, and specifications written by ASP.NET tooling list it next to `application/json` on every response. Such a specification works as it is: the generated client decodes any response whose `Content-Type` contains `json`.
+Not every such media type needs declaring. `text/json` is not JSON by default, and specifications written by ASP.NET tooling list it next to `application/json` on every response. Such a specification works as it is: the generated client decodes into the `application/json` field any response whose `Content-Type` contains `json`.
 
 ## Servers which do not decode a media type
 
