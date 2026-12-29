@@ -398,15 +398,19 @@ type GetItemsResponse200Headers struct {
 	XNullableMeta nullable.Nullable[struct {
 		Note *string `json:"note,omitempty"`
 	}]
-	XPointerMeta   *PointerJSONHeader
-	XRawText       *string
-	XRefJsonHeader *Cursor
-	XRefTextHeader *string
-	XRequiredMeta  Meta
-	XRequiredText  string
-	XSchemaCount   *int
-	XUnionMeta     *GetItems200ResponseHeadersXUnionMeta
-	XVendorMeta    *Meta
+	XPointerMeta          *PointerJSONHeader
+	XRawText              *string
+	XRefJsonHeader        *Cursor
+	XRefTextHeader        *string
+	XRequiredMeta         Meta
+	XRequiredNullableMeta nullable.Nullable[struct {
+		Note *string `json:"note,omitempty"`
+	}]
+	XRequiredPointerMeta PointerJSONHeader
+	XRequiredText        string
+	XSchemaCount         *int
+	XUnionMeta           *GetItems200ResponseHeadersXUnionMeta
+	XVendorMeta          *Meta
 }
 
 // GetItemsResponse404Headers the declared response headers of an HTTP 404 response for GetItems
@@ -563,6 +567,16 @@ func ParseGetItemsResponse(rsp *http.Response) (*GetItemsResponse, error) {
 		}
 		if values := rsp.Header.Values("X-Required-Meta"); len(values) > 0 {
 			if err := runtime.JSONUnmarshal([]byte(values[0]), &headers.XRequiredMeta); err != nil {
+				return nil, err
+			}
+		}
+		if values := rsp.Header.Values("X-Required-Nullable-Meta"); len(values) > 0 {
+			if err := runtime.JSONUnmarshal([]byte(values[0]), &headers.XRequiredNullableMeta); err != nil {
+				return nil, err
+			}
+		}
+		if values := rsp.Header.Values("X-Required-Pointer-Meta"); len(values) > 0 {
+			if err := runtime.JSONUnmarshal([]byte(values[0]), &headers.XRequiredPointerMeta); err != nil {
 				return nil, err
 			}
 		}
@@ -811,15 +825,19 @@ type GetItems200ResponseHeaders struct {
 	XNullableMeta nullable.Nullable[struct {
 		Note *string `json:"note,omitempty"`
 	}]
-	XPointerMeta   *PointerJSONHeader
-	XRawText       *string
-	XRefJsonHeader *Cursor
-	XRefTextHeader *string
-	XRequiredMeta  Meta
-	XRequiredText  string
-	XSchemaCount   *int
-	XUnionMeta     *GetItems200ResponseHeadersXUnionMeta
-	XVendorMeta    *Meta
+	XPointerMeta          *PointerJSONHeader
+	XRawText              *string
+	XRefJsonHeader        *Cursor
+	XRefTextHeader        *string
+	XRequiredMeta         Meta
+	XRequiredNullableMeta nullable.Nullable[struct {
+		Note *string `json:"note,omitempty"`
+	}]
+	XRequiredPointerMeta PointerJSONHeader
+	XRequiredText        string
+	XSchemaCount         *int
+	XUnionMeta           *GetItems200ResponseHeadersXUnionMeta
+	XVendorMeta          *Meta
 }
 
 type GetItems200JSONResponse struct {
@@ -900,11 +918,27 @@ func (response GetItems200JSONResponse) VisitGetItemsResponse(w http.ResponseWri
 		w.Header().Set("X-Ref-Text-Header", *response.Headers.XRefTextHeader)
 	}
 	{
-		v, err := runtime.JSONMarshal(response.Headers.XRequiredMeta)
+		v, err := runtime.JSONMarshal(&response.Headers.XRequiredMeta)
 		if err != nil {
 			return fmt.Errorf("error marshaling response header X-Required-Meta: %w", err)
 		}
 		w.Header().Set("X-Required-Meta", string(v))
+	}
+	if response.Headers.XRequiredNullableMeta.IsSpecified() {
+		{
+			v, err := runtime.JSONMarshal(response.Headers.XRequiredNullableMeta)
+			if err != nil {
+				return fmt.Errorf("error marshaling response header X-Required-Nullable-Meta: %w", err)
+			}
+			w.Header().Set("X-Required-Nullable-Meta", string(v))
+		}
+	}
+	{
+		v, err := runtime.JSONMarshal(&response.Headers.XRequiredPointerMeta)
+		if err != nil {
+			return fmt.Errorf("error marshaling response header X-Required-Pointer-Meta: %w", err)
+		}
+		w.Header().Set("X-Required-Pointer-Meta", string(v))
 	}
 	w.Header().Set("X-Required-Text", response.Headers.XRequiredText)
 	if response.Headers.XSchemaCount != nil {

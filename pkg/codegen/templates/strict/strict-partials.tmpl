@@ -27,6 +27,9 @@ if response.Headers.{{.GoName}}.IsSpecified() {
 {{end -}}
 }
 {{else if .IsOptional -}}
+{{if and .IsJson .Required -}}
+{{template "strict.styleResponseHeader" (dict "Header" . "Setter" $setter "Value" (printf "response.Headers.%s" .GoName))}}
+{{else -}}
 if response.Headers.{{.GoName}} != nil {
 {{if .IsJson -}}
 {{template "strict.styleResponseHeader" (dict "Header" . "Setter" $setter "Value" (printf "response.Headers.%s" .GoName))}}
@@ -34,19 +37,25 @@ if response.Headers.{{.GoName}} != nil {
 {{template "strict.styleResponseHeader" (dict "Header" . "Setter" $setter "Value" (printf "*response.Headers.%s" .GoName))}}
 {{end -}}
 }
+{{end -}}
+{{else -}}
+{{if .IsJson -}}
+{{template "strict.styleResponseHeader" (dict "Header" . "Setter" $setter "Value" (printf "&response.Headers.%s" .GoName))}}
 {{else -}}
 {{template "strict.styleResponseHeader" (dict "Header" . "Setter" $setter "Value" (printf "response.Headers.%s" .GoName))}}
 {{end -}}
 {{end -}}
 {{end -}}
+{{end -}}
 
 {{/*
-"strict.styleResponseHeader" emits one guarded header write. .Header is a
+"strict.styleResponseHeader" emits one header write. .Header is a
 ResponseHeaderDefinition, .Setter the framework's setter expression, and .Value
 the Go expression holding the header value (dereferenced for styled and
-pass-through headers; kept as the non-nil *T or nullable.Nullable[T] for JSON
-headers so pointer-receiver MarshalJSON implementations and explicit nulls are
-preserved).
+pass-through headers; kept as *T—including nil for required nullable headers,
+which encodes as "null"—or &T for non-pointer value fields, or
+nullable.Nullable[T] for JSON headers so pointer-receiver MarshalJSON
+implementations and explicit nulls are preserved).
 */}}
 {{define "strict.styleResponseHeader" -}}
 {{- if .Header.IsPassThrough -}}

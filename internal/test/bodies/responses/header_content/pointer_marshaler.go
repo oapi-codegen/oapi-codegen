@@ -7,8 +7,8 @@ import (
 )
 
 // PointerJSONHeader implements json.Marshaler with a pointer receiver to verify
-// that optional JSON response headers pass the non-nil *T pointer (not *p) to
-// runtime.JSONMarshal.
+// that both optional (*T) and required (&T) JSON response headers pass a pointer
+// to runtime.JSONMarshal.
 type PointerJSONHeader struct {
 	Value string
 }

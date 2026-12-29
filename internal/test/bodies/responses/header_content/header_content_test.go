@@ -63,6 +63,9 @@ func TestStrictServerAndClientRoundTripContentHeaders(t *testing.T) {
 		resp.Headers.XNullableMeta.Set(struct {
 			Note *string `json:"note,omitempty"`
 		}{Note: &note})
+		resp.Headers.XRequiredNullableMeta.Set(struct {
+			Note *string `json:"note,omitempty"`
+		}{Note: &note})
 		resp.Headers.XVendorMeta = &Meta{Id: "v1"}
 		resp.Headers.XInlineMeta = &struct {
 			State GetItems200ResponseHeadersXInlineMetaState `json:"state"`
@@ -78,6 +81,7 @@ func TestStrictServerAndClientRoundTripContentHeaders(t *testing.T) {
 		resp.Headers.XRefJsonHeader = &Cursor{Next: "ref-cursor"}
 		resp.Headers.XRefTextHeader = &refText
 		resp.Headers.XPointerMeta = &PointerJSONHeader{Value: "hello"}
+		resp.Headers.XRequiredPointerMeta = PointerJSONHeader{Value: "req-hello"}
 		resp.Headers.XSchemaCount = &schemaCount
 		return resp, nil
 	})
@@ -94,6 +98,7 @@ func TestStrictServerAndClientRoundTripContentHeaders(t *testing.T) {
 	assert.JSONEq(t, `{"id":"m1","count":7}`, rsp.HTTPResponse.Header.Get("X-Meta"))
 	assert.JSONEq(t, `{"id":"req-1"}`, rsp.HTTPResponse.Header.Get("X-Required-Meta"))
 	assert.JSONEq(t, `{"note":"nullable-note"}`, rsp.HTTPResponse.Header.Get("X-Nullable-Meta"))
+	assert.JSONEq(t, `{"note":"nullable-note"}`, rsp.HTTPResponse.Header.Get("X-Required-Nullable-Meta"))
 	assert.JSONEq(t, `{"id":"v1"}`, rsp.HTTPResponse.Header.Get("X-Vendor-Meta"))
 	assert.JSONEq(t, `{"state":"active"}`, rsp.HTTPResponse.Header.Get("X-Inline-Meta"))
 	assert.JSONEq(t, `{"next":"page-2"}`, rsp.HTTPResponse.Header.Get("X-Union-Meta"))
@@ -104,6 +109,7 @@ func TestStrictServerAndClientRoundTripContentHeaders(t *testing.T) {
 	assert.JSONEq(t, `{"next":"ref-cursor"}`, rsp.HTTPResponse.Header.Get("X-Ref-Json-Header"))
 	assert.Equal(t, refText, rsp.HTTPResponse.Header.Get("X-Ref-Text-Header"))
 	assert.Equal(t, `"ptr:hello"`, rsp.HTTPResponse.Header.Get("X-Pointer-Meta"))
+	assert.Equal(t, `"ptr:req-hello"`, rsp.HTTPResponse.Header.Get("X-Required-Pointer-Meta"))
 	assert.Equal(t, "99", rsp.HTTPResponse.Header.Get("X-Schema-Count"))
 
 	// Verify parsed typed headers on the client.
@@ -119,6 +125,11 @@ func TestStrictServerAndClientRoundTripContentHeaders(t *testing.T) {
 	assert.False(t, h.XNullableMeta.IsNull())
 	require.NotNil(t, h.XNullableMeta.MustGet().Note)
 	assert.Equal(t, "nullable-note", *h.XNullableMeta.MustGet().Note)
+
+	require.True(t, h.XRequiredNullableMeta.IsSpecified())
+	assert.False(t, h.XRequiredNullableMeta.IsNull())
+	require.NotNil(t, h.XRequiredNullableMeta.MustGet().Note)
+	assert.Equal(t, "nullable-note", *h.XRequiredNullableMeta.MustGet().Note)
 
 	require.NotNil(t, h.XVendorMeta)
 	assert.Equal(t, "v1", h.XVendorMeta.Id)
@@ -151,6 +162,7 @@ func TestStrictServerAndClientRoundTripContentHeaders(t *testing.T) {
 
 	require.NotNil(t, h.XPointerMeta)
 	assert.Equal(t, "hello", h.XPointerMeta.Value)
+	assert.Equal(t, "req-hello", h.XRequiredPointerMeta.Value)
 
 	require.NotNil(t, h.XSchemaCount)
 	assert.Equal(t, 99, *h.XSchemaCount)
@@ -189,7 +201,9 @@ func TestStrictServerAndClientNullableJSONHeaderNullValue(t *testing.T) {
 		var resp GetItems200JSONResponse
 		resp.Headers.XRequiredMeta = Meta{Id: "req"}
 		resp.Headers.XRequiredText = "ok"
+		resp.Headers.XRequiredPointerMeta = PointerJSONHeader{Value: "null-case"}
 		resp.Headers.XNullableMeta.SetNull()
+		resp.Headers.XRequiredNullableMeta.SetNull()
 		return resp, nil
 	})
 
@@ -202,6 +216,10 @@ func TestStrictServerAndClientNullableJSONHeaderNullValue(t *testing.T) {
 	assert.Equal(t, "null", rsp.HTTPResponse.Header.Get("X-Nullable-Meta"))
 	assert.True(t, rsp.Headers200.XNullableMeta.IsSpecified())
 	assert.True(t, rsp.Headers200.XNullableMeta.IsNull())
+	assert.Equal(t, "null", rsp.HTTPResponse.Header.Get("X-Required-Nullable-Meta"))
+	assert.True(t, rsp.Headers200.XRequiredNullableMeta.IsSpecified())
+	assert.True(t, rsp.Headers200.XRequiredNullableMeta.IsNull())
+	assert.Equal(t, "null-case", rsp.Headers200.XRequiredPointerMeta.Value)
 }
 
 func TestAbsentContentHeadersLeaveZeroValues(t *testing.T) {
@@ -212,6 +230,7 @@ func TestAbsentContentHeadersLeaveZeroValues(t *testing.T) {
 	assert.Nil(t, rsp.Headers200.XMeta)
 	assert.Equal(t, Meta{}, rsp.Headers200.XRequiredMeta)
 	assert.False(t, rsp.Headers200.XNullableMeta.IsSpecified())
+	assert.False(t, rsp.Headers200.XRequiredNullableMeta.IsSpecified())
 	assert.Nil(t, rsp.Headers200.XVendorMeta)
 	assert.Nil(t, rsp.Headers200.XInlineMeta)
 	assert.Nil(t, rsp.Headers200.XUnionMeta)
@@ -222,6 +241,7 @@ func TestAbsentContentHeadersLeaveZeroValues(t *testing.T) {
 	assert.Nil(t, rsp.Headers200.XRefJsonHeader)
 	assert.Nil(t, rsp.Headers200.XRefTextHeader)
 	assert.Nil(t, rsp.Headers200.XPointerMeta)
+	assert.Equal(t, PointerJSONHeader{}, rsp.Headers200.XRequiredPointerMeta)
 	assert.Nil(t, rsp.Headers200.XSchemaCount)
 }
 

@@ -2351,6 +2351,16 @@ paths:
                 application/vnd.api+json:
                   schema:
                     $ref: '#/components/schemas/Meta'
+            X-Required-Nullable-Json:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    nullable: true
+                    properties:
+                      id:
+                        type: string
             X-Plain:
               content:
                 text/plain:
@@ -2426,10 +2436,14 @@ components:
 			assert.Contains(t, code, `runtime.BindStyledParameterWithOptions("simple", "X-Styled"`)
 
 			// Strict server serializes via runtime.JSONMarshal for JSON headers (passing
-			// the non-nil *T pointer directly for optional headers so pointer-receiver
-			// MarshalJSON implementations work) and direct setter for pass-through.
+			// the *T pointer directly for pointer fields—unguarded for required nullable
+			// headers so nil encodes as "null"—and &field for non-pointer required fields
+			// so pointer-receiver MarshalJSON implementations work) and direct setter for
+			// pass-through.
 			assert.Contains(t, code, `runtime.JSONMarshal(response.Headers.XJson)`)
-			assert.Contains(t, code, `runtime.JSONMarshal(response.Headers.XVendorJson)`)
+			assert.Contains(t, code, `runtime.JSONMarshal(&response.Headers.XVendorJson)`)
+			assert.Contains(t, code, `runtime.JSONMarshal(response.Headers.XRequiredNullableJson)`)
+			assert.NotContains(t, code, `if response.Headers.XRequiredNullableJson != nil`)
 			assert.Contains(t, code, b.setter+`("X-Plain", *response.Headers.XPlain)`)
 			assert.Contains(t, code, b.setter+`("X-Binary", response.Headers.XBinary)`)
 			assert.Contains(t, code, b.setter+`("X-Multi", *response.Headers.XMulti)`)
@@ -2513,6 +2527,7 @@ paths:
 		assert.Contains(t, code, "XMeta *struct {")
 		assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(values[0]), &headers.XMeta)`)
 		assert.Contains(t, code, `runtime.JSONMarshal(response.Headers.XMeta)`)
+		assert.NotContains(t, code, `if response.Headers.XMeta != nil`)
 	})
 
 	t.Run("nullable-type", func(t *testing.T) {
@@ -2619,6 +2634,42 @@ paths:
 		require.NoError(t, err)
 		assert.Contains(t, code, "type GetItems204ResponseHeadersXMeta struct {")
 		assertField(t, code, "XMeta", "*GetItems204ResponseHeadersXMeta")
+	})
+
+	t.Run("required nullable with x-go-type-skip-optional-pointer", func(t *testing.T) {
+		const spec = `openapi: 3.0.3
+info: {title: skip-opt-ptr-header, version: "1.0.0"}
+paths:
+  /items:
+    get:
+      operationId: getItems
+      responses:
+        '204':
+          description: ok
+          headers:
+            X-Skip-Ptr:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    nullable: true
+                    x-go-type-skip-optional-pointer: true
+                    properties:
+                      id:
+                        type: string
+`
+		code, err := generateSpecErr(spec, func(c *Configuration) {
+			c.Generate.Models = true
+			c.Generate.Client = true
+			c.Generate.StdHTTPServer = true
+			c.Generate.Strict = true
+		})
+		require.NoError(t, err)
+		assert.Contains(t, code, "XSkipPtr struct {")
+		assert.NotContains(t, code, "if response.Headers.XSkipPtr != nil")
+		assert.Contains(t, code, `runtime.JSONMarshal(&response.Headers.XSkipPtr)`)
+		assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(values[0]), &headers.XSkipPtr)`)
 	})
 
 	t.Run("x-go-type-name in shared response header declared once", func(t *testing.T) {
