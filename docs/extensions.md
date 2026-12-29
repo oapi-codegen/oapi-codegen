@@ -301,6 +301,12 @@ type ClientRenamedByExtension struct {
 
 You can see this in more detail in [the example code](../examples/extensions/xgotypename/).
 
+### One name in several places
+
+A schema with `x-go-type-name` can be reached from several places: it may be nested in a shared response, request body or parameter that several operations use, or be written out in more than one operation. Wherever the schemas are the same, the name stands for one type, which is declared once.
+
+If two schemas that differ carry the same `x-go-type-name`, generation fails with a `duplicate typename` error, and one of them needs another name.
+
 ## `x-omitempty`
 
 Force the presence of the JSON tag `omitempty` on a field.

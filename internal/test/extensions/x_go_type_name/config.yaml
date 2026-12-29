@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../../../configuration-schema.json
+package: xgotypename
+output: x_go_type_name.gen.go
+# The model pass is what declares the types. The client and the strict server
+# are there because each refers to them, and compiles only if each is declared
+# once.
+generate:
+  models: true
+  client: true
+  std-http-server: true
+  strict-server: true

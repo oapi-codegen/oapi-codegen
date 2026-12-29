@@ -22,6 +22,60 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for ListSubmissions400FormdataResponseBodyCause.
+const (
+	ListSubmissions400FormdataResponseBodyCauseExpired ListSubmissions400FormdataResponseBodyCause = "expired"
+	ListSubmissions400FormdataResponseBodyCauseRevoked ListSubmissions400FormdataResponseBodyCause = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the ListSubmissions400FormdataResponseBodyCause enum.
+func (e ListSubmissions400FormdataResponseBodyCause) Valid() bool {
+	switch e {
+	case ListSubmissions400FormdataResponseBodyCauseExpired:
+		return true
+	case ListSubmissions400FormdataResponseBodyCauseRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListSubmissions406TextResponseBodyLevel.
+const (
+	Fatal   ListSubmissions406TextResponseBodyLevel = "fatal"
+	Warning ListSubmissions406TextResponseBodyLevel = "warning"
+)
+
+// Valid indicates whether the value is a known member of the ListSubmissions406TextResponseBodyLevel enum.
+func (e ListSubmissions406TextResponseBodyLevel) Valid() bool {
+	switch e {
+	case Fatal:
+		return true
+	case Warning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateSubmission400FormdataResponseBodyCause.
+const (
+	CreateSubmission400FormdataResponseBodyCauseExpired CreateSubmission400FormdataResponseBodyCause = "expired"
+	CreateSubmission400FormdataResponseBodyCauseRevoked CreateSubmission400FormdataResponseBodyCause = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the CreateSubmission400FormdataResponseBodyCause enum.
+func (e CreateSubmission400FormdataResponseBodyCause) Valid() bool {
+	switch e {
+	case CreateSubmission400FormdataResponseBodyCauseExpired:
+		return true
+	case CreateSubmission400FormdataResponseBodyCauseRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListThings422ApplicationHalPlusJSONResponseBodyField.
 const (
 	ListThings422ApplicationHalPlusJSONResponseBodyFieldName ListThings422ApplicationHalPlusJSONResponseBodyField = "name"
@@ -148,6 +202,100 @@ func (e ThingCreated400XMLResponseBodyProblem) Valid() bool {
 	}
 }
 
+// GetRoots202ApplicationHalPlusJSONResponseBody0 defines model for GetRoots202ApplicationHalPlusJSONResponseBody.0.
+type GetRoots202ApplicationHalPlusJSONResponseBody0 struct {
+	Href *string `json:"href,omitempty"`
+}
+
+// GetRoots202ApplicationHalPlusJSONResponseBody1 defines model for GetRoots202ApplicationHalPlusJSONResponseBody.1.
+type GetRoots202ApplicationHalPlusJSONResponseBody1 struct {
+	Templated *bool `json:"templated,omitempty"`
+}
+
+// GetRoots202ApplicationHalPlusJSONResponseBody defines the 202 response body for GetRoots for application/hal+json ContentType.
+type GetRoots202ApplicationHalPlusJSONResponseBody struct {
+	union json.RawMessage
+}
+
+// GetRoots200XMLResponseBody0 defines model for GetRoots200XMLResponseBody.0.
+type GetRoots200XMLResponseBody0 struct {
+	Label *string `json:"label,omitempty"`
+}
+
+// GetRoots200XMLResponseBody1 defines model for GetRoots200XMLResponseBody.1.
+type GetRoots200XMLResponseBody1 struct {
+	Count *int `json:"count,omitempty"`
+}
+
+// GetRoots200XMLResponseBody defines model for GetRoots200XMLResponseBody.
+type GetRoots200XMLResponseBody struct {
+	union json.RawMessage
+}
+
+// GetRoots201YAMLResponseBody defines model for GetRoots201YAMLResponseBody.
+type GetRoots201YAMLResponseBody struct {
+	Id                   *string        `json:"id,omitempty"`
+	AdditionalProperties map[string]int `json:"-"`
+}
+
+// GetRoots202HALJSONResponseBody0 defines model for GetRoots202HALJSONResponseBody.0.
+type GetRoots202HALJSONResponseBody0 struct {
+	Href *string `json:"href,omitempty"`
+}
+
+// GetRoots202HALJSONResponseBody1 defines model for GetRoots202HALJSONResponseBody.1.
+type GetRoots202HALJSONResponseBody1 struct {
+	Templated *bool `json:"templated,omitempty"`
+}
+
+// GetRoots202HALJSONResponseBody defines model for GetRoots202HALJSONResponseBody.
+type GetRoots202HALJSONResponseBody struct {
+	union json.RawMessage
+}
+
+// ListSubmissions400FormdataResponseBodyCause defines model for ListSubmissions400FormdataResponseBody.Cause.
+type ListSubmissions400FormdataResponseBodyCause string
+
+// ListSubmissions400FormdataResponseBodyHint0 defines model for ListSubmissions400FormdataResponseBody.Hint.0.
+type ListSubmissions400FormdataResponseBodyHint0 = string
+
+// ListSubmissions400FormdataResponseBodyHint1 defines model for ListSubmissions400FormdataResponseBody.Hint.1.
+type ListSubmissions400FormdataResponseBodyHint1 = int
+
+// ListSubmissions400FormdataResponseBody_Hint defines model for ListSubmissions400FormdataResponseBody.Hint.
+type ListSubmissions400FormdataResponseBody_Hint struct {
+	union json.RawMessage
+}
+
+// ListSubmissions400FormdataResponseBody_Limits defines model for ListSubmissions400FormdataResponseBody.Limits.
+type ListSubmissions400FormdataResponseBody_Limits struct {
+	Unit                 *string        `json:"unit,omitempty"`
+	AdditionalProperties map[string]int `json:"-"`
+}
+
+// ListSubmissions406TextResponseBodyLevel defines model for ListSubmissions406TextResponseBody.Level.
+type ListSubmissions406TextResponseBodyLevel string
+
+// CreateSubmission400FormdataResponseBodyCause defines model for CreateSubmission400FormdataResponseBody.Cause.
+type CreateSubmission400FormdataResponseBodyCause string
+
+// CreateSubmission400FormdataResponseBodyHint0 defines model for CreateSubmission400FormdataResponseBody.Hint.0.
+type CreateSubmission400FormdataResponseBodyHint0 = string
+
+// CreateSubmission400FormdataResponseBodyHint1 defines model for CreateSubmission400FormdataResponseBody.Hint.1.
+type CreateSubmission400FormdataResponseBodyHint1 = int
+
+// CreateSubmission400FormdataResponseBody_Hint defines model for CreateSubmission400FormdataResponseBody.Hint.
+type CreateSubmission400FormdataResponseBody_Hint struct {
+	union json.RawMessage
+}
+
+// CreateSubmission400FormdataResponseBody_Limits defines model for CreateSubmission400FormdataResponseBody.Limits.
+type CreateSubmission400FormdataResponseBody_Limits struct {
+	Unit                 *string        `json:"unit,omitempty"`
+	AdditionalProperties map[string]int `json:"-"`
+}
+
 // ListThings422ApplicationHalPlusJSONResponseBodyField defines model for ListThings422ApplicationHalPlusJSONResponseBody.Field.
 type ListThings422ApplicationHalPlusJSONResponseBodyField string
 
@@ -189,6 +337,210 @@ type ListThings500XMLResponseBodySeverity string
 
 // ThingCreated400XMLResponseBodyProblem defines model for ThingCreated400XMLResponseBody.Problem.
 type ThingCreated400XMLResponseBodyProblem string
+
+// Getter for additional properties for GetRoots201YAMLResponseBody. Returns the specified
+// element and whether it was found
+func (a GetRoots201YAMLResponseBody) Get(fieldName string) (value int, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for GetRoots201YAMLResponseBody
+func (a *GetRoots201YAMLResponseBody) Set(fieldName string, value int) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]int)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for GetRoots201YAMLResponseBody to handle AdditionalProperties
+func (a *GetRoots201YAMLResponseBody) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["id"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Id)
+		if err != nil {
+			return fmt.Errorf("error reading 'id': %w", err)
+		}
+		delete(object, "id")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]int)
+		for fieldName, fieldBuf := range object {
+			var fieldVal int
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for GetRoots201YAMLResponseBody to handle AdditionalProperties
+func (a GetRoots201YAMLResponseBody) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Id != nil {
+		object["id"], err = runtime.JSONMarshal(a.Id)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'id': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for ListSubmissions400FormdataResponseBody_Limits. Returns the specified
+// element and whether it was found
+func (a ListSubmissions400FormdataResponseBody_Limits) Get(fieldName string) (value int, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ListSubmissions400FormdataResponseBody_Limits
+func (a *ListSubmissions400FormdataResponseBody_Limits) Set(fieldName string, value int) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]int)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ListSubmissions400FormdataResponseBody_Limits to handle AdditionalProperties
+func (a *ListSubmissions400FormdataResponseBody_Limits) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["unit"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Unit)
+		if err != nil {
+			return fmt.Errorf("error reading 'unit': %w", err)
+		}
+		delete(object, "unit")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]int)
+		for fieldName, fieldBuf := range object {
+			var fieldVal int
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ListSubmissions400FormdataResponseBody_Limits to handle AdditionalProperties
+func (a ListSubmissions400FormdataResponseBody_Limits) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Unit != nil {
+		object["unit"], err = runtime.JSONMarshal(a.Unit)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'unit': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for CreateSubmission400FormdataResponseBody_Limits. Returns the specified
+// element and whether it was found
+func (a CreateSubmission400FormdataResponseBody_Limits) Get(fieldName string) (value int, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for CreateSubmission400FormdataResponseBody_Limits
+func (a *CreateSubmission400FormdataResponseBody_Limits) Set(fieldName string, value int) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]int)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for CreateSubmission400FormdataResponseBody_Limits to handle AdditionalProperties
+func (a *CreateSubmission400FormdataResponseBody_Limits) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["unit"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Unit)
+		if err != nil {
+			return fmt.Errorf("error reading 'unit': %w", err)
+		}
+		delete(object, "unit")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]int)
+		for fieldName, fieldBuf := range object {
+			var fieldVal int
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for CreateSubmission400FormdataResponseBody_Limits to handle AdditionalProperties
+func (a CreateSubmission400FormdataResponseBody_Limits) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Unit != nil {
+		object["unit"], err = runtime.JSONMarshal(a.Unit)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'unit': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
 
 // Getter for additional properties for ListThings409YAMLResponseBody_Extra. Returns the specified
 // element and whether it was found
@@ -256,6 +608,372 @@ func (a ListThings409YAMLResponseBody_Extra) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return runtime.JSONMarshal(object)
+}
+
+// AsGetRoots202ApplicationHalPlusJSONResponseBody0 returns the union data inside the GetRoots202ApplicationHalPlusJSONResponseBody as a GetRoots202ApplicationHalPlusJSONResponseBody0
+func (t GetRoots202ApplicationHalPlusJSONResponseBody) AsGetRoots202ApplicationHalPlusJSONResponseBody0() (GetRoots202ApplicationHalPlusJSONResponseBody0, error) {
+	var body GetRoots202ApplicationHalPlusJSONResponseBody0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromGetRoots202ApplicationHalPlusJSONResponseBody0 overwrites any union data inside the GetRoots202ApplicationHalPlusJSONResponseBody as the provided GetRoots202ApplicationHalPlusJSONResponseBody0
+func (t *GetRoots202ApplicationHalPlusJSONResponseBody) FromGetRoots202ApplicationHalPlusJSONResponseBody0(v GetRoots202ApplicationHalPlusJSONResponseBody0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeGetRoots202ApplicationHalPlusJSONResponseBody0 performs a merge with any union data inside the GetRoots202ApplicationHalPlusJSONResponseBody, using the provided GetRoots202ApplicationHalPlusJSONResponseBody0
+func (t *GetRoots202ApplicationHalPlusJSONResponseBody) MergeGetRoots202ApplicationHalPlusJSONResponseBody0(v GetRoots202ApplicationHalPlusJSONResponseBody0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsGetRoots202ApplicationHalPlusJSONResponseBody1 returns the union data inside the GetRoots202ApplicationHalPlusJSONResponseBody as a GetRoots202ApplicationHalPlusJSONResponseBody1
+func (t GetRoots202ApplicationHalPlusJSONResponseBody) AsGetRoots202ApplicationHalPlusJSONResponseBody1() (GetRoots202ApplicationHalPlusJSONResponseBody1, error) {
+	var body GetRoots202ApplicationHalPlusJSONResponseBody1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromGetRoots202ApplicationHalPlusJSONResponseBody1 overwrites any union data inside the GetRoots202ApplicationHalPlusJSONResponseBody as the provided GetRoots202ApplicationHalPlusJSONResponseBody1
+func (t *GetRoots202ApplicationHalPlusJSONResponseBody) FromGetRoots202ApplicationHalPlusJSONResponseBody1(v GetRoots202ApplicationHalPlusJSONResponseBody1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeGetRoots202ApplicationHalPlusJSONResponseBody1 performs a merge with any union data inside the GetRoots202ApplicationHalPlusJSONResponseBody, using the provided GetRoots202ApplicationHalPlusJSONResponseBody1
+func (t *GetRoots202ApplicationHalPlusJSONResponseBody) MergeGetRoots202ApplicationHalPlusJSONResponseBody1(v GetRoots202ApplicationHalPlusJSONResponseBody1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t GetRoots202ApplicationHalPlusJSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *GetRoots202ApplicationHalPlusJSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsGetRoots200XMLResponseBody0 returns the union data inside the GetRoots200XMLResponseBody as a GetRoots200XMLResponseBody0
+func (t GetRoots200XMLResponseBody) AsGetRoots200XMLResponseBody0() (GetRoots200XMLResponseBody0, error) {
+	var body GetRoots200XMLResponseBody0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromGetRoots200XMLResponseBody0 overwrites any union data inside the GetRoots200XMLResponseBody as the provided GetRoots200XMLResponseBody0
+func (t *GetRoots200XMLResponseBody) FromGetRoots200XMLResponseBody0(v GetRoots200XMLResponseBody0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeGetRoots200XMLResponseBody0 performs a merge with any union data inside the GetRoots200XMLResponseBody, using the provided GetRoots200XMLResponseBody0
+func (t *GetRoots200XMLResponseBody) MergeGetRoots200XMLResponseBody0(v GetRoots200XMLResponseBody0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsGetRoots200XMLResponseBody1 returns the union data inside the GetRoots200XMLResponseBody as a GetRoots200XMLResponseBody1
+func (t GetRoots200XMLResponseBody) AsGetRoots200XMLResponseBody1() (GetRoots200XMLResponseBody1, error) {
+	var body GetRoots200XMLResponseBody1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromGetRoots200XMLResponseBody1 overwrites any union data inside the GetRoots200XMLResponseBody as the provided GetRoots200XMLResponseBody1
+func (t *GetRoots200XMLResponseBody) FromGetRoots200XMLResponseBody1(v GetRoots200XMLResponseBody1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeGetRoots200XMLResponseBody1 performs a merge with any union data inside the GetRoots200XMLResponseBody, using the provided GetRoots200XMLResponseBody1
+func (t *GetRoots200XMLResponseBody) MergeGetRoots200XMLResponseBody1(v GetRoots200XMLResponseBody1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t GetRoots200XMLResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *GetRoots200XMLResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsGetRoots202HALJSONResponseBody0 returns the union data inside the GetRoots202HALJSONResponseBody as a GetRoots202HALJSONResponseBody0
+func (t GetRoots202HALJSONResponseBody) AsGetRoots202HALJSONResponseBody0() (GetRoots202HALJSONResponseBody0, error) {
+	var body GetRoots202HALJSONResponseBody0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromGetRoots202HALJSONResponseBody0 overwrites any union data inside the GetRoots202HALJSONResponseBody as the provided GetRoots202HALJSONResponseBody0
+func (t *GetRoots202HALJSONResponseBody) FromGetRoots202HALJSONResponseBody0(v GetRoots202HALJSONResponseBody0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeGetRoots202HALJSONResponseBody0 performs a merge with any union data inside the GetRoots202HALJSONResponseBody, using the provided GetRoots202HALJSONResponseBody0
+func (t *GetRoots202HALJSONResponseBody) MergeGetRoots202HALJSONResponseBody0(v GetRoots202HALJSONResponseBody0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsGetRoots202HALJSONResponseBody1 returns the union data inside the GetRoots202HALJSONResponseBody as a GetRoots202HALJSONResponseBody1
+func (t GetRoots202HALJSONResponseBody) AsGetRoots202HALJSONResponseBody1() (GetRoots202HALJSONResponseBody1, error) {
+	var body GetRoots202HALJSONResponseBody1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromGetRoots202HALJSONResponseBody1 overwrites any union data inside the GetRoots202HALJSONResponseBody as the provided GetRoots202HALJSONResponseBody1
+func (t *GetRoots202HALJSONResponseBody) FromGetRoots202HALJSONResponseBody1(v GetRoots202HALJSONResponseBody1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeGetRoots202HALJSONResponseBody1 performs a merge with any union data inside the GetRoots202HALJSONResponseBody, using the provided GetRoots202HALJSONResponseBody1
+func (t *GetRoots202HALJSONResponseBody) MergeGetRoots202HALJSONResponseBody1(v GetRoots202HALJSONResponseBody1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t GetRoots202HALJSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *GetRoots202HALJSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsListSubmissions400FormdataResponseBodyHint0 returns the union data inside the ListSubmissions400FormdataResponseBody_Hint as a ListSubmissions400FormdataResponseBodyHint0
+func (t ListSubmissions400FormdataResponseBody_Hint) AsListSubmissions400FormdataResponseBodyHint0() (ListSubmissions400FormdataResponseBodyHint0, error) {
+	var body ListSubmissions400FormdataResponseBodyHint0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromListSubmissions400FormdataResponseBodyHint0 overwrites any union data inside the ListSubmissions400FormdataResponseBody_Hint as the provided ListSubmissions400FormdataResponseBodyHint0
+func (t *ListSubmissions400FormdataResponseBody_Hint) FromListSubmissions400FormdataResponseBodyHint0(v ListSubmissions400FormdataResponseBodyHint0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeListSubmissions400FormdataResponseBodyHint0 performs a merge with any union data inside the ListSubmissions400FormdataResponseBody_Hint, using the provided ListSubmissions400FormdataResponseBodyHint0
+func (t *ListSubmissions400FormdataResponseBody_Hint) MergeListSubmissions400FormdataResponseBodyHint0(v ListSubmissions400FormdataResponseBodyHint0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsListSubmissions400FormdataResponseBodyHint1 returns the union data inside the ListSubmissions400FormdataResponseBody_Hint as a ListSubmissions400FormdataResponseBodyHint1
+func (t ListSubmissions400FormdataResponseBody_Hint) AsListSubmissions400FormdataResponseBodyHint1() (ListSubmissions400FormdataResponseBodyHint1, error) {
+	var body ListSubmissions400FormdataResponseBodyHint1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromListSubmissions400FormdataResponseBodyHint1 overwrites any union data inside the ListSubmissions400FormdataResponseBody_Hint as the provided ListSubmissions400FormdataResponseBodyHint1
+func (t *ListSubmissions400FormdataResponseBody_Hint) FromListSubmissions400FormdataResponseBodyHint1(v ListSubmissions400FormdataResponseBodyHint1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeListSubmissions400FormdataResponseBodyHint1 performs a merge with any union data inside the ListSubmissions400FormdataResponseBody_Hint, using the provided ListSubmissions400FormdataResponseBodyHint1
+func (t *ListSubmissions400FormdataResponseBody_Hint) MergeListSubmissions400FormdataResponseBodyHint1(v ListSubmissions400FormdataResponseBodyHint1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// UnmarshalText sets the union from the text of a path, query, header or cookie
+// parameter, which carries no JSON type.
+// Text that is exactly a JSON integer, with nothing around it, is taken as one; anything else is a string.
+func (t *ListSubmissions400FormdataResponseBody_Hint) UnmarshalText(text []byte) error {
+	var value any
+	decoder := json.NewDecoder(bytes.NewReader(text))
+	decoder.UseNumber()
+	if len(bytes.TrimSpace(text)) == len(text) && json.Valid(text) && decoder.Decode(&value) == nil {
+		if number, ok := value.(json.Number); ok {
+			if _, err := number.Int64(); err == nil {
+				t.union = json.RawMessage(number.String())
+				return nil
+			}
+		}
+	}
+	b, err := runtime.JSONMarshal(string(text))
+	if err != nil {
+		return err
+	}
+	t.union = b
+	return nil
+}
+
+// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
+func (t *ListSubmissions400FormdataResponseBody_Hint) Bind(src string) error {
+	return t.UnmarshalText([]byte(src))
+}
+
+func (t ListSubmissions400FormdataResponseBody_Hint) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ListSubmissions400FormdataResponseBody_Hint) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsCreateSubmission400FormdataResponseBodyHint0 returns the union data inside the CreateSubmission400FormdataResponseBody_Hint as a CreateSubmission400FormdataResponseBodyHint0
+func (t CreateSubmission400FormdataResponseBody_Hint) AsCreateSubmission400FormdataResponseBodyHint0() (CreateSubmission400FormdataResponseBodyHint0, error) {
+	var body CreateSubmission400FormdataResponseBodyHint0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCreateSubmission400FormdataResponseBodyHint0 overwrites any union data inside the CreateSubmission400FormdataResponseBody_Hint as the provided CreateSubmission400FormdataResponseBodyHint0
+func (t *CreateSubmission400FormdataResponseBody_Hint) FromCreateSubmission400FormdataResponseBodyHint0(v CreateSubmission400FormdataResponseBodyHint0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCreateSubmission400FormdataResponseBodyHint0 performs a merge with any union data inside the CreateSubmission400FormdataResponseBody_Hint, using the provided CreateSubmission400FormdataResponseBodyHint0
+func (t *CreateSubmission400FormdataResponseBody_Hint) MergeCreateSubmission400FormdataResponseBodyHint0(v CreateSubmission400FormdataResponseBodyHint0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsCreateSubmission400FormdataResponseBodyHint1 returns the union data inside the CreateSubmission400FormdataResponseBody_Hint as a CreateSubmission400FormdataResponseBodyHint1
+func (t CreateSubmission400FormdataResponseBody_Hint) AsCreateSubmission400FormdataResponseBodyHint1() (CreateSubmission400FormdataResponseBodyHint1, error) {
+	var body CreateSubmission400FormdataResponseBodyHint1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCreateSubmission400FormdataResponseBodyHint1 overwrites any union data inside the CreateSubmission400FormdataResponseBody_Hint as the provided CreateSubmission400FormdataResponseBodyHint1
+func (t *CreateSubmission400FormdataResponseBody_Hint) FromCreateSubmission400FormdataResponseBodyHint1(v CreateSubmission400FormdataResponseBodyHint1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeCreateSubmission400FormdataResponseBodyHint1 performs a merge with any union data inside the CreateSubmission400FormdataResponseBody_Hint, using the provided CreateSubmission400FormdataResponseBodyHint1
+func (t *CreateSubmission400FormdataResponseBody_Hint) MergeCreateSubmission400FormdataResponseBodyHint1(v CreateSubmission400FormdataResponseBodyHint1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// UnmarshalText sets the union from the text of a path, query, header or cookie
+// parameter, which carries no JSON type.
+// Text that is exactly a JSON integer, with nothing around it, is taken as one; anything else is a string.
+func (t *CreateSubmission400FormdataResponseBody_Hint) UnmarshalText(text []byte) error {
+	var value any
+	decoder := json.NewDecoder(bytes.NewReader(text))
+	decoder.UseNumber()
+	if len(bytes.TrimSpace(text)) == len(text) && json.Valid(text) && decoder.Decode(&value) == nil {
+		if number, ok := value.(json.Number); ok {
+			if _, err := number.Int64(); err == nil {
+				t.union = json.RawMessage(number.String())
+				return nil
+			}
+		}
+	}
+	b, err := runtime.JSONMarshal(string(text))
+	if err != nil {
+		return err
+	}
+	t.union = b
+	return nil
+}
+
+// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
+func (t *CreateSubmission400FormdataResponseBody_Hint) Bind(src string) error {
+	return t.UnmarshalText([]byte(src))
+}
+
+func (t CreateSubmission400FormdataResponseBody_Hint) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *CreateSubmission400FormdataResponseBody_Hint) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
 }
 
 // AsListThings409YAMLResponseBodyDetail0 returns the union data inside the ListThings409YAMLResponseBody_Detail as a ListThings409YAMLResponseBodyDetail0
@@ -394,11 +1112,59 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// GetRoots performs a GET /roots (the `GetRoots` operationId) request.
+	GetRoots(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListSubmissions performs a GET /submissions (the `ListSubmissions` operationId) request.
+	ListSubmissions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateSubmission performs a POST /submissions (the `CreateSubmission` operationId) request.
+	CreateSubmission(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListThings performs a GET /things (the `ListThings` operationId) request.
 	ListThings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateThing performs a POST /things (the `CreateThing` operationId) request.
 	CreateThing(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// GetRoots performs a GET /roots (the `GetRoots` operationId) request.
+func (c *Client) GetRoots(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRootsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListSubmissions performs a GET /submissions (the `ListSubmissions` operationId) request.
+func (c *Client) ListSubmissions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListSubmissionsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateSubmission performs a POST /submissions (the `CreateSubmission` operationId) request.
+func (c *Client) CreateSubmission(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateSubmissionRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // ListThings performs a GET /things (the `ListThings` operationId) request.
@@ -425,6 +1191,87 @@ func (c *Client) CreateThing(ctx context.Context, reqEditors ...RequestEditorFn)
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewGetRootsRequest constructs an http.Request for the GetRoots method
+func NewGetRootsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/roots"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListSubmissionsRequest constructs an http.Request for the ListSubmissions method
+func NewListSubmissionsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/submissions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateSubmissionRequest constructs an http.Request for the CreateSubmission method
+func NewCreateSubmissionRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/submissions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewListThingsRequest constructs an http.Request for the ListThings method
@@ -525,6 +1372,21 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// GetRootsWithResponse performs a GET /roots (the `GetRoots` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetRootsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRootsResponse, error)
+
+	// ListSubmissionsWithResponse performs a GET /submissions (the `ListSubmissions` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListSubmissionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSubmissionsResponse, error)
+
+	// CreateSubmissionWithResponse performs a POST /submissions (the `CreateSubmission` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	CreateSubmissionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CreateSubmissionResponse, error)
+
 	// ListThingsWithResponse performs a GET /things (the `ListThings` operationId) request.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -534,6 +1396,129 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	CreateThingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CreateThingResponse, error)
+}
+
+type GetRootsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// XML200 the response for an HTTP 200 `application/xml` response
+	XML200 *GetRoots200XMLResponseBody
+	// YAML201 the response for an HTTP 201 `application/yaml` response
+	YAML201 *GetRoots201YAMLResponseBody
+	// HALJSON202 the response for an HTTP 202 `application/hal+json` response
+	HALJSON202 *GetRoots202HALJSONResponseBody
+}
+
+// GetXML200 returns the response for an HTTP 200 `application/xml` response
+func (r GetRootsResponse) GetXML200() *GetRoots200XMLResponseBody {
+	return r.XML200
+}
+
+// GetYAML201 returns the response for an HTTP 201 `application/yaml` response
+func (r GetRootsResponse) GetYAML201() *GetRoots201YAMLResponseBody {
+	return r.YAML201
+}
+
+// GetHALJSON202 returns the response for an HTTP 202 `application/hal+json` response
+func (r GetRootsResponse) GetHALJSON202() *GetRoots202HALJSONResponseBody {
+	return r.HALJSON202
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRootsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRootsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRootsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRootsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListSubmissionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r ListSubmissionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListSubmissionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListSubmissionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListSubmissionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateSubmissionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateSubmissionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateSubmissionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateSubmissionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateSubmissionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type ListThingsResponse struct {
@@ -665,6 +1650,39 @@ func (r CreateThingResponse) ContentType() string {
 	return ""
 }
 
+// GetRootsWithResponse performs a GET /roots (the `GetRoots` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetRootsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRootsResponse, error) {
+	rsp, err := c.GetRoots(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRootsResponse(rsp)
+}
+
+// ListSubmissionsWithResponse performs a GET /submissions (the `ListSubmissions` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListSubmissionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSubmissionsResponse, error) {
+	rsp, err := c.ListSubmissions(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListSubmissionsResponse(rsp)
+}
+
+// CreateSubmissionWithResponse performs a POST /submissions (the `CreateSubmission` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) CreateSubmissionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CreateSubmissionResponse, error) {
+	rsp, err := c.CreateSubmission(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateSubmissionResponse(rsp)
+}
+
 // ListThingsWithResponse performs a GET /things (the `ListThings` operationId) request.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -685,6 +1703,78 @@ func (c *ClientWithResponses) CreateThingWithResponse(ctx context.Context, reqEd
 		return nil, err
 	}
 	return ParseCreateThingResponse(rsp)
+}
+
+// ParseGetRootsResponse parses an HTTP response from a GetRootsWithResponse call
+func ParseGetRootsResponse(rsp *http.Response) (*GetRootsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRootsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "xml") && rsp.StatusCode == 200:
+		var dest GetRoots200XMLResponseBody
+		if err := xml.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.XML200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "yaml") && rsp.StatusCode == 201:
+		var dest GetRoots201YAMLResponseBody
+		if err := yaml.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.YAML201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest GetRoots202HALJSONResponseBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.HALJSON202 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListSubmissionsResponse parses an HTTP response from a ListSubmissionsWithResponse call
+func ParseListSubmissionsResponse(rsp *http.Response) (*ListSubmissionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListSubmissionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseCreateSubmissionResponse parses an HTTP response from a CreateSubmissionWithResponse call
+func ParseCreateSubmissionResponse(rsp *http.Response) (*CreateSubmissionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateSubmissionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
 }
 
 // ParseListThingsResponse parses an HTTP response from a ListThingsWithResponse call
@@ -874,6 +1964,15 @@ func NewThingCreatedCallbackRequest(targetURL string) (*http.Request, error) {
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
+	// (GET /roots)
+	GetRoots(w http.ResponseWriter, r *http.Request)
+
+	// (GET /submissions)
+	ListSubmissions(w http.ResponseWriter, r *http.Request)
+
+	// (POST /submissions)
+	CreateSubmission(w http.ResponseWriter, r *http.Request)
+
 	// (GET /things)
 	ListThings(w http.ResponseWriter, r *http.Request)
 
@@ -889,6 +1988,48 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetRoots operation middleware
+func (siw *ServerInterfaceWrapper) GetRoots(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRoots(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSubmissions operation middleware
+func (siw *ServerInterfaceWrapper) ListSubmissions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSubmissions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSubmission operation middleware
+func (siw *ServerInterfaceWrapper) CreateSubmission(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSubmission(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListThings operation middleware
 func (siw *ServerInterfaceWrapper) ListThings(w http.ResponseWriter, r *http.Request) {
@@ -1040,6 +2181,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/things", wrapper.ListThings)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/things", wrapper.CreateThing)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/roots", wrapper.GetRoots)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/submissions", wrapper.ListSubmissions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/submissions", wrapper.CreateSubmission)
 
 	return m
 }
@@ -1079,10 +2223,427 @@ func ThingCreatedCallbackHandler(si CallbackReceiverInterface, errHandler func(w
 	return h
 }
 
+// Defines values for FormFailureFormdataResponseBodyCause.
+const (
+	FormFailureFormdataResponseBodyCauseExpired FormFailureFormdataResponseBodyCause = "expired"
+	FormFailureFormdataResponseBodyCauseRevoked FormFailureFormdataResponseBodyCause = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the FormFailureFormdataResponseBodyCause enum.
+func (e FormFailureFormdataResponseBodyCause) Valid() bool {
+	switch e {
+	case FormFailureFormdataResponseBodyCauseExpired:
+		return true
+	case FormFailureFormdataResponseBodyCauseRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TextFailureTextResponseBodyLevel.
+const (
+	TextFailureTextResponseBodyLevelFatal   TextFailureTextResponseBodyLevel = "fatal"
+	TextFailureTextResponseBodyLevelWarning TextFailureTextResponseBodyLevel = "warning"
+)
+
+// Valid indicates whether the value is a known member of the TextFailureTextResponseBodyLevel enum.
+func (e TextFailureTextResponseBodyLevel) Valid() bool {
+	switch e {
+	case TextFailureTextResponseBodyLevelFatal:
+		return true
+	case TextFailureTextResponseBodyLevelWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// FormFailureFormdataResponseBodyCause defines model for FormFailureFormdataResponseBody.Cause.
+type FormFailureFormdataResponseBodyCause string
+
+// FormFailureFormdataResponseBodyHint0 defines model for FormFailureFormdataResponseBody.Hint.0.
+type FormFailureFormdataResponseBodyHint0 = string
+
+// FormFailureFormdataResponseBodyHint1 defines model for FormFailureFormdataResponseBody.Hint.1.
+type FormFailureFormdataResponseBodyHint1 = int
+
+// FormFailureFormdataResponseBody_Hint defines model for FormFailureFormdataResponseBody.Hint.
+type FormFailureFormdataResponseBody_Hint struct {
+	union json.RawMessage
+}
+
+// FormFailureFormdataResponseBody_Limits defines model for FormFailureFormdataResponseBody.Limits.
+type FormFailureFormdataResponseBody_Limits struct {
+	Unit                 *string        `json:"unit,omitempty"`
+	AdditionalProperties map[string]int `json:"-"`
+}
+
+// TextFailureTextResponseBodyLevel defines model for TextFailureTextResponseBody.Level.
+type TextFailureTextResponseBodyLevel string
+
+// Getter for additional properties for FormFailureFormdataResponseBody_Limits. Returns the specified
+// element and whether it was found
+func (a FormFailureFormdataResponseBody_Limits) Get(fieldName string) (value int, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for FormFailureFormdataResponseBody_Limits
+func (a *FormFailureFormdataResponseBody_Limits) Set(fieldName string, value int) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]int)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for FormFailureFormdataResponseBody_Limits to handle AdditionalProperties
+func (a *FormFailureFormdataResponseBody_Limits) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["unit"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Unit)
+		if err != nil {
+			return fmt.Errorf("error reading 'unit': %w", err)
+		}
+		delete(object, "unit")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]int)
+		for fieldName, fieldBuf := range object {
+			var fieldVal int
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for FormFailureFormdataResponseBody_Limits to handle AdditionalProperties
+func (a FormFailureFormdataResponseBody_Limits) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Unit != nil {
+		object["unit"], err = runtime.JSONMarshal(a.Unit)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'unit': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// AsFormFailureFormdataResponseBodyHint0 returns the union data inside the FormFailureFormdataResponseBody_Hint as a FormFailureFormdataResponseBodyHint0
+func (t FormFailureFormdataResponseBody_Hint) AsFormFailureFormdataResponseBodyHint0() (FormFailureFormdataResponseBodyHint0, error) {
+	var body FormFailureFormdataResponseBodyHint0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromFormFailureFormdataResponseBodyHint0 overwrites any union data inside the FormFailureFormdataResponseBody_Hint as the provided FormFailureFormdataResponseBodyHint0
+func (t *FormFailureFormdataResponseBody_Hint) FromFormFailureFormdataResponseBodyHint0(v FormFailureFormdataResponseBodyHint0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeFormFailureFormdataResponseBodyHint0 performs a merge with any union data inside the FormFailureFormdataResponseBody_Hint, using the provided FormFailureFormdataResponseBodyHint0
+func (t *FormFailureFormdataResponseBody_Hint) MergeFormFailureFormdataResponseBodyHint0(v FormFailureFormdataResponseBodyHint0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsFormFailureFormdataResponseBodyHint1 returns the union data inside the FormFailureFormdataResponseBody_Hint as a FormFailureFormdataResponseBodyHint1
+func (t FormFailureFormdataResponseBody_Hint) AsFormFailureFormdataResponseBodyHint1() (FormFailureFormdataResponseBodyHint1, error) {
+	var body FormFailureFormdataResponseBodyHint1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromFormFailureFormdataResponseBodyHint1 overwrites any union data inside the FormFailureFormdataResponseBody_Hint as the provided FormFailureFormdataResponseBodyHint1
+func (t *FormFailureFormdataResponseBody_Hint) FromFormFailureFormdataResponseBodyHint1(v FormFailureFormdataResponseBodyHint1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeFormFailureFormdataResponseBodyHint1 performs a merge with any union data inside the FormFailureFormdataResponseBody_Hint, using the provided FormFailureFormdataResponseBodyHint1
+func (t *FormFailureFormdataResponseBody_Hint) MergeFormFailureFormdataResponseBodyHint1(v FormFailureFormdataResponseBodyHint1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// UnmarshalText sets the union from the text of a path, query, header or cookie
+// parameter, which carries no JSON type.
+// Text that is exactly a JSON integer, with nothing around it, is taken as one; anything else is a string.
+func (t *FormFailureFormdataResponseBody_Hint) UnmarshalText(text []byte) error {
+	var value any
+	decoder := json.NewDecoder(bytes.NewReader(text))
+	decoder.UseNumber()
+	if len(bytes.TrimSpace(text)) == len(text) && json.Valid(text) && decoder.Decode(&value) == nil {
+		if number, ok := value.(json.Number); ok {
+			if _, err := number.Int64(); err == nil {
+				t.union = json.RawMessage(number.String())
+				return nil
+			}
+		}
+	}
+	b, err := runtime.JSONMarshal(string(text))
+	if err != nil {
+		return err
+	}
+	t.union = b
+	return nil
+}
+
+// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
+func (t *FormFailureFormdataResponseBody_Hint) Bind(src string) error {
+	return t.UnmarshalText([]byte(src))
+}
+
+func (t FormFailureFormdataResponseBody_Hint) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *FormFailureFormdataResponseBody_Hint) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+type FormFailureFormdataResponse struct {
+	Cause  FormFailureFormdataResponseBodyCause    `json:"cause"`
+	Hint   *FormFailureFormdataResponseBody_Hint   `json:"hint,omitempty"`
+	Limits *FormFailureFormdataResponseBody_Limits `json:"limits,omitempty"`
+}
+
+type TextFailureTextResponse struct {
+	Level *TextFailureTextResponseBodyLevel `json:"level,omitempty"`
+}
+
 type XmlFailureApplicationxmlResponse struct {
 	Body io.Reader
 
 	ContentLength int64
+}
+
+type GetRootsRequestObject struct {
+}
+
+type GetRootsResponseObject interface {
+	VisitGetRootsResponse(w http.ResponseWriter) error
+}
+
+type GetRoots200ApplicationxmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+// GetRoots200ApplicationxmlWriterResponse is the response of
+// GetRoots200ApplicationxmlResponse with a body that a function writes, instead
+// of one that is copied from a reader.
+type GetRoots200ApplicationxmlWriterResponse struct {
+	// Body writes the response body. It is called once the status and the
+	// headers have been sent, so an error it returns can't become an error
+	// response: it is passed to ResponseAbortedHandlerFunc, which by default
+	// aborts the response. A nil Body is an empty body.
+	Body          func(w http.ResponseWriter) error
+	ContentLength int64
+}
+
+func (response GetRoots200ApplicationxmlWriterResponse) VisitGetRootsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/xml")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if response.Body == nil {
+		return nil
+	}
+	if err := response.Body(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
+}
+
+func (response GetRoots200ApplicationxmlResponse) VisitGetRootsResponse(w http.ResponseWriter) error {
+	return GetRoots200ApplicationxmlWriterResponse{
+		Body: func(w http.ResponseWriter) error {
+			if closer, ok := response.Body.(io.ReadCloser); ok {
+				defer closer.Close()
+			}
+			_, err := io.Copy(w, response.Body)
+			return err
+		},
+		ContentLength: response.ContentLength,
+	}.VisitGetRootsResponse(w)
+}
+
+type GetRoots201ApplicationyamlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+// GetRoots201ApplicationyamlWriterResponse is the response of
+// GetRoots201ApplicationyamlResponse with a body that a function writes, instead
+// of one that is copied from a reader.
+type GetRoots201ApplicationyamlWriterResponse struct {
+	// Body writes the response body. It is called once the status and the
+	// headers have been sent, so an error it returns can't become an error
+	// response: it is passed to ResponseAbortedHandlerFunc, which by default
+	// aborts the response. A nil Body is an empty body.
+	Body          func(w http.ResponseWriter) error
+	ContentLength int64
+}
+
+func (response GetRoots201ApplicationyamlWriterResponse) VisitGetRootsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/yaml")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(201)
+
+	if response.Body == nil {
+		return nil
+	}
+	if err := response.Body(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
+}
+
+func (response GetRoots201ApplicationyamlResponse) VisitGetRootsResponse(w http.ResponseWriter) error {
+	return GetRoots201ApplicationyamlWriterResponse{
+		Body: func(w http.ResponseWriter) error {
+			if closer, ok := response.Body.(io.ReadCloser); ok {
+				defer closer.Close()
+			}
+			_, err := io.Copy(w, response.Body)
+			return err
+		},
+		ContentLength: response.ContentLength,
+	}.VisitGetRootsResponse(w)
+}
+
+type GetRoots202ApplicationHalPlusJSONResponse = GetRoots202ApplicationHalPlusJSONResponseBody
+
+func (response GetRoots202ApplicationHalPlusJSONResponse) VisitGetRootsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/hal+json")
+	w.WriteHeader(202)
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
+}
+
+type ListSubmissionsRequestObject struct {
+}
+
+type ListSubmissionsResponseObject interface {
+	VisitListSubmissionsResponse(w http.ResponseWriter) error
+}
+
+type ListSubmissions204Response struct {
+}
+
+func (response ListSubmissions204Response) VisitListSubmissionsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ListSubmissions400FormdataResponse struct{ FormFailureFormdataResponse }
+
+func (response ListSubmissions400FormdataResponse) VisitListSubmissionsResponse(w http.ResponseWriter) error {
+
+	form, err := runtime.MarshalForm(response.FormFailureFormdataResponse, nil)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/x-www-form-urlencoded")
+	w.WriteHeader(400)
+	if _, err := w.Write([]byte(form.Encode())); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
+}
+
+type ListSubmissions406TextResponse TextFailureTextResponse
+
+func (response ListSubmissions406TextResponse) VisitListSubmissionsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(406)
+
+	if _, err := w.Write([]byte(fmt.Sprint(response))); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
+}
+
+type CreateSubmissionRequestObject struct {
+}
+
+type CreateSubmissionResponseObject interface {
+	VisitCreateSubmissionResponse(w http.ResponseWriter) error
+}
+
+type CreateSubmission201Response struct {
+}
+
+func (response CreateSubmission201Response) VisitCreateSubmissionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(201)
+	return nil
+}
+
+type CreateSubmission400FormdataResponse struct{ FormFailureFormdataResponse }
+
+func (response CreateSubmission400FormdataResponse) VisitCreateSubmissionResponse(w http.ResponseWriter) error {
+
+	form, err := runtime.MarshalForm(response.FormFailureFormdataResponse, nil)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/x-www-form-urlencoded")
+	w.WriteHeader(400)
+	if _, err := w.Write([]byte(form.Encode())); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type ListThingsRequestObject struct {
@@ -1281,6 +2842,15 @@ func (response CreateThing202Response) VisitCreateThingResponse(w http.ResponseW
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
+	// (GET /roots)
+	GetRoots(ctx context.Context, request GetRootsRequestObject) (GetRootsResponseObject, error)
+
+	// (GET /submissions)
+	ListSubmissions(ctx context.Context, request ListSubmissionsRequestObject) (ListSubmissionsResponseObject, error)
+
+	// (POST /submissions)
+	CreateSubmission(ctx context.Context, request CreateSubmissionRequestObject) (CreateSubmissionResponseObject, error)
+
 	// (GET /things)
 	ListThings(ctx context.Context, request ListThingsRequestObject) (ListThingsResponseObject, error)
 
@@ -1359,6 +2929,78 @@ func (sh *strictHandler) visitError(w http.ResponseWriter, r *http.Request, err 
 		return
 	}
 	sh.options.ResponseErrorHandlerFunc(w, r, err)
+}
+
+// GetRoots operation middleware
+func (sh *strictHandler) GetRoots(w http.ResponseWriter, r *http.Request) {
+	var request GetRootsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRoots(ctx, request.(GetRootsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRoots")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRootsResponseObject); ok {
+		if err := validResponse.VisitGetRootsResponse(w); err != nil {
+			sh.visitError(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSubmissions operation middleware
+func (sh *strictHandler) ListSubmissions(w http.ResponseWriter, r *http.Request) {
+	var request ListSubmissionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListSubmissions(ctx, request.(ListSubmissionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSubmissions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSubmissionsResponseObject); ok {
+		if err := validResponse.VisitListSubmissionsResponse(w); err != nil {
+			sh.visitError(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSubmission operation middleware
+func (sh *strictHandler) CreateSubmission(w http.ResponseWriter, r *http.Request) {
+	var request CreateSubmissionRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateSubmission(ctx, request.(CreateSubmissionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSubmission")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateSubmissionResponseObject); ok {
+		if err := validResponse.VisitCreateSubmissionResponse(w); err != nil {
+			sh.visitError(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListThings operation middleware
