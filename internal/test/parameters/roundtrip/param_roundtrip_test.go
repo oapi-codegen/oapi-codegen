@@ -814,6 +814,10 @@ func testContentPathEscaping(t *testing.T, handler http.Handler, routesEncodedSl
 		require.NoError(t, json.NewDecoder(rec.Body).Decode(&got))
 		assert.Equal(t, want, got.Object.FirstName)
 	}
+	t.Run("generated client", func(t *testing.T) {
+		testClientContentPathEncoding(t, handler, routesEncodedSlash)
+	})
+
 	t.Run("raw JSON", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, `/contentObject/{"Object":{"firstName":"Alex"}}`, nil)
 		checkJSON(t, req, "Alex")
@@ -825,6 +829,80 @@ func testContentPathEscaping(t *testing.T, handler http.Handler, routesEncodedSl
 		req := httptest.NewRequest(http.MethodGet, "/contentObject/"+segment, nil)
 		require.Empty(t, req.URL.RawPath)
 		checkJSON(t, req, "100% a%2Fb")
+	})
+}
+
+// The generated client writes the JSON of a content path parameter into the
+// path through the runtime's PathContentEncoder, which the application sets.
+// With PercentPathContentEncoder every value arrives, except that a router
+// which matches routes against the decoded path answers one with a '/' in it
+// with 404. With the default the client writes what it always has (issue
+// #2745).
+func testClientContentPathEncoding(t *testing.T, handler http.Handler, routesEncodedSlash bool) {
+	object := func(firstName string) paramclient.ComplexObject {
+		return paramclient.ComplexObject{
+			Object:  paramclient.Object{FirstName: firstName, Role: "admin"},
+			Id:      12345,
+			IsAdmin: true,
+		}
+	}
+	builders := map[string]func(string, paramclient.ComplexObject) (*http.Request, error){
+		"json":        paramclient.NewGetContentObjectRequest,
+		"vendor JSON": paramclient.NewGetVendorJsonPathRequest,
+	}
+
+	t.Run("percent encoder", func(t *testing.T) {
+		previous := runtime.DefaultPathContentEncoder
+		runtime.DefaultPathContentEncoder = runtime.PercentPathContentEncoder{}
+		t.Cleanup(func() { runtime.DefaultPathContentEncoder = previous })
+
+		for _, value := range []string{"plain", "a b", "a?b", "a#b", "100%", "a%2Fb", "a/b", "50% off/sale", "emoji🎉"} {
+			wantCode := http.StatusOK
+			if !routesEncodedSlash && strings.Contains(value, "/") {
+				wantCode = http.StatusNotFound
+			}
+			for name, build := range builders {
+				t.Run(name+"/"+value, func(t *testing.T) {
+					req, err := build("http://example.com", object(value))
+					require.NoError(t, err)
+					req.RequestURI = req.URL.RequestURI()
+
+					// Whatever the router does with it, the client has sent
+					// the value as one path segment.
+					assert.Equal(t, 2, strings.Count(req.URL.EscapedPath(), "/"), "URI: %s", req.RequestURI)
+					assert.Empty(t, req.URL.RawQuery)
+					assert.Empty(t, req.URL.Fragment)
+
+					rec := httptest.NewRecorder()
+					handler.ServeHTTP(rec, req)
+					require.Equal(t, wantCode, rec.Code, "body: %s", rec.Body.String())
+					if wantCode == http.StatusOK {
+						var got paramclient.ComplexObject
+						require.NoError(t, json.NewDecoder(rec.Body).Decode(&got))
+						assert.Equal(t, object(value), got)
+					}
+				})
+			}
+		}
+	})
+
+	t.Run("default encoder", func(t *testing.T) {
+		require.IsType(t, runtime.RawPathContentEncoder{}, runtime.DefaultPathContentEncoder)
+
+		for name, build := range builders {
+			t.Run(name, func(t *testing.T) {
+				// The JSON goes into the path as it is, and Go encodes the
+				// URL as it does any other: the ',' stays a ','.
+				req, err := build("http://example.com", object("a b"))
+				require.NoError(t, err)
+				assert.Contains(t, req.URL.EscapedPath(), `%22firstName%22:%22a%20b%22,%22role%22:%22admin%22`)
+
+				// A '?' in the value still starts the query.
+				req, err = build("http://example.com", object("a?b"))
+				require.NoError(t, err)
+				assert.NotEmpty(t, req.URL.RawQuery)
+			})
+		}
 	})
 }
 
