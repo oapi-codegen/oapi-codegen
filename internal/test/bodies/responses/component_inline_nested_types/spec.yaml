@@ -13,6 +13,19 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '422':
           $ref: '#/components/responses/ServiceError'
+  # From issue-2747: x-go-name on a component response renames its model type.
+  # The strict envelopes keep the component's own name, and the operation has
+  # to embed them under that name.
+  /renamed:
+    get:
+      operationId: getRenamed
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Failure'
 components:
   responses:
     BadRequest:
@@ -51,6 +64,37 @@ components:
                 oneOf:
                   - $ref: '#/components/schemas/RetryDetail'
                   - $ref: '#/components/schemas/LimitDetail'
+    # From issue-2747: see /renamed.
+    NoContent:
+      description: Nothing to return
+      x-go-name: Empty
+    Conflict:
+      description: Conflict
+      x-go-name: ConflictDetails
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [resource]
+            properties:
+              resource:
+                type: string
+    Failure:
+      description: Any other failure
+      x-go-name: FailureDetails
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message]
+            properties:
+              message:
+                type: string
   schemas:
     RetryDetail:
       type: object
