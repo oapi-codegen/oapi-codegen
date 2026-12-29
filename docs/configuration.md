@@ -158,6 +158,14 @@ output-options:
   # User entries are merged on top of these defaults by key replacement
   # (an empty list disables a key); unmatched media types keep the
   # remaining built-in behavior.
+  # A key ending in +json also declares its media types as JSON:
+  # `AmzJSON+json: ['^application/x-amz-json-1\.1$']` names types with
+  # AmzJSON, and that media type is typed by its schema and encoded and
+  # decoded as JSON, in request bodies, responses and parameters with
+  # `content`. Without the marker a key only names types. application/json
+  # and media types with a +json suffix are JSON under any short name, or
+  # none.
+  # See <a href="content-types.md">content-types.md</a>
   content-types:
     JSON:      ['^application/json$']
     Formdata:  ['^application/x-www-form-urlencoded$']

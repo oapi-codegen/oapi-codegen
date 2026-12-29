@@ -87,6 +87,9 @@ type TextExampleTextRequestBody = TextExampleTextBody
 // URLEncodedExampleFormdataRequestBody defines body for URLEncodedExample for application/x-www-form-urlencoded ContentType.
 type URLEncodedExampleFormdataRequestBody = Example
 
+// VendorJSONExampleApplicationVndExamplePlusJSONRequestBody defines body for VendorJSONExample for application/vnd.example+json ContentType.
+type VendorJSONExampleApplicationVndExamplePlusJSONRequestBody = SameName
+
 // HeadersExampleJSONRequestBody defines body for HeadersExample for application/json ContentType.
 type HeadersExampleJSONRequestBody = Example
 

@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../../../../configuration-schema.json
+package: optionscontenttypesjson
+output: content_types_json.gen.go
+generate:
+  models: true
+  client: true
+  std-http-server: true
+  strict-server: true
+output-options:
+  # A media type matching a pattern under a key which ends in +json is JSON:
+  # it is typed by its schema, and encoded and decoded as JSON. The media
+  # types here say nothing of being JSON, so nothing but the marker makes
+  # them so. The marker is no part of the short name.
+  content-types:
+    # The types of application/x-thing are named with JSON, like those of
+    # application/json, which this entry replaces the default one for.
+    JSON+json: ['^application/json$', '^application/x-thing$']
+    # Those of application/x-widget are named with Widget, a short name of
+    # its own, so it can be used next to application/json.
+    Widget+json: ['^application/x-widget$']

@@ -22,6 +22,7 @@ import (
 	"go/token"
 	"hash/fnv"
 	"maps"
+	"mime"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,8 +30,6 @@ import (
 	"unicode"
 
 	"github.com/getkin/kin-openapi/openapi3"
-
-	"github.com/oapi-codegen/oapi-codegen/v2/pkg/util"
 )
 
 type ParameterDefinition struct {
@@ -369,7 +368,14 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		// all the same, for those who generate only the models.
 		keepString := isPassThroughParameter(param) && !globalState.options.Compatibility.OldParamTypeMapping
 		if IsGoTypeReference(paramOrRef.Ref) && !keepString {
-			goType, err := RefPathToGoType(paramOrRef.Ref)
+			// A parameter of this spec's components is named as the model
+			// pass declared it, which is not always the name in the `$ref`:
+			// an entry that is itself a `$ref` to another entry is declared
+			// as that entry (issue #2772).
+			goType, err := componentParameterRefTypeName(paramOrRef)
+			if err == nil && goType == "" {
+				goType, err = RefPathToGoType(paramOrRef.Ref)
+			}
 			if err != nil {
 				return nil, fmt.Errorf("error dereferencing (%s) for param (%s): %s",
 					paramOrRef.Ref, param.Name, err)
@@ -379,19 +385,6 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		outParams = append(outParams, pd)
 	}
 	return outParams, nil
-}
-
-// isJSONMediaType reports whether values of the media type are JSON:
-// application/json, and any media type with a +json suffix, such as
-// application/vnd.api+json.
-//
-// It decides everything that depends on that: whether a body, a response or
-// a parameter with `content` is typed by its schema, and whether it is
-// encoded and decoded as JSON. Every such decision in this package goes
-// through here, so that they cannot disagree: issue #2732 was the type of a
-// parameter being decided by one rule and its decoding by another.
-func isJSONMediaType(mediaType string) bool {
-	return util.IsMediaTypeJson(mediaType)
 }
 
 // isPassThroughParameter reports whether the parameter is read as an opaque
@@ -1097,14 +1090,10 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 					default:
 						continue
 					}
-
 					// Use the same body-type name as the server-side
 					// GenerateResponseDefinitions ("Body" suffixed so it
 					// doesn't collide with the strict envelope's struct
-					// wrapper) as the schema-path root. The canonical
-					// declaration happens server-side; here we just point
-					// RefType at the same name so the JSON<status> field
-					// renders as a pointer to it.
+					// wrapper) as the schema-path root.
 					responseBodyTypeName := o.OperationId + responseName + tag + "ResponseBody"
 					schemaPath := []string{responseBodyTypeName}
 					responseSchema, err := GenerateGoSchema(contentType.Schema, schemaPath)
@@ -1124,6 +1113,18 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 						if externalPkg := externalPackageFor(o.PathItemRef); externalPkg != "" {
 							responseSchema.RefType = fmt.Sprintf("%s.%s", externalPkg, responseBodyTypeName)
 						} else {
+							// The server side declares the root of a JSON
+							// response under this same name. For XML, YAML
+							// and HAL+JSON its name is another one, or it
+							// declares nothing, so the root is handed on
+							// with the types nested in it, and
+							// operationTypeDefs declares whichever of them
+							// the operation doesn't have yet (issue #2774).
+							responseSchema.AdditionalTypes = append(responseSchema.AdditionalTypes, TypeDefinition{
+								TypeName: responseBodyTypeName,
+								JsonName: responseBodyTypeName,
+								Schema:   responseSchema,
+							})
 							responseSchema.RefType = responseBodyTypeName
 						}
 					}
@@ -1182,18 +1183,28 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 							refType += responseMediaTypeSuffix(responseRef.Value.Content, contentTypeName)
 							td.Schema.RefType = fmt.Sprintf("%s.%s", externalPkg, refType)
 						} else {
-							refType, err := RefPathToGoType(responseRef.Ref)
-							if err != nil {
-								return nil, fmt.Errorf("error dereferencing response Ref: %w", err)
-							}
-							if suffix := responseMediaTypeSuffix(responseRef.Value.Content, contentTypeName); suffix != "" {
-								if resolved := resolvedNameForRefPath(responseRef.Ref, contentTypeName); resolved != "" {
-									refType = resolved + suffix
-								} else {
-									refType += suffix
+							// Resolve a local components/responses entry through
+							// `$ref` aliases the same way the model pass named
+							// the declared type; otherwise an alias points at a
+							// type nothing declares.
+							if componentTypeName, err := componentResponseRefTypeName(responseRef.Ref, contentTypeName); err != nil {
+								return nil, err
+							} else if componentTypeName != "" {
+								td.Schema.RefType = componentTypeName
+							} else {
+								refType, err := RefPathToGoType(responseRef.Ref)
+								if err != nil {
+									return nil, fmt.Errorf("error dereferencing response Ref: %w", err)
 								}
+								if suffix := responseMediaTypeSuffix(responseRef.Value.Content, contentTypeName); suffix != "" {
+									if resolved := resolvedNameForRefPath(responseRef.Ref, contentTypeName); resolved != "" {
+										refType = resolved + suffix
+									} else {
+										refType += suffix
+									}
+								}
+								td.Schema.RefType = refType
 							}
-							td.Schema.RefType = refType
 						}
 					}
 					tds = append(tds, td)
@@ -1360,6 +1371,37 @@ func (r RequestBodyDefinition) IsJSON() bool {
 	return isJSONMediaType(r.ContentType)
 }
 
+// DecodedByEchoBinder reports whether Echo's own binder decodes a request
+// body of this media type. Its BindBody decodes application/json, and
+// answers anything it does not know with 415. That includes the media types
+// with a +json suffix, which this generator types as JSON all the same.
+//
+// The strict Echo server leaves the body to the binder either way, since
+// which binder an application runs is its own choice. It uses this to say
+// why a request was refused.
+func (r RequestBodyDefinition) DecodedByEchoBinder() bool {
+	mediaType, _, err := mime.ParseMediaType(r.ContentType)
+	return err == nil && mediaType == "application/json"
+}
+
+// DecodedByFiberBinder reports whether Fiber's own body binder decodes a
+// request body of this media type as JSON. BodyParser in Fiber v2 and
+// Bind().Body() in Fiber v3 both take application/json and the application
+// media types with a +json suffix. A media type which is JSON only because
+// output-options.content-types declares it so is unknown to them, and they
+// refuse it.
+//
+// As with Echo, the strict Fiber server leaves the body to the binder, and
+// uses this to say why a request was refused.
+func (r RequestBodyDefinition) DecodedByFiberBinder() bool {
+	mediaType, _, err := mime.ParseMediaType(r.ContentType)
+	if err != nil {
+		return false
+	}
+	return mediaType == "application/json" ||
+		(strings.HasPrefix(mediaType, "application/") && strings.HasSuffix(mediaType, "+json"))
+}
+
 // IsFormdata returns whether this body is form-urlencoded
 func (r RequestBodyDefinition) IsFormdata() bool {
 	return r.ContentType == "application/x-www-form-urlencoded"
@@ -1378,7 +1420,8 @@ func (r RequestBodyDefinition) IsText() bool {
 // IsSupported returns true if we support this content type for server. Otherwise io.Reader will be generated.
 // Wire-level support is derived from the media type, not from NameTag, so
 // user-configured short names (output-options.content-types) don't change
-// how a body is bound.
+// how a body is bound, except for the media types under a key with the +json
+// marker, which are JSON (see isJSONMediaType).
 func (r RequestBodyDefinition) IsSupported() bool {
 	return r.IsJSON() || r.IsFormdata() || r.IsMultipart() || r.IsText()
 }
@@ -1602,7 +1645,9 @@ func (r ResponseContentDefinition) TypeDef(opID string, statusCode int) *TypeDef
 // IsSupported returns true if we know how to serialize this content type.
 // Otherwise io.Reader will be generated. Wire-level support is derived from
 // the media type, not from NameTag, so user-configured short names
-// (output-options.content-types) don't change how a response is written.
+// (output-options.content-types) don't change how a response is written,
+// except for the media types under a key with the +json marker, which are
+// JSON (see isJSONMediaType).
 func (r ResponseContentDefinition) IsSupported() bool {
 	return r.IsJSON() || r.IsFormdata() || r.IsMultipart() || r.IsText()
 }
@@ -2051,7 +2096,11 @@ func OperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, error) {
 			}
 
 			// Generate all the type definitions needed for this operation
-			opDef.TypeDefinitions = append(opDef.TypeDefinitions, GenerateTypeDefsForOperation(opDef)...)
+			opTypeDefs, err := operationTypeDefs(&opDef)
+			if err != nil {
+				return nil, fmt.Errorf("error generating type definitions for %s: %w", opDef.OperationId, err)
+			}
+			opDef.TypeDefinitions = append(opDef.TypeDefinitions, opTypeDefs...)
 
 			// Declare the shared (path-item-level) parameter helper types once,
 			// on the first operation of the path item (issue #2090).
@@ -2171,7 +2220,11 @@ func WebhookOperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, er
 				opDef.BodyRequired = op.RequestBody.Value.Required
 			}
 
-			opDef.TypeDefinitions = append(opDef.TypeDefinitions, GenerateTypeDefsForOperation(opDef)...)
+			opTypeDefs, err := operationTypeDefs(&opDef)
+			if err != nil {
+				return nil, fmt.Errorf("error generating type definitions for %s: %w", opDef.OperationId, err)
+			}
+			opDef.TypeDefinitions = append(opDef.TypeDefinitions, opTypeDefs...)
 			if !sharedTypeDefsEmitted {
 				opDef.TypeDefinitions = append(opDef.TypeDefinitions, sharedParamTypeDefs...)
 				sharedTypeDefsEmitted = true
@@ -2322,7 +2375,11 @@ func CallbackOperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, e
 							opDef.BodyRequired = op.RequestBody.Value.Required
 						}
 
-						opDef.TypeDefinitions = append(opDef.TypeDefinitions, GenerateTypeDefsForOperation(opDef)...)
+						opTypeDefs, err := operationTypeDefs(&opDef)
+						if err != nil {
+							return nil, fmt.Errorf("error generating type definitions for %s: %w", opDef.OperationId, err)
+						}
+						opDef.TypeDefinitions = append(opDef.TypeDefinitions, opTypeDefs...)
 						if !sharedTypeDefsEmitted {
 							opDef.TypeDefinitions = append(opDef.TypeDefinitions, sharedParamTypeDefs...)
 							sharedTypeDefsEmitted = true
@@ -2354,6 +2411,81 @@ func generateDefaultOperationID(opName string, requestPath string) (string, erro
 	return nameNormalizer(operationID), nil
 }
 
+// jsonShortNames holds the short names of the JSON media types of one request
+// body or one response, to find two of them under one short name.
+//
+// The short name is what tells their generated types, fields and methods
+// apart, so two JSON media types which share it would be declared twice. That
+// comes about when output-options.content-types lists both under one short
+// name. A media type declared as JSON under `JSON+json` shares that name with
+// application/json. To be used next to it, it needs a short name of its own.
+type jsonShortNames map[string]string
+
+// add records the short name of a JSON media type. where says which request
+// body or response it belongs to, for the error.
+func (n jsonShortNames) add(shortName, mediaType, where string) error {
+	if other, found := n[shortName]; found && other != mediaType {
+		return fmt.Errorf("%s: the JSON media types %q and %q both have the short name %q, so their generated code would have the same names; give each a short name of its own in output-options.content-types, where a key ending in %q keeps its media types JSON",
+			where, other, mediaType, shortName, jsonContentTypeMarker)
+	}
+	n[shortName] = mediaType
+	return nil
+}
+
+// checkClientResponseShortNames reports a response of ops in which two JSON
+// media types have the same short name. A client declares a field of the
+// response struct, such as JSON200, for every media type of a response that
+// it can decode, named by the short name.
+func checkClientResponseShortNames(ops []OperationDefinition) error {
+	for _, op := range ops {
+		responseTypes, err := op.GetResponseTypeDefinitions()
+		if err != nil {
+			return err
+		}
+		names := map[string]jsonShortNames{}
+		for _, responseType := range responseTypes {
+			if !isJSONMediaType(responseType.ContentTypeName) {
+				continue
+			}
+			shortName, err := activeContentTypeNameTags().TagFor(responseType.ContentTypeName)
+			if err != nil {
+				return err
+			}
+			if shortName == "" {
+				// Named after its own media type.
+				continue
+			}
+			if names[responseType.ResponseName] == nil {
+				names[responseType.ResponseName] = jsonShortNames{}
+			}
+			if err := names[responseType.ResponseName].add(shortName, responseType.ContentTypeName, fmt.Sprintf("response %s of %s", responseType.ResponseName, op.OperationId)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkStrictResponseShortNames reports a response of ops in which two JSON
+// media types have the same short name. A strict server declares a response
+// type for every media type of every response, named by the short name.
+func checkStrictResponseShortNames(ops []OperationDefinition) error {
+	for _, op := range ops {
+		for _, response := range op.Responses {
+			names := jsonShortNames{}
+			for _, content := range response.Contents {
+				if !content.IsJSON() {
+					continue
+				}
+				if err := names.add(content.NameTag, content.ContentType, fmt.Sprintf("response %s of %s", response.StatusCode, op.OperationId)); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // GenerateBodyDefinitions turns the Swagger body definitions into a list of our body
 // definitions which will be used for code generation.
 //
@@ -2371,6 +2503,7 @@ func GenerateBodyDefinitions(operationID string, bodyOrRef *openapi3.RequestBody
 
 	var bodyDefinitions []RequestBodyDefinition
 	var typeDefinitions []TypeDefinition
+	jsonNames := jsonShortNames{}
 
 	for _, contentType := range SortedMapKeys(body.Content) {
 		// The content type is written into line comments as it is.
@@ -2401,6 +2534,12 @@ func GenerateBodyDefinitions(operationID string, bodyOrRef *openapi3.RequestBody
 				}
 				bodyDefinitions = append(bodyDefinitions, bd)
 				continue
+			}
+		}
+		if isJSONMediaType(contentType) {
+			// Each declares a ...RequestBody type named by its short name.
+			if err := jsonNames.add(tag, contentType, "request body of "+operationID); err != nil {
+				return nil, nil, err
 			}
 		}
 
@@ -2701,27 +2840,40 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 			rd.Description = *response.Description
 		}
 		if IsGoTypeReference(responseOrRef.Ref) {
+			// The strict-server templates embed the reusable envelope of a
+			// $ref'd response as <Ref><Tag>Response. strict-responses.tmpl
+			// declares that envelope under the component's own name, in whichever
+			// package generates the document the component is in. So a ref which
+			// is relative to the operation's own document is named after its
+			// component, and not by RefPathToGoType: that returns the name of the
+			// response's model type, which follows x-go-name and the collision
+			// resolver of the root spec, and is a name no envelope is declared
+			// under (issues #2746 and #2747).
+			refParts := strings.Split(responseOrRef.Ref, "/")
+			componentName := SchemaNameToTypeName(refParts[len(refParts)-1])
+
 			var refType string
-			if externalPkg != "" && strings.HasPrefix(responseOrRef.Ref, "#") {
-				// The operation came from an externally-ref'd path item and this
-				// response ref is relative to that external file, so the
-				// referenced response actually lives in the imported package
-				// (issue #2308). Resolve the name in the context of the external
-				// document: derive it straight from the ref's component name
-				// rather than via RefPathToGoType, which resolves "#" refs
-				// against the *root* spec and would apply the root spec's
-				// collision resolution / x-go-name -- a name the imported
-				// package never generated. Refs that already target another file
-				// (handled below) are qualified by RefPathToGoType itself.
-				refParts := strings.Split(responseOrRef.Ref, "/")
-				refType = fmt.Sprintf("%s.%s", externalPkg, SchemaNameToTypeName(refParts[len(refParts)-1]))
-			} else {
-				// Convert the reference path to Go type
+			switch {
+			case !strings.HasPrefix(responseOrRef.Ref, "#"):
+				// The ref names another file, and RefPathToGoType qualifies the
+				// name with that file's package.
 				var err error
 				refType, err = RefPathToGoType(responseOrRef.Ref)
 				if err != nil {
 					return nil, fmt.Errorf("error turning reference (%s) into a Go type: %w", responseOrRef.Ref, err)
 				}
+			case externalPkg != "":
+				// The operation came from an externally-ref'd path item, so its
+				// own document is the external file, and the response lives in
+				// the imported package (issue #2308).
+				refType = fmt.Sprintf("%s.%s", externalPkg, componentName)
+			default:
+				// Only a whole component has an envelope. RefPathToGoType is
+				// called for its check of that, not for the name it returns.
+				if _, err := RefPathToGoType(responseOrRef.Ref); err != nil {
+					return nil, fmt.Errorf("error turning reference (%s) into a Go type: %w", responseOrRef.Ref, err)
+				}
+				refType = componentName
 			}
 			// Check if this ref is already used by another response definition. If not use the ref
 			// If we let multiple response definitions alias to same response it will break the type switch
@@ -2774,6 +2926,40 @@ func GenerateTypeDefsForOperation(op OperationDefinition) []TypeDefinition {
 		}
 	}
 	return typeDefs
+}
+
+// operationTypeDefs returns the types to declare for op: those which
+// GenerateTypeDefsForOperation finds, and the types nested in the schema of a
+// response which the client decodes into its own type, such as an inline enum
+// in an XML, YAML or HAL+JSON response. No server names those the way the
+// client does, yet their enum constants and methods are generated, so they have
+// to be declared as well (issue #2750). A type which is declared already under
+// the same name is not repeated.
+func operationTypeDefs(op *OperationDefinition) ([]TypeDefinition, error) {
+	typeDefs := GenerateTypeDefsForOperation(*op)
+
+	declared := make(map[string]bool, len(op.TypeDefinitions)+len(typeDefs))
+	for _, td := range op.TypeDefinitions {
+		declared[td.TypeName] = true
+	}
+	for _, td := range typeDefs {
+		declared[td.TypeName] = true
+	}
+
+	responseTypes, err := op.GetResponseTypeDefinitions()
+	if err != nil {
+		return nil, err
+	}
+	for _, rd := range responseTypes {
+		for _, td := range withModelComments(rd.AdditionalTypeDefinitions) {
+			if declared[td.TypeName] {
+				continue
+			}
+			declared[td.TypeName] = true
+			typeDefs = append(typeDefs, td)
+		}
+	}
+	return typeDefs, nil
 }
 
 // withModelComments returns copies of typeDefs in which every type without a

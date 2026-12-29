@@ -364,8 +364,9 @@ func generate(spec *openapi3.T, opts Configuration, validate bool) (string, erro
 	// compatibility (changing it would alter the symbols emitted by
 	// `models: true`-alone configs and break downstream code in the wild).
 	var typeDefinitions, constantDefinitions string
+	var componentTypes []TypeDefinition
 	if opts.Generate.Models {
-		componentTypes, err := collectComponentTypes(t, spec, opts.OutputOptions.ExcludeSchemas)
+		componentTypes, err = collectComponentTypes(t, spec, opts.OutputOptions.ExcludeSchemas)
 		if err != nil {
 			return "", fmt.Errorf("error collecting component types: %w", err)
 		}
@@ -373,6 +374,12 @@ func generate(spec *openapi3.T, opts Configuration, validate bool) (string, erro
 		if err != nil {
 			return "", fmt.Errorf("error generating code for type definitions: %w", err)
 		}
+
+		// An operation works out the types of everything it refers to once
+		// more, so a type with a name of its own (x-go-type-name) in a shared
+		// response, request body or parameter comes up in the component and
+		// in each operation which uses it. It is declared once.
+		mergeEquivalentOperationTypes(componentTypes, allOps)
 
 		// Pass allOps (regular paths + webhooks + callbacks) so op-derived
 		// types from webhook/callback operations are emitted too.
@@ -518,6 +525,9 @@ func generate(spec *openapi3.T, opts Configuration, validate bool) (string, erro
 
 	var strictServerOut string
 	if opts.Generate.Strict {
+		if err := checkStrictResponseShortNames(ops); err != nil {
+			return "", err
+		}
 		var responses []ResponseDefinition
 		if spec.Components != nil {
 			responses, err = GenerateResponseDefinitions("", spec.Components.Responses, "")
@@ -529,6 +539,19 @@ func generate(spec *openapi3.T, opts Configuration, validate bool) (string, erro
 		if err != nil {
 			return "", fmt.Errorf("error generation response definitions for schema: %w", err)
 		}
+		if !opts.Generate.Models && len(strictResponseBodyTypes(responses)) > 0 {
+			// The models are generated into another file. What they declare
+			// there has to be known here, so that it is not declared again.
+			componentTypes, err = collectComponentTypes(t, spec, opts.OutputOptions.ExcludeSchemas)
+			if err != nil {
+				return "", fmt.Errorf("error collecting component types: %w", err)
+			}
+		}
+		strictResponseBodyDecls, err := generateStrictResponseBodyTypes(t, responses, componentTypes, allOps)
+		if err != nil {
+			return "", fmt.Errorf("error generating the types of shared response bodies: %w", err)
+		}
+		strictServerResponses = strictResponseBodyDecls + strictServerResponses
 		strictServerOut, err = GenerateStrictServer(t, serverTemplates, ops, opts)
 		if err != nil {
 			return "", fmt.Errorf("error generating Go handlers for Paths: %w", err)
@@ -546,6 +569,9 @@ func generate(spec *openapi3.T, opts Configuration, validate bool) (string, erro
 
 	var clientWithResponsesOut string
 	if opts.Generate.Client {
+		if err := checkClientResponseShortNames(ops); err != nil {
+			return "", err
+		}
 		clientWithResponsesOut, err = GenerateClientWithResponses(t, ops)
 		if err != nil {
 			return "", fmt.Errorf("error generating client with responses: %w", err)
@@ -1085,6 +1111,108 @@ func collectOperationTypes(ops []OperationDefinition) ([]TypeDefinition, error) 
 	return out, nil
 }
 
+// mergeEquivalentOperationTypes removes from each operation the types which a
+// component, or an operation before it, declares under the same name from an
+// equivalent schema. This is the rule GenerateTypes has for component types.
+//
+// The names an operation makes up for its types hold its operationId, so only
+// a name the spec fixes with x-go-type-name is found twice. A name which two
+// different schemas claim is left in place: checkOperationTypeNames reports it
+// against a component, and the Go compiler against another operation.
+func mergeEquivalentOperationTypes(componentTypes []TypeDefinition, ops []OperationDefinition) {
+	declared := make(map[string]TypeDefinition, len(componentTypes))
+	for _, td := range componentTypes {
+		if _, found := declared[td.TypeName]; !found {
+			declared[td.TypeName] = td
+		}
+	}
+	for i := range ops {
+		// A new slice: the operation shares this one with the copy of it that
+		// the servers and the client are generated from.
+		kept := make([]TypeDefinition, 0, len(ops[i].TypeDefinitions))
+		for _, td := range ops[i].TypeDefinitions {
+			prev, found := declared[td.TypeName]
+			if found && TypeDefinitionsEquivalent(prev, td) {
+				continue
+			}
+			if !found {
+				declared[td.TypeName] = td
+			}
+			kept = append(kept, td)
+		}
+		ops[i].TypeDefinitions = kept
+	}
+}
+
+// strictResponseBodyTypes returns the types nested in the bodies of the strict
+// server's components/responses envelopes that are form or text.
+//
+// Such an envelope is typed by its schema, as a JSON one is, and the types
+// nested in the schema are named after the component:
+// <Component><Tag>ResponseBody<Property>. For JSON the model pass declares the
+// component's types and the envelope uses those. For form and text nothing
+// does, since no client decodes them, and the copies that each operation
+// declares are named after the operation.
+func strictResponseBodyTypes(responses []ResponseDefinition) []TypeDefinition {
+	var types []TypeDefinition
+	for _, response := range responses {
+		for _, content := range response.Contents {
+			if content.IsJSON() || !content.usesSchemaReceiver() {
+				continue
+			}
+			types = append(types, content.Schema.AdditionalTypes...)
+		}
+	}
+	return types
+}
+
+// generateStrictResponseBodyTypes declares the types strictResponseBodyTypes
+// returns, with their enum constants and methods, for the strict server to
+// emit beside the envelopes.
+//
+// A type with a name of its own (x-go-type-name) is left to the model pass,
+// which declares it for a component or for the operations that use the
+// response. Enum constants always take the name of their type as a prefix:
+// each operation that uses the response has a copy of the enum, and the names
+// of its constants must stay as they are.
+func generateStrictResponseBodyTypes(t *template.Template, responses []ResponseDefinition, componentTypes []TypeDefinition, ops []OperationDefinition) (string, error) {
+	declared := make(map[string]TypeDefinition, len(componentTypes))
+	for _, td := range componentTypes {
+		declared[td.TypeName] = td
+	}
+	for _, op := range ops {
+		for _, td := range op.TypeDefinitions {
+			declared[td.TypeName] = td
+		}
+	}
+
+	var types []TypeDefinition
+	for _, td := range strictResponseBodyTypes(responses) {
+		if prev, found := declared[td.TypeName]; found {
+			if TypeDefinitionsEquivalent(prev, td) {
+				continue
+			}
+			return "", fmt.Errorf("duplicate typename '%s' detected: a response in components/responses declares it, and so does a model; "+
+				"please use x-go-type-name to rename one of them", td.TypeName)
+		}
+		td.ForceEnumPrefix = true
+		types = append(types, td)
+	}
+	if len(types) == 0 {
+		return "", nil
+	}
+
+	decls, err := GenerateTypes(t, types)
+	if err != nil {
+		return "", err
+	}
+	enums, allOf, unions, unionsAndAdditional, err := renderBoilerplate(t, types)
+	if err != nil {
+		return "", err
+	}
+	return enums + decls + allOf + unions + unionsAndAdditional, nil
+}
+
 // checkOperationTypeNames reports a type declared for an operation (its
 // parameters, bodies and the types hoisted out of them) under the same name as
 // a component type. Both are declared at package level, so the generated code
@@ -1244,13 +1372,9 @@ func GenerateTypesForParameters(t *template.Template, params map[string]*openapi
 			return nil, fmt.Errorf("error generating Go type for schema in parameter %s: %w", paramName, err)
 		}
 
-		goTypeName, err := renameParameter(paramName, paramOrRef)
+		goTypeName, err := componentParameterTypeName(paramName, paramOrRef)
 		if err != nil {
-			return nil, fmt.Errorf("error making name for components/parameters/%s: %w", paramName, err)
-		}
-
-		if resolved := resolvedNameForComponent("parameters", paramName); resolved != "" {
-			goTypeName = resolved
+			return nil, err
 		}
 
 		// A oneOf/anyOf parameter's members were named from an empty path
@@ -1264,24 +1388,104 @@ func GenerateTypesForParameters(t *template.Template, params map[string]*openapi
 			types = append(types, goType.AdditionalTypes...)
 		}
 
-		typeDef := TypeDefinition{
+		types = append(types, TypeDefinition{
 			JsonName: paramName,
 			Schema:   goType,
 			TypeName: goTypeName,
-		}
-
-		if paramOrRef.Ref != "" {
-			// Generate a reference type for referenced parameters
-			refType, err := RefPathToGoType(paramOrRef.Ref)
-			if err != nil {
-				return nil, fmt.Errorf("error generating Go type for (%s) in parameter %s: %w", paramOrRef.Ref, paramName, err)
-			}
-			typeDef.TypeName = SchemaNameToTypeName(refType)
-		}
-
-		types = append(types, typeDef)
+		})
 	}
 	return types, nil
+}
+
+// componentParameterTypeName returns the Go type name that
+// GenerateTypesForParameters declares for components/parameters/<paramName>.
+// It honours x-go-name on the parameter and resolved-name collision handling.
+//
+// An entry that is a `$ref` to another entry of components/parameters has no
+// type of its own. It is the entry it points to, however many `$ref`s away
+// that is, so it is declared under that entry's name, where the two
+// declarations are the same and one is dropped. describeParameters uses the
+// same name for an operation's parameter, which would otherwise be typed by
+// the name in its `$ref`, a type that nothing declares (issue #2772).
+func componentParameterTypeName(paramName string, paramOrRef *openapi3.ParameterRef) (string, error) {
+	paramName, paramOrRef = componentParameterAliasTarget(paramName, paramOrRef)
+
+	goTypeName, err := renameParameter(paramName, paramOrRef)
+	if err != nil {
+		return "", fmt.Errorf("error making name for components/parameters/%s: %w", paramName, err)
+	}
+
+	if resolved := resolvedNameForComponent("parameters", paramName); resolved != "" {
+		goTypeName = resolved
+	}
+
+	if paramOrRef.Ref != "" {
+		// The entry points outside this spec's components/parameters, such
+		// as into another file. Name it after what it points to.
+		refType, err := RefPathToGoType(paramOrRef.Ref)
+		if err != nil {
+			return "", fmt.Errorf("error generating Go type for (%s) in parameter %s: %w", paramOrRef.Ref, paramName, err)
+		}
+		goTypeName = SchemaNameToTypeName(refType)
+	}
+
+	return goTypeName, nil
+}
+
+// componentParameterAliasTarget follows a components/parameters entry that is
+// a `$ref` to another entry of the spec being generated, through as many such
+// entries as it takes, and returns the name and the entry it ends at. An entry
+// that is no such `$ref` is returned as it is.
+func componentParameterAliasTarget(paramName string, paramOrRef *openapi3.ParameterRef) (string, *openapi3.ParameterRef) {
+	if globalState.spec == nil || globalState.spec.Components == nil {
+		return paramName, paramOrRef
+	}
+	params := globalState.spec.Components.Parameters
+
+	// The loader rejects a `$ref` that leads back to itself; the bound only
+	// keeps a spec built in code from looping here.
+	for range len(params) {
+		targetName, ok := strings.CutPrefix(paramOrRef.Ref, componentParametersRefPrefix)
+		if !ok {
+			break
+		}
+		target, ok := params[targetName]
+		if !ok || target == nil || target.Value == nil {
+			break
+		}
+		paramName, paramOrRef = targetName, target
+	}
+	return paramName, paramOrRef
+}
+
+// componentParametersRefPrefix is what a `$ref` to an entry of this spec's
+// components/parameters starts with.
+const componentParametersRefPrefix = "#/components/parameters/"
+
+// componentParameterRefTypeName resolves a parameter `$ref` that points at a
+// components/parameters entry of the spec being generated to the Go type name
+// GenerateTypesForParameters declares for that entry. It returns "" when the
+// ref points somewhere else, in which case the caller must not assume a local
+// type of that name exists.
+//
+// A `$ref` is relative to the document it is written in. One in a path item
+// that was itself pulled in from another file reads the same as one in this
+// spec, but points into that file's components. Comparing the parameter the
+// ref resolved to with the one this spec's entry resolved to tells the two
+// apart.
+func componentParameterRefTypeName(paramOrRef *openapi3.ParameterRef) (string, error) {
+	paramName, ok := strings.CutPrefix(paramOrRef.Ref, componentParametersRefPrefix)
+	if !ok {
+		return "", nil
+	}
+	if globalState.spec == nil || globalState.spec.Components == nil {
+		return "", nil
+	}
+	componentRef, ok := globalState.spec.Components.Parameters[paramName]
+	if !ok || componentRef == nil || componentRef.Value == nil || componentRef.Value != paramOrRef.Value {
+		return "", nil
+	}
+	return componentParameterTypeName(paramName, componentRef)
 }
 
 // componentResponseTypeName returns the Go type name that GenerateTypesForResponses

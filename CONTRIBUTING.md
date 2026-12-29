@@ -24,6 +24,13 @@ If you believe you have encountered a bug, please raise an issue.
 
 This may get converted into a feature request if we don't deem it a bug, but a missing feature.
 
+Please also tell us how you found the problem:
+
+- **You ran into it** while generating code for an API you work on. Tell us what you were trying to do, and what the problem stopped you from doing.
+- **It is hypothetical**: you noticed it while reading the code, testing edge cases, or running an automated survey of the project. Tell us why you think it is worth fixing: which specs would run into it, what happens when they do, and whether there is a workaround.
+
+Both kinds of report are welcome, but they are not equally urgent. Many bugs exist that nobody ever runs into, and every fix is more code for us to maintain, so the problems people have actually hit come first.
+
 ### Asking a question
 
 We'd prefer that questions about "how do I use (this feature)?" or "what do the community think about ...?" get asked using [GitHub Discussions](https://github.com/oapi-codegen/oapi-codegen/discussions) which allow the community to answer them more easily.
@@ -62,11 +69,16 @@ When raising a bug report, or asking a question about functionality, it's super 
 - The OpenAPI spec you're using
   - However, we would prefer it only be the _absolute minimum_ specification, to limit the noise while trying to debug the issue, and to reduce information exposure from internal API development
 - What problem you're seeing
+- Whether you ran into the problem yourself, or it is hypothetical (see [Raising a bug](#raising-a-bug))
 - What the expected behaviour is
 - What version of Go you're using
 
 > [!CAUTION]
 > When sharing a minimal reproduction, please be aware of sharing any internal information about the APIs you're developing, or any sensitive Intellectual Property.
+
+### Contributing with an AI agent
+
+If an AI coding agent writes your issues or pull requests, it must follow [AGENTS.md](AGENTS.md). Most agents read that file without being told to, but please check that yours has. Among other things, it asks for issues and pull requests written by an agent to be marked as such, and for each issue to say whether the problem was encountered or is hypothetical.
 
 ### Before you raise a PR
 
@@ -86,9 +98,9 @@ It is important to use the `make` tasks due to the way we're (ab)using the Go mo
 
 These are also run in GitHub Actions, across a number of Go releases.
 
-It's recommended to raise a draft PR first, so you can get feedback on the PR from GitHub, and review your own changes, before getting the attention of a maintainer.
+If you think your change can be merged as it is, please raise a regular PR. Raise a draft PR only if you are looking for feedback or a design discussion before the change is finished, and tell us in the description what you would like to know.
 
-Once your draft PR passes basic CI, remove the draft status, and at that point, the [Greptile](https://www.greptile.com/) code review system, in addition to the maintainers, will go over your code.
+Once a PR is not a draft, the [Greptile](https://www.greptile.com/) code review system, in addition to the maintainers, will go over your code.
 It doesn't re-review updates, to save on costs, so if you would like a second review, tag `@greptileai` in one of your responses to the comments, and ask it
 to redo the review, or push back if you think it's wrong. We've got it set very conservatively, but we've configured it with guidance on what to
 watch for in PR's, since over the years, we've learned the pain points.

@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../../../configuration-schema.json
+package: parameterscomponentalias
+output: component_alias.gen.go
+generate:
+  models: true
+  client: true
+  std-http-server: true
+  strict-server: true
