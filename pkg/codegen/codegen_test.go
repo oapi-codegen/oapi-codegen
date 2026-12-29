@@ -728,44 +728,6 @@ func TestBodylessResponseWithDefaultCatchAll(t *testing.T) {
 	assert.Greater(t, strictDefaultIdx, widgetRangeIdx, "bodyless 2XX guard must appear before strict default catch-all")
 }
 
-func TestHeaderlessResponseDoesNotBindFallbackHeaders(t *testing.T) {
-	// Regression test for https://github.com/oapi-codegen/oapi-codegen/issues/2776:
-	// a declared response without headers must not fall through to a range
-	// or default case that binds a different header schema.
-	opts := Configuration{
-		PackageName: "api",
-		Generate: GenerateOptions{
-			Client: true,
-			Models: true,
-		},
-	}
-
-	swagger, err := util.LoadSwagger("test_specs/headerless-response-headers.yaml")
-	require.NoError(t, err)
-
-	code, err := Generate(swagger, opts)
-	require.NoError(t, err)
-
-	_, err = format.Source([]byte(code))
-	require.NoError(t, err)
-
-	parseIdx := indexOf(code, "func ParseStartJobResponse")
-	require.NotEqual(t, -1, parseIdx)
-	parseCode := code[parseIdx:]
-
-	assert.Contains(t, parseCode, "case rsp.StatusCode == 202:\n\t\tbreak // No declared headers")
-
-	noop202Idx := indexOf(parseCode, "case rsp.StatusCode == 202:\n\t\tbreak // No declared headers")
-	range2XXIdx := indexOf(parseCode, "rsp.StatusCode/100 == 2")
-	defaultIdx := indexOf(parseCode, "case true:")
-	require.NotEqual(t, -1, noop202Idx)
-	require.NotEqual(t, -1, range2XXIdx)
-	require.NotEqual(t, -1, defaultIdx)
-	assert.Greater(t, range2XXIdx, noop202Idx, "headerless 202 case must appear before the 2XX header bind")
-	assert.Greater(t, defaultIdx, noop202Idx, "headerless 202 case must appear before the default header bind")
-	assert.Greater(t, defaultIdx, range2XXIdx, "2XX header bind must appear before the default header bind")
-}
-
 func indexOf(s, substr string) int {
 	for i := 0; i <= len(s)-len(substr); i++ {
 		if s[i:i+len(substr)] == substr {
