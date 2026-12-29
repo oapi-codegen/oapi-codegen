@@ -2834,24 +2834,28 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 			// The strict-server templates embed the reusable envelope of a
 			// $ref'd response as <Ref><Tag>Response. strict-responses.tmpl
 			// declares that envelope under the component's own name, in whichever
-			// package generates the document the component is in. So a ref which
-			// is relative to the operation's own document is named after its
-			// component, and not by RefPathToGoType: that returns the name of the
-			// response's model type, which follows x-go-name and the collision
-			// resolver of the root spec, and is a name no envelope is declared
-			// under (issues #2746 and #2747).
+			// package generates the document the component is in. So a ref is
+			// named after its component, and not by RefPathToGoType: that returns
+			// the name of the response's model type, which follows x-go-name and
+			// the collision resolver of the root spec, and is a name no envelope
+			// is declared under (issues #2746, #2747 and #2779).
 			refParts := strings.Split(responseOrRef.Ref, "/")
 			componentName := SchemaNameToTypeName(refParts[len(refParts)-1])
 
 			var refType string
 			switch {
 			case !strings.HasPrefix(responseOrRef.Ref, "#"):
-				// The ref names another file, and RefPathToGoType qualifies the
-				// name with that file's package.
-				var err error
-				refType, err = RefPathToGoType(responseOrRef.Ref)
-				if err != nil {
+				// The ref names another file, so qualify the component name with
+				// that file's package. RefPathToGoType is called for its check
+				// that the ref is mapped and points to a whole component, not for
+				// the name it returns (issue #2779).
+				if _, err := RefPathToGoType(responseOrRef.Ref); err != nil {
 					return nil, fmt.Errorf("error turning reference (%s) into a Go type: %w", responseOrRef.Ref, err)
+				}
+				if pkg := externalPackageFor(responseOrRef.Ref); pkg != "" {
+					refType = fmt.Sprintf("%s.%s", pkg, componentName)
+				} else {
+					refType = componentName
 				}
 			case externalPkg != "":
 				// The operation came from an externally-ref'd path item, so its

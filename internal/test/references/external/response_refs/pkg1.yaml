@@ -15,3 +15,29 @@ paths:
       responses:
         '200':
           $ref: "pkg2.yaml#/components/responses/ResponseWithReference"
+  # From issue-2779: a local operation keeps this document's own BadRequest
+  # response in the spec, so its x-go-name can shadow the external component.
+  /local:
+    get:
+      operationId: GetLocal
+      responses:
+        '200':
+          $ref: '#/components/responses/BadRequest'
+  /things:
+    get:
+      operationId: ListThings
+      responses:
+        '400':
+          $ref: 'pkg2.yaml#/components/responses/BadRequest'
+components:
+  responses:
+    # From issue-2779: same component key as the external response, renamed
+    # here with x-go-name. The external ref must still use the imported
+    # package's BadRequestJSONResponse envelope, not LocalRenamedJSONResponse.
+    BadRequest:
+      x-go-name: LocalRenamed
+      description: A response declared by this document
+      content:
+        application/json:
+          schema:
+            type: string

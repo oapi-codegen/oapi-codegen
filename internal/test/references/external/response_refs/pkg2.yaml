@@ -11,3 +11,14 @@ components:
   responses:
     ResponseWithReference:
       description: A response object which is referred to from another package
+    # From issue-2779: component response referenced by the same key from a
+    # root spec that renames its own response with x-go-name.
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
