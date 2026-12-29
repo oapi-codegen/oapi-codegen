@@ -97,3 +97,113 @@ func TestMalformedHeaderValueErrors(t *testing.T) {
 	}, `{"foo":"hello"}`))
 	assert.Error(t, err)
 }
+
+func TestStartJobDoesNotBindDefaultHeadersOn202(t *testing.T) {
+	rsp, err := ParseStartJobResponse(makeResponse(202, map[string]string{
+		"retry-after": "Wed, 21 Oct 2015 07:28:00 GMT",
+	}, ``))
+	require.NoError(t, err)
+	assert.Nil(t, rsp.HeadersDefault)
+
+	rsp, err = ParseStartJobResponse(makeResponse(202, nil, ``))
+	require.NoError(t, err)
+	assert.Nil(t, rsp.HeadersDefault)
+}
+
+func TestStartJobStillBindsDefaultHeadersOn500(t *testing.T) {
+	rsp, err := ParseStartJobResponse(makeResponse(500, map[string]string{
+		"retry-after": "3",
+	}, ``))
+	require.NoError(t, err)
+
+	require.NotNil(t, rsp.HeadersDefault)
+	require.NotNil(t, rsp.HeadersDefault.RetryAfter)
+	assert.Equal(t, 3, *rsp.HeadersDefault.RetryAfter)
+}
+
+func TestStartJobRangeDoesNotBind2XXHeadersOn202(t *testing.T) {
+	rsp, err := ParseStartJobRangeResponse(makeResponse(202, map[string]string{
+		"x-job-id": "7",
+	}, ``))
+	require.NoError(t, err)
+	assert.Nil(t, rsp.Headers2XX)
+}
+
+func TestStartJobRangeBindsUndeclared201To2XX(t *testing.T) {
+	rsp, err := ParseStartJobRangeResponse(makeResponse(201, map[string]string{
+		"x-job-id": "7",
+	}, ``))
+	require.NoError(t, err)
+
+	require.NotNil(t, rsp.Headers2XX)
+	require.NotNil(t, rsp.Headers2XX.XJobId)
+	assert.Equal(t, 7, *rsp.Headers2XX.XJobId)
+}
+
+func TestStartJobOwnedBinds202Headers(t *testing.T) {
+	rsp, err := ParseStartJobOwnedResponse(makeResponse(202, map[string]string{
+		"x-job-token": "tok",
+		"x-job-id":    "7",
+		"retry-after": "3",
+	}, ``))
+	require.NoError(t, err)
+
+	require.NotNil(t, rsp.Headers202)
+	require.NotNil(t, rsp.Headers202.XJobToken)
+	assert.Equal(t, "tok", *rsp.Headers202.XJobToken)
+	assert.Nil(t, rsp.Headers2XX)
+	assert.Nil(t, rsp.HeadersDefault)
+}
+
+func TestStartJobOwnedBindsUndeclared201To2XX(t *testing.T) {
+	rsp, err := ParseStartJobOwnedResponse(makeResponse(201, map[string]string{
+		"x-job-id": "7",
+	}, ``))
+	require.NoError(t, err)
+
+	require.NotNil(t, rsp.Headers2XX)
+	require.NotNil(t, rsp.Headers2XX.XJobId)
+	assert.Equal(t, 7, *rsp.Headers2XX.XJobId)
+	assert.Nil(t, rsp.Headers202)
+	assert.Nil(t, rsp.HeadersDefault)
+}
+
+func TestStartJobOwnedStillBindsDefaultHeadersOn500(t *testing.T) {
+	rsp, err := ParseStartJobOwnedResponse(makeResponse(500, map[string]string{
+		"retry-after": "3",
+	}, ``))
+	require.NoError(t, err)
+
+	require.NotNil(t, rsp.HeadersDefault)
+	require.NotNil(t, rsp.HeadersDefault.RetryAfter)
+	assert.Equal(t, 3, *rsp.HeadersDefault.RetryAfter)
+	assert.Nil(t, rsp.Headers202)
+	assert.Nil(t, rsp.Headers2XX)
+}
+
+func TestStartJobBareRangeDoesNotBindDefaultHeadersOn201(t *testing.T) {
+	rsp, err := ParseStartJobBareRangeResponse(makeResponse(201, map[string]string{
+		"retry-after": "3",
+	}, ``))
+	require.NoError(t, err)
+	assert.Nil(t, rsp.HeadersDefault)
+}
+
+func TestStartJobBareRangeDoesNotBindDefaultHeadersOn202(t *testing.T) {
+	rsp, err := ParseStartJobBareRangeResponse(makeResponse(202, map[string]string{
+		"retry-after": "Wed, 21 Oct 2015 07:28:00 GMT",
+	}, ``))
+	require.NoError(t, err)
+	assert.Nil(t, rsp.HeadersDefault)
+}
+
+func TestStartJobBareRangeStillBindsDefaultHeadersOn500(t *testing.T) {
+	rsp, err := ParseStartJobBareRangeResponse(makeResponse(500, map[string]string{
+		"retry-after": "3",
+	}, ``))
+	require.NoError(t, err)
+
+	require.NotNil(t, rsp.HeadersDefault)
+	require.NotNil(t, rsp.HeadersDefault.RetryAfter)
+	assert.Equal(t, 3, *rsp.HeadersDefault.RetryAfter)
+}

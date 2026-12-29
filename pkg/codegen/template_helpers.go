@@ -377,10 +377,11 @@ func getConditionOfResponseName(statusCodeVar, responseName string) string {
 }
 
 // responsesWithHeaders returns the subset of responses that declare headers,
-// ordered most-specific-first for emission as switch case clauses: exact
-// status codes sort numerically, range wildcards after the exact codes they
-// cover ("204" < "2XX" since 'X' > '9'), and "default" (which compiles to
-// `case true:`) after everything ('d' > 'X').
+// ordered most-specific-first: exact status codes sort numerically, range
+// wildcards after the exact codes they cover ("204" < "2XX" since 'X' > '9'),
+// and "default" after everything ('d' > 'X'). Templates use this list to emit
+// header types and Headers* fields; the header-binding switch uses
+// responsesForHeaderSwitch.
 func responsesWithHeaders(responses []ResponseDefinition) []ResponseDefinition {
 	var out []ResponseDefinition
 	for _, response := range responses {
@@ -392,6 +393,74 @@ func responsesWithHeaders(responses []ResponseDefinition) []ResponseDefinition {
 		return strings.Compare(a.StatusCode, b.StatusCode)
 	})
 	return out
+}
+
+// responsesForHeaderSwitch returns the responses that must appear as case
+// clauses in the client header-binding switch, in the same most-specific-first
+// order as responsesWithHeaders. Every response that declares headers is
+// included so those headers can be bound. A headerless range is included when
+// a default that declares headers would otherwise capture it. A headerless
+// exact status is included when a corresponding range that declares headers
+// would otherwise capture it, or, when no corresponding range is declared,
+// when a default that declares headers would otherwise capture it. Range
+// wildcards use the same uppercase "2XX" form as getConditionOfResponseName.
+func responsesForHeaderSwitch(responses []ResponseDefinition) []ResponseDefinition {
+	byStatus := make(map[string]ResponseDefinition, len(responses))
+	for _, response := range responses {
+		byStatus[response.StatusCode] = response
+	}
+
+	defaultResponse, hasDefault := byStatus["default"]
+	defaultHasHeaders := hasDefault && len(defaultResponse.Headers) > 0
+
+	var out []ResponseDefinition
+	for _, response := range responses {
+		if len(response.Headers) > 0 {
+			out = append(out, response)
+			continue
+		}
+		switch {
+		case response.StatusCode == "default":
+			continue
+		case isResponseRange(response.StatusCode):
+			if defaultHasHeaders {
+				out = append(out, response)
+			}
+		default:
+			rangeKey := correspondingResponseRange(response.StatusCode)
+			if rangeResponse, hasRange := byStatus[rangeKey]; hasRange {
+				if len(rangeResponse.Headers) > 0 {
+					out = append(out, response)
+				}
+				continue
+			}
+			if defaultHasHeaders {
+				out = append(out, response)
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b ResponseDefinition) int {
+		return strings.Compare(a.StatusCode, b.StatusCode)
+	})
+	return out
+}
+
+// isResponseRange reports whether statusCode is a range wildcard. It follows
+// getConditionOfResponseName, which only treats uppercase 1XX–5XX as ranges.
+func isResponseRange(statusCode string) bool {
+	switch statusCode {
+	case "1XX", "2XX", "3XX", "4XX", "5XX":
+		return true
+	default:
+		return false
+	}
+}
+
+func correspondingResponseRange(statusCode string) string {
+	if len(statusCode) == 0 {
+		return ""
+	}
+	return statusCode[:1] + "XX"
 }
 
 // This outputs a string array
@@ -580,6 +649,7 @@ var TemplateFunctions = template.FuncMap{
 	"genResponseUnmarshal":       genResponseUnmarshal,
 	"getConditionOfResponseName": getConditionOfResponseName,
 	"responsesWithHeaders":       responsesWithHeaders,
+	"responsesForHeaderSwitch":   responsesForHeaderSwitch,
 	"getResponseTypeDefinitions": getResponseTypeDefinitions,
 	"toStringArray":              toStringArray,
 	"lower":                      strings.ToLower,

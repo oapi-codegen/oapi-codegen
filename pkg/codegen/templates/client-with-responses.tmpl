@@ -150,8 +150,9 @@ func Parse{{genResponseTypeName $opid | ucFirst}}(rsp *http.Response) (*{{genRes
     {{$headerResponses := responsesWithHeaders .Responses}}
     {{- if $headerResponses}}
     switch {
-    {{- range $headerResponses}}
+    {{- range responsesForHeaderSwitch .Responses}}
     case {{getConditionOfResponseName "rsp.StatusCode" .StatusCode}}:
+        {{- if .Headers}}
         var headers {{genResponseTypeName $opid | ucFirst}}{{.StatusCode | ucFirst}}Headers
         {{- range .Headers}}
         if values := rsp.Header.Values("{{.Name}}"); len(values) > 0 {
@@ -169,6 +170,9 @@ func Parse{{genResponseTypeName $opid | ucFirst}}(rsp *http.Response) (*{{genRes
         }
         {{- end}}
         response.Headers{{.StatusCode | ucFirst}} = &headers
+        {{- else}}
+        break // No declared headers
+        {{- end}}
     {{- end}}
     }
     {{- end}}
