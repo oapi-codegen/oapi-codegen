@@ -377,16 +377,42 @@ func getConditionOfResponseName(statusCodeVar, responseName string) string {
 }
 
 // responsesWithHeaders returns the subset of responses that declare headers,
-// ordered most-specific-first for emission as switch case clauses: exact
-// status codes sort numerically, range wildcards after the exact codes they
-// cover ("204" < "2XX" since 'X' > '9'), and "default" (which compiles to
-// `case true:`) after everything ('d' > 'X').
+// ordered most-specific-first: exact status codes sort numerically, range
+// wildcards after the exact codes they cover ("204" < "2XX" since 'X' > '9'),
+// and "default" after everything ('d' > 'X'). Templates use this list to emit
+// header types and Headers* fields; the header-binding switch uses
+// responsesForHeaderSwitch.
 func responsesWithHeaders(responses []ResponseDefinition) []ResponseDefinition {
 	var out []ResponseDefinition
 	for _, response := range responses {
 		if len(response.Headers) > 0 {
 			out = append(out, response)
 		}
+	}
+	slices.SortFunc(out, func(a, b ResponseDefinition) int {
+		return strings.Compare(a.StatusCode, b.StatusCode)
+	})
+	return out
+}
+
+// responsesForHeaderSwitch returns the responses which get a case clause in the
+// switch that binds a client's response headers, in the same
+// most-specific-first order as responsesWithHeaders.
+//
+// A response which declares no headers gets a clause as well, and it binds
+// nothing. Without it, a response to that status would go on to the clause of
+// a range or of the default response, and be given the headers which that one
+// declares. genResponseUnmarshal does the same for a response without content.
+//
+// A default response without headers is left out: its clause would be
+// `case true:`, and there is nothing after it to keep a response away from.
+func responsesForHeaderSwitch(responses []ResponseDefinition) []ResponseDefinition {
+	var out []ResponseDefinition
+	for _, response := range responses {
+		if response.StatusCode == "default" && len(response.Headers) == 0 {
+			continue
+		}
+		out = append(out, response)
 	}
 	slices.SortFunc(out, func(a, b ResponseDefinition) int {
 		return strings.Compare(a.StatusCode, b.StatusCode)
@@ -580,6 +606,7 @@ var TemplateFunctions = template.FuncMap{
 	"genResponseUnmarshal":       genResponseUnmarshal,
 	"getConditionOfResponseName": getConditionOfResponseName,
 	"responsesWithHeaders":       responsesWithHeaders,
+	"responsesForHeaderSwitch":   responsesForHeaderSwitch,
 	"getResponseTypeDefinitions": getResponseTypeDefinitions,
 	"toStringArray":              toStringArray,
 	"lower":                      strings.ToLower,

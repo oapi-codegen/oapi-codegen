@@ -651,6 +651,10 @@ func ParseGetRenamedResponse(rsp *http.Response) (*GetRenamedResponse, error) {
 	}
 
 	switch {
+	case rsp.StatusCode == 204:
+		break // No declared headers
+	case rsp.StatusCode == 409:
+		break // No declared headers
 	case true:
 		var headers GetRenamedResponseDefaultHeaders
 		if values := rsp.Header.Values("X-Request-Id"); len(values) > 0 {
@@ -700,6 +704,10 @@ func ParseListThingsResponse(rsp *http.Response) (*ListThingsResponse, error) {
 	}
 
 	switch {
+	case rsp.StatusCode == 204:
+		break // No declared headers
+	case rsp.StatusCode == 400:
+		break // No declared headers
 	case rsp.StatusCode == 422:
 		var headers ListThingsResponse422Headers
 		if values := rsp.Header.Values("X-Request-Id"); len(values) > 0 {
