@@ -251,6 +251,8 @@ func TestRefPathToGoType(t *testing.T) {
 		name   string
 		path   string
 		goType string
+		// errContains is a part of the error for a path without a goType.
+		errContains string
 	}{
 		{
 			name:   "local-schemas",
@@ -304,13 +306,38 @@ func TestRefPathToGoType(t *testing.T) {
 			name: "url-too-deep",
 			path: "http://deepmap.com/doc.json#/components/parameters/foo/foo_bar",
 		},
+		{
+			name:        "local-property-of-schema",
+			path:        "#/components/schemas/Sample/properties/field",
+			errContains: `"#/components/schemas/Sample/properties/field" points inside a component or inside the paths`,
+		},
+		{
+			name:        "local-response-in-paths",
+			path:        "#/paths/~1me~1/put/responses/400",
+			errContains: "define what it points to as a component of its own",
+		},
+		{
+			name:        "remote-property-of-schema",
+			path:        "doc.json#/components/schemas/Sample/properties/field",
+			errContains: "points inside a component or inside the paths",
+		},
+		{
+			name:        "local-extension",
+			path:        "#/x-defs/Foo",
+			errContains: `"#/x-defs/Foo" does not point to a component, and only a component has a Go type: a reference has to look like #/components/<section>/<name>`,
+		},
+		{
+			name:        "remote-not-a-component",
+			path:        "doc.json#/foo/bar",
+			errContains: "or #/<name> in another file",
+		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			goType, err := RefPathToGoType(tc.path)
 			if tc.goType == "" {
-				assert.Error(t, err)
+				assert.ErrorContains(t, err, tc.errContains)
 				return
 			}
 

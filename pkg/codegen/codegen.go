@@ -518,6 +518,9 @@ func generate(spec *openapi3.T, opts Configuration, validate bool) (string, erro
 
 	var strictServerOut string
 	if opts.Generate.Strict {
+		if err := checkStrictResponseShortNames(ops); err != nil {
+			return "", err
+		}
 		var responses []ResponseDefinition
 		if spec.Components != nil {
 			responses, err = GenerateResponseDefinitions("", spec.Components.Responses, "")
@@ -546,6 +549,9 @@ func generate(spec *openapi3.T, opts Configuration, validate bool) (string, erro
 
 	var clientWithResponsesOut string
 	if opts.Generate.Client {
+		if err := checkClientResponseShortNames(ops); err != nil {
+			return "", err
+		}
 		clientWithResponsesOut, err = GenerateClientWithResponses(t, ops)
 		if err != nil {
 			return "", fmt.Errorf("error generating client with responses: %w", err)
@@ -1256,13 +1262,9 @@ func GenerateTypesForParameters(t *template.Template, params map[string]*openapi
 			return nil, fmt.Errorf("error generating Go type for schema in parameter %s: %w", paramName, err)
 		}
 
-		goTypeName, err := renameParameter(paramName, paramOrRef)
+		goTypeName, err := componentParameterTypeName(paramName, paramOrRef)
 		if err != nil {
-			return nil, fmt.Errorf("error making name for components/parameters/%s: %w", paramName, err)
-		}
-
-		if resolved := resolvedNameForComponent("parameters", paramName); resolved != "" {
-			goTypeName = resolved
+			return nil, err
 		}
 
 		// A oneOf/anyOf parameter's members were named from an empty path
@@ -1276,24 +1278,104 @@ func GenerateTypesForParameters(t *template.Template, params map[string]*openapi
 			types = append(types, goType.AdditionalTypes...)
 		}
 
-		typeDef := TypeDefinition{
+		types = append(types, TypeDefinition{
 			JsonName: paramName,
 			Schema:   goType,
 			TypeName: goTypeName,
-		}
-
-		if paramOrRef.Ref != "" {
-			// Generate a reference type for referenced parameters
-			refType, err := RefPathToGoType(paramOrRef.Ref)
-			if err != nil {
-				return nil, fmt.Errorf("error generating Go type for (%s) in parameter %s: %w", paramOrRef.Ref, paramName, err)
-			}
-			typeDef.TypeName = SchemaNameToTypeName(refType)
-		}
-
-		types = append(types, typeDef)
+		})
 	}
 	return types, nil
+}
+
+// componentParameterTypeName returns the Go type name that
+// GenerateTypesForParameters declares for components/parameters/<paramName>.
+// It honours x-go-name on the parameter and resolved-name collision handling.
+//
+// An entry that is a `$ref` to another entry of components/parameters has no
+// type of its own. It is the entry it points to, however many `$ref`s away
+// that is, so it is declared under that entry's name, where the two
+// declarations are the same and one is dropped. describeParameters uses the
+// same name for an operation's parameter, which would otherwise be typed by
+// the name in its `$ref`, a type that nothing declares (issue #2772).
+func componentParameterTypeName(paramName string, paramOrRef *openapi3.ParameterRef) (string, error) {
+	paramName, paramOrRef = componentParameterAliasTarget(paramName, paramOrRef)
+
+	goTypeName, err := renameParameter(paramName, paramOrRef)
+	if err != nil {
+		return "", fmt.Errorf("error making name for components/parameters/%s: %w", paramName, err)
+	}
+
+	if resolved := resolvedNameForComponent("parameters", paramName); resolved != "" {
+		goTypeName = resolved
+	}
+
+	if paramOrRef.Ref != "" {
+		// The entry points outside this spec's components/parameters, such
+		// as into another file. Name it after what it points to.
+		refType, err := RefPathToGoType(paramOrRef.Ref)
+		if err != nil {
+			return "", fmt.Errorf("error generating Go type for (%s) in parameter %s: %w", paramOrRef.Ref, paramName, err)
+		}
+		goTypeName = SchemaNameToTypeName(refType)
+	}
+
+	return goTypeName, nil
+}
+
+// componentParameterAliasTarget follows a components/parameters entry that is
+// a `$ref` to another entry of the spec being generated, through as many such
+// entries as it takes, and returns the name and the entry it ends at. An entry
+// that is no such `$ref` is returned as it is.
+func componentParameterAliasTarget(paramName string, paramOrRef *openapi3.ParameterRef) (string, *openapi3.ParameterRef) {
+	if globalState.spec == nil || globalState.spec.Components == nil {
+		return paramName, paramOrRef
+	}
+	params := globalState.spec.Components.Parameters
+
+	// The loader rejects a `$ref` that leads back to itself; the bound only
+	// keeps a spec built in code from looping here.
+	for range len(params) {
+		targetName, ok := strings.CutPrefix(paramOrRef.Ref, componentParametersRefPrefix)
+		if !ok {
+			break
+		}
+		target, ok := params[targetName]
+		if !ok || target == nil || target.Value == nil {
+			break
+		}
+		paramName, paramOrRef = targetName, target
+	}
+	return paramName, paramOrRef
+}
+
+// componentParametersRefPrefix is what a `$ref` to an entry of this spec's
+// components/parameters starts with.
+const componentParametersRefPrefix = "#/components/parameters/"
+
+// componentParameterRefTypeName resolves a parameter `$ref` that points at a
+// components/parameters entry of the spec being generated to the Go type name
+// GenerateTypesForParameters declares for that entry. It returns "" when the
+// ref points somewhere else, in which case the caller must not assume a local
+// type of that name exists.
+//
+// A `$ref` is relative to the document it is written in. One in a path item
+// that was itself pulled in from another file reads the same as one in this
+// spec, but points into that file's components. Comparing the parameter the
+// ref resolved to with the one this spec's entry resolved to tells the two
+// apart.
+func componentParameterRefTypeName(paramOrRef *openapi3.ParameterRef) (string, error) {
+	paramName, ok := strings.CutPrefix(paramOrRef.Ref, componentParametersRefPrefix)
+	if !ok {
+		return "", nil
+	}
+	if globalState.spec == nil || globalState.spec.Components == nil {
+		return "", nil
+	}
+	componentRef, ok := globalState.spec.Components.Parameters[paramName]
+	if !ok || componentRef == nil || componentRef.Value == nil || componentRef.Value != paramOrRef.Value {
+		return "", nil
+	}
+	return componentParameterTypeName(paramName, componentRef)
 }
 
 // componentResponseTypeName returns the Go type name that GenerateTypesForResponses

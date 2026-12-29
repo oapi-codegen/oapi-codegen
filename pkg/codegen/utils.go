@@ -470,12 +470,8 @@ func refPathToGoType(refPath string, local bool) (string, error) {
 func refPathToGoTypeSelf(refPath string, local bool) (string, error) {
 	pathParts := strings.Split(refPath, "/")
 	depth := len(pathParts)
-	if local {
-		if depth != 4 {
-			return "", fmt.Errorf("unexpected reference depth: %d for ref: %s local: %t", depth, refPath, local)
-		}
-	} else if depth != 4 && depth != 2 {
-		return "", fmt.Errorf("unexpected reference depth: %d for ref: %s local: %t", depth, refPath, local)
+	if depth != 4 && (local || depth != 2) {
+		return "", unsupportedRefError(refPath, local)
 	}
 
 	// When multi-pass name resolution is active, the resolved name takes
@@ -505,6 +501,28 @@ func refPathToGoTypeSelf(refPath string, local bool) (string, error) {
 	// we use as the base for a type name.
 	lastPart := pathParts[len(pathParts)-1]
 	return SchemaNameToTypeName(lastPart), nil
+}
+
+// unsupportedRefError says why refPath can't be turned into the name of a Go
+// type, and what to change in the document.
+//
+// Only a whole component has a Go type. Go has no way to name the type of a
+// part of one, such as a property of a schema, so a reference to such a part
+// has nothing to refer to in the generated code.
+func unsupportedRefError(refPath string, local bool) error {
+	insideComponent := strings.HasPrefix(refPath, "#/components/") && strings.Count(refPath, "/") > 3
+	if insideComponent || strings.HasPrefix(refPath, "#/paths/") {
+		return fmt.Errorf("reference %q points inside a component or inside the paths, and only a whole component has a Go type: "+
+			"define what it points to as a component of its own, such as #/components/schemas/<Name>, "+
+			"and use a reference to that component in both places", refPath)
+	}
+
+	form := "#/components/<section>/<name>"
+	if !local {
+		form += ", or #/<name> in another file"
+	}
+	return fmt.Errorf("reference %q does not point to a component, and only a component has a Go type: "+
+		"a reference has to look like %s", refPath, form)
 }
 
 func refPathToGoTypeRemote(flatComponent string, goPkg goImport) (string, error) {

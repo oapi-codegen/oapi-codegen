@@ -74,6 +74,9 @@ type ServerInterface interface {
 	// (POST /urlencoded)
 	URLEncodedExample(c *gin.Context)
 
+	// (POST /vendor-json/{name})
+	VendorJSONExample(c *gin.Context, name string)
+
 	// (POST /with-headers)
 	HeadersExample(c *gin.Context, params HeadersExampleParams)
 
@@ -309,6 +312,31 @@ func (siw *ServerInterfaceWrapper) URLEncodedExample(c *gin.Context) {
 	siw.Handler.URLEncodedExample(c)
 }
 
+// VendorJSONExample operation middleware
+func (siw *ServerInterfaceWrapper) VendorJSONExample(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", c.Param("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter name: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.VendorJSONExample(c, name)
+}
+
 // HeadersExample operation middleware
 func (siw *ServerInterfaceWrapper) HeadersExample(c *gin.Context) {
 
@@ -427,6 +455,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/required-text-body", wrapper.RequiredTextBody)
 	router.GET(options.BaseURL+"/reserved-go-keyword-parameters/:type", wrapper.ReservedGoKeywordParameters)
 	router.POST(options.BaseURL+"/same-name-param-and-body-property/:name", wrapper.SameNameParamAndBodyProperty)
+	router.POST(options.BaseURL+"/vendor-json/:name", wrapper.VendorJSONExample)
 	router.POST(options.BaseURL+"/with-union", wrapper.UnionExample)
 }
 
@@ -477,8 +506,10 @@ func (response JSONExample200JSONResponse) VisitJSONExampleResponse(w http.Respo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type JSONExample400Response = BadrequestResponse
@@ -513,8 +544,14 @@ func (response MultipartExample200MultipartResponse) VisitMultipartExampleRespon
 	w.Header().Set("Content-Type", writer.FormDataContentType())
 	w.WriteHeader(200)
 
-	defer writer.Close()
-	return response(writer)
+	if err := response(writer); err != nil {
+		// The closing boundary is left out, so that the body doesn't look complete.
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	if err := writer.Close(); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type MultipartExample400Response = BadrequestResponse
@@ -549,8 +586,14 @@ func (response MultipartRelatedExample200MultipartResponse) VisitMultipartRelate
 	w.Header().Set("Content-Type", mime.FormatMediaType("multipart/related", map[string]string{"boundary": writer.Boundary()}))
 	w.WriteHeader(200)
 
-	defer writer.Close()
-	return response(writer)
+	if err := response(writer); err != nil {
+		// The closing boundary is left out, so that the body doesn't look complete.
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	if err := writer.Close(); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type MultipartRelatedExample400Response = BadrequestResponse
@@ -605,8 +648,10 @@ func (response MultipleRequestAndResponseTypes200JSONResponse) VisitMultipleRequ
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type MultipleRequestAndResponseTypes200FormdataResponse Example
@@ -619,8 +664,10 @@ func (response MultipleRequestAndResponseTypes200FormdataResponse) VisitMultiple
 	}
 	w.Header().Set("Content-Type", "application/x-www-form-urlencoded")
 	w.WriteHeader(200)
-	_, err = w.Write([]byte(form.Encode()))
-	return err
+	if _, err := w.Write([]byte(form.Encode())); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type MultipleRequestAndResponseTypes200ImagepngResponse struct {
@@ -628,19 +675,45 @@ type MultipleRequestAndResponseTypes200ImagepngResponse struct {
 	ContentLength int64
 }
 
-func (response MultipleRequestAndResponseTypes200ImagepngResponse) VisitMultipleRequestAndResponseTypesResponse(w http.ResponseWriter) error {
+// MultipleRequestAndResponseTypes200ImagepngWriterResponse is the response of
+// MultipleRequestAndResponseTypes200ImagepngResponse with a body that a function writes, instead
+// of one that is copied from a reader.
+type MultipleRequestAndResponseTypes200ImagepngWriterResponse struct {
+	// Body writes the response body. It is called once the status and the
+	// headers have been sent, so an error it returns can't become an error
+	// response: it is passed to ResponseAbortedHandlerFunc, which by default
+	// aborts the response. A nil Body is an empty body.
+	Body          func(w http.ResponseWriter) error
+	ContentLength int64
+}
 
+func (response MultipleRequestAndResponseTypes200ImagepngWriterResponse) VisitMultipleRequestAndResponseTypesResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "image/png")
 	if response.ContentLength != 0 {
 		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
 	}
 	w.WriteHeader(200)
 
-	if closer, ok := response.Body.(io.ReadCloser); ok {
-		defer closer.Close()
+	if response.Body == nil {
+		return nil
 	}
-	_, err := io.Copy(w, response.Body)
-	return err
+	if err := response.Body(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
+}
+
+func (response MultipleRequestAndResponseTypes200ImagepngResponse) VisitMultipleRequestAndResponseTypesResponse(w http.ResponseWriter) error {
+	return MultipleRequestAndResponseTypes200ImagepngWriterResponse{
+		Body: func(w http.ResponseWriter) error {
+			if closer, ok := response.Body.(io.ReadCloser); ok {
+				defer closer.Close()
+			}
+			_, err := io.Copy(w, response.Body)
+			return err
+		},
+		ContentLength: response.ContentLength,
+	}.VisitMultipleRequestAndResponseTypesResponse(w)
 }
 
 type MultipleRequestAndResponseTypes200MultipartResponse func(writer *multipart.Writer) error
@@ -651,8 +724,14 @@ func (response MultipleRequestAndResponseTypes200MultipartResponse) VisitMultipl
 	w.Header().Set("Content-Type", writer.FormDataContentType())
 	w.WriteHeader(200)
 
-	defer writer.Close()
-	return response(writer)
+	if err := response(writer); err != nil {
+		// The closing boundary is left out, so that the body doesn't look complete.
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	if err := writer.Close(); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type MultipleRequestAndResponseTypes200TextResponse string
@@ -662,8 +741,10 @@ func (response MultipleRequestAndResponseTypes200TextResponse) VisitMultipleRequ
 	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(200)
 
-	_, err := w.Write([]byte(fmt.Sprint(response)))
-	return err
+	if _, err := w.Write([]byte(fmt.Sprint(response))); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type MultipleRequestAndResponseTypes400Response = BadrequestResponse
@@ -744,8 +825,10 @@ func (response RequiredJSONBody200JSONResponse) VisitRequiredJSONBodyResponse(w 
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type RequiredJSONBody400Response = BadrequestResponse
@@ -779,8 +862,10 @@ func (response RequiredTextBody200TextResponse) VisitRequiredTextBodyResponse(w 
 	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(200)
 
-	_, err := w.Write([]byte(fmt.Sprint(response)))
-	return err
+	if _, err := w.Write([]byte(fmt.Sprint(response))); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type RequiredTextBody400Response = BadrequestResponse
@@ -814,8 +899,10 @@ func (response ReservedGoKeywordParameters200TextResponse) VisitReservedGoKeywor
 	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(200)
 
-	_, err := w.Write([]byte(fmt.Sprint(response)))
-	return err
+	if _, err := w.Write([]byte(fmt.Sprint(response))); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type ReusableResponsesRequestObject struct {
@@ -850,8 +937,10 @@ func (response ReusableResponses200JSONResponse) VisitReusableResponsesResponse(
 		w.Header().Set("header2", v)
 	}
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type ReusableResponses400Response = BadrequestResponse
@@ -890,8 +979,10 @@ func (response ReusableURLEncodedResponse200FormdataResponse) VisitReusableURLEn
 	}
 	w.Header().Set("Content-Type", "application/x-www-form-urlencoded")
 	w.WriteHeader(200)
-	_, err = w.Write([]byte(form.Encode()))
-	return err
+	if _, err := w.Write([]byte(form.Encode())); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type ReusableURLEncodedResponse400Response = BadrequestResponse
@@ -943,8 +1034,10 @@ func (response SameNameParamAndBodyProperty200JSONResponse) VisitSameNameParamAn
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type TextExampleRequestObject struct {
@@ -962,8 +1055,10 @@ func (response TextExample200TextResponse) VisitTextExampleResponse(w http.Respo
 	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(200)
 
-	_, err := w.Write([]byte(fmt.Sprint(response)))
-	return err
+	if _, err := w.Write([]byte(fmt.Sprint(response))); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type TextExample400Response = BadrequestResponse
@@ -995,19 +1090,45 @@ type UnknownExample200Videomp4Response struct {
 	ContentLength int64
 }
 
-func (response UnknownExample200Videomp4Response) VisitUnknownExampleResponse(w http.ResponseWriter) error {
+// UnknownExample200Videomp4WriterResponse is the response of
+// UnknownExample200Videomp4Response with a body that a function writes, instead
+// of one that is copied from a reader.
+type UnknownExample200Videomp4WriterResponse struct {
+	// Body writes the response body. It is called once the status and the
+	// headers have been sent, so an error it returns can't become an error
+	// response: it is passed to ResponseAbortedHandlerFunc, which by default
+	// aborts the response. A nil Body is an empty body.
+	Body          func(w http.ResponseWriter) error
+	ContentLength int64
+}
 
+func (response UnknownExample200Videomp4WriterResponse) VisitUnknownExampleResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "video/mp4")
 	if response.ContentLength != 0 {
 		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
 	}
 	w.WriteHeader(200)
 
-	if closer, ok := response.Body.(io.ReadCloser); ok {
-		defer closer.Close()
+	if response.Body == nil {
+		return nil
 	}
-	_, err := io.Copy(w, response.Body)
-	return err
+	if err := response.Body(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
+}
+
+func (response UnknownExample200Videomp4Response) VisitUnknownExampleResponse(w http.ResponseWriter) error {
+	return UnknownExample200Videomp4WriterResponse{
+		Body: func(w http.ResponseWriter) error {
+			if closer, ok := response.Body.(io.ReadCloser); ok {
+				defer closer.Close()
+			}
+			_, err := io.Copy(w, response.Body)
+			return err
+		},
+		ContentLength: response.ContentLength,
+	}.VisitUnknownExampleResponse(w)
 }
 
 type UnknownExample400Response = BadrequestResponse
@@ -1041,19 +1162,47 @@ type UnspecifiedContentType200VideoResponse struct {
 	ContentLength int64
 }
 
-func (response UnspecifiedContentType200VideoResponse) VisitUnspecifiedContentTypeResponse(w http.ResponseWriter) error {
+// UnspecifiedContentType200VideoWriterResponse is the response of
+// UnspecifiedContentType200VideoResponse with a body that a function writes, instead
+// of one that is copied from a reader.
+type UnspecifiedContentType200VideoWriterResponse struct {
+	// Body writes the response body. It is called once the status and the
+	// headers have been sent, so an error it returns can't become an error
+	// response: it is passed to ResponseAbortedHandlerFunc, which by default
+	// aborts the response. A nil Body is an empty body.
+	Body          func(w http.ResponseWriter) error
+	ContentType   string
+	ContentLength int64
+}
 
+func (response UnspecifiedContentType200VideoWriterResponse) VisitUnspecifiedContentTypeResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", response.ContentType)
 	if response.ContentLength != 0 {
 		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
 	}
 	w.WriteHeader(200)
 
-	if closer, ok := response.Body.(io.ReadCloser); ok {
-		defer closer.Close()
+	if response.Body == nil {
+		return nil
 	}
-	_, err := io.Copy(w, response.Body)
-	return err
+	if err := response.Body(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
+}
+
+func (response UnspecifiedContentType200VideoResponse) VisitUnspecifiedContentTypeResponse(w http.ResponseWriter) error {
+	return UnspecifiedContentType200VideoWriterResponse{
+		Body: func(w http.ResponseWriter) error {
+			if closer, ok := response.Body.(io.ReadCloser); ok {
+				defer closer.Close()
+			}
+			_, err := io.Copy(w, response.Body)
+			return err
+		},
+		ContentType:   response.ContentType,
+		ContentLength: response.ContentLength,
+	}.VisitUnspecifiedContentTypeResponse(w)
 }
 
 type UnspecifiedContentType400Response = BadrequestResponse
@@ -1106,8 +1255,10 @@ func (response URLEncodedExample200FormdataResponse) VisitURLEncodedExampleRespo
 	}
 	w.Header().Set("Content-Type", "application/x-www-form-urlencoded")
 	w.WriteHeader(200)
-	_, err = w.Write([]byte(form.Encode()))
-	return err
+	if _, err := w.Write([]byte(form.Encode())); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type URLEncodedExample400Response = BadrequestResponse
@@ -1123,6 +1274,45 @@ type URLEncodedExampledefaultResponse struct {
 
 func (response URLEncodedExampledefaultResponse) VisitURLEncodedExampleResponse(w http.ResponseWriter) error {
 	w.WriteHeader(response.StatusCode)
+	return nil
+}
+
+type VendorJSONExampleRequestObject struct {
+	Name string `json:"name"`
+	Body *VendorJSONExampleApplicationVndExamplePlusJSONRequestBody
+}
+
+type VendorJSONExampleResponseObject interface {
+	VisitVendorJSONExampleResponse(w http.ResponseWriter) error
+}
+
+type VendorJSONExample200JSONResponse SameName
+
+func (response VendorJSONExample200JSONResponse) VisitVendorJSONExampleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	// The response type doesn't have the methods of SameName, so marshal it as SameName,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted SameName
+	var body any = (*SameName)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
 	return nil
 }
 
@@ -1187,8 +1377,10 @@ func (response HeadersExample200JSONResponse) VisitHeadersExampleResponse(w http
 		}
 	}
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type HeadersExample400Response = BadrequestResponse
@@ -1247,8 +1439,10 @@ func (response UnionExample200ApplicationAlternativePlusJSONResponse) VisitUnion
 		w.Header().Set("header2", v)
 	}
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type UnionExample200JSONResponse struct {
@@ -1278,8 +1472,10 @@ func (response UnionExample200JSONResponse) VisitUnionExampleResponse(w http.Res
 		w.Header().Set("header2", v)
 	}
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type UnionExample400Response = BadrequestResponse
@@ -1346,6 +1542,9 @@ type StrictServerInterface interface {
 	// (POST /urlencoded)
 	URLEncodedExample(ctx context.Context, request URLEncodedExampleRequestObject) (URLEncodedExampleResponseObject, error)
 
+	// (POST /vendor-json/{name})
+	VendorJSONExample(ctx context.Context, request VendorJSONExampleRequestObject) (VendorJSONExampleResponseObject, error)
+
 	// (POST /with-headers)
 	HeadersExample(ctx context.Context, request HeadersExampleRequestObject) (HeadersExampleResponseObject, error)
 
@@ -1372,6 +1571,20 @@ type StrictGinServerOptions struct {
 	// serialize (Visit*Response returns an error) or when the handler returns
 	// an unexpected response type. The default returns 500.
 	ResponseErrorHandlerFunc func(ctx *gin.Context, err error)
+	// ResponseAbortedHandlerFunc is called when a response fails after its
+	// status line and headers have been sent: Visit*Response returned an
+	// error that wraps http.ErrAbortHandler. That is a response body that
+	// could not be read or written to the end, usually because the client
+	// went away. It is too late to send an error response, so this must not
+	// write to the response. The default panics with http.ErrAbortHandler,
+	// which makes net/http abort the response, so that the client sees a
+	// truncated one instead of one that looks complete. Set it to log or
+	// count the error; a handler that returns instead of panicking ends the
+	// response as it stands.
+	//
+	// gin.Recovery recovers that panic without passing it on, so with that
+	// middleware installed the response is not aborted.
+	ResponseAbortedHandlerFunc func(ctx *gin.Context, err error)
 }
 
 func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareFunc) ServerInterface {
@@ -1384,6 +1597,9 @@ func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareF
 		},
 		ResponseErrorHandlerFunc: func(ctx *gin.Context, err error) {
 			ctx.JSON(http.StatusInternalServerError, gin.H{"msg": err.Error()})
+		},
+		ResponseAbortedHandlerFunc: func(ctx *gin.Context, err error) {
+			panic(http.ErrAbortHandler)
 		},
 	}}
 }
@@ -1404,6 +1620,11 @@ func NewStrictHandlerWithOptions(ssi StrictServerInterface, middlewares []Strict
 			ctx.JSON(http.StatusInternalServerError, gin.H{"msg": err.Error()})
 		}
 	}
+	if options.ResponseAbortedHandlerFunc == nil {
+		options.ResponseAbortedHandlerFunc = func(ctx *gin.Context, err error) {
+			panic(http.ErrAbortHandler)
+		}
+	}
 	return &strictHandler{ssi: ssi, middlewares: middlewares, options: options}
 }
 
@@ -1411,6 +1632,18 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictGinServerOptions
+}
+
+// visitError passes an error that a Visit*Response method returned to the
+// handler for it. An error that wraps http.ErrAbortHandler happened after the
+// status line and headers were sent, when an error response can no longer be
+// sent.
+func (sh *strictHandler) visitError(ctx *gin.Context, err error) {
+	if errors.Is(err, http.ErrAbortHandler) {
+		sh.options.ResponseAbortedHandlerFunc(ctx, err)
+		return
+	}
+	sh.options.ResponseErrorHandlerFunc(ctx, err)
 }
 
 // JSONExample operation middleware
@@ -1451,7 +1684,7 @@ func (sh *strictHandler) JSONExample(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(JSONExampleResponseObject); ok {
 		if err := validResponse.VisitJSONExampleResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -1482,7 +1715,7 @@ func (sh *strictHandler) MultipartExample(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(MultipartExampleResponseObject); ok {
 		if err := validResponse.VisitMultipartExampleResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -1516,7 +1749,7 @@ func (sh *strictHandler) MultipartRelatedExample(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(MultipartRelatedExampleResponseObject); ok {
 		if err := validResponse.VisitMultipartRelatedExampleResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -1598,7 +1831,7 @@ func (sh *strictHandler) MultipleRequestAndResponseTypes(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(MultipleRequestAndResponseTypesResponseObject); ok {
 		if err := validResponse.VisitMultipleRequestAndResponseTypesResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -1622,7 +1855,7 @@ func (sh *strictHandler) NoContentHeaders(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(NoContentHeadersResponseObject); ok {
 		if err := validResponse.VisitNoContentHeadersResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -1664,7 +1897,7 @@ func (sh *strictHandler) RequiredJSONBody(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(RequiredJSONBodyResponseObject); ok {
 		if err := validResponse.VisitRequiredJSONBodyResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -1696,7 +1929,7 @@ func (sh *strictHandler) RequiredTextBody(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(RequiredTextBodyResponseObject); ok {
 		if err := validResponse.VisitRequiredTextBodyResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -1722,7 +1955,7 @@ func (sh *strictHandler) ReservedGoKeywordParameters(ctx *gin.Context, pType str
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ReservedGoKeywordParametersResponseObject); ok {
 		if err := validResponse.VisitReservedGoKeywordParametersResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -1767,7 +2000,7 @@ func (sh *strictHandler) ReusableResponses(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ReusableResponsesResponseObject); ok {
 		if err := validResponse.VisitReusableResponsesResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -1802,7 +2035,7 @@ func (sh *strictHandler) ReusableURLEncodedResponse(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(ReusableURLEncodedResponseResponseObject); ok {
 		if err := validResponse.VisitReusableURLEncodedResponseResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -1849,7 +2082,7 @@ func (sh *strictHandler) SameNameParamAndBodyProperty(ctx *gin.Context, name str
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(SameNameParamAndBodyPropertyResponseObject); ok {
 		if err := validResponse.VisitSameNameParamAndBodyPropertyResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -1883,7 +2116,7 @@ func (sh *strictHandler) TextExample(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(TextExampleResponseObject); ok {
 		if err := validResponse.VisitTextExampleResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -1909,7 +2142,7 @@ func (sh *strictHandler) UnknownExample(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(UnknownExampleResponseObject); ok {
 		if err := validResponse.VisitUnknownExampleResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -1937,7 +2170,7 @@ func (sh *strictHandler) UnspecifiedContentType(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(UnspecifiedContentTypeResponseObject); ok {
 		if err := validResponse.VisitUnspecifiedContentTypeResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -1972,7 +2205,54 @@ func (sh *strictHandler) URLEncodedExample(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(URLEncodedExampleResponseObject); ok {
 		if err := validResponse.VisitURLEncodedExampleResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VendorJSONExample operation middleware
+func (sh *strictHandler) VendorJSONExample(ctx *gin.Context, name string) {
+	var request VendorJSONExampleRequestObject
+
+	request.Name = name
+
+	var body VendorJSONExampleApplicationVndExamplePlusJSONRequestBody
+	var err error
+	// A request validator built on kin-openapi's openapi3filter with
+	// KeepValidatedValue leaves the value it validated on the body. Bind
+	// that value, matching member names exactly, so the handler receives
+	// what was validated instead of a second, case-insensitive decode.
+	if vb, ok := ctx.Request.Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+		err = ctx.ShouldBindJSON(&body)
+	} else if binding.Validator != nil {
+		// ShouldBindJSON runs the struct validator after decoding; keep that.
+		err = binding.Validator.ValidateStruct(&body)
+	}
+	if err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(ctx, err)
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx *gin.Context, request any) (any, error) {
+		return sh.ssi.VendorJSONExample(ctx, request.(VendorJSONExampleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VendorJSONExample")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(VendorJSONExampleResponseObject); ok {
+		if err := validResponse.VisitVendorJSONExampleResponse(ctx.Writer); err != nil {
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -2019,7 +2299,7 @@ func (sh *strictHandler) HeadersExample(ctx *gin.Context, params HeadersExampleP
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(HeadersExampleResponseObject); ok {
 		if err := validResponse.VisitHeadersExampleResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -2064,7 +2344,7 @@ func (sh *strictHandler) UnionExample(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(UnionExampleResponseObject); ok {
 		if err := validResponse.VisitUnionExampleResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
@@ -2076,31 +2356,33 @@ func (sh *strictHandler) UnionExample(ctx *gin.Context) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"AA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

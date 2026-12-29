@@ -40,6 +40,7 @@ func TestIrisServer(t *testing.T) {
 	i := iris.New()
 	irisAPI.RegisterHandlers(i, strictHandler)
 	testImpl(t, i)
+	testVendorJSON(t, i)
 }
 
 func TestChiServer(t *testing.T) {
@@ -48,6 +49,7 @@ func TestChiServer(t *testing.T) {
 	r := chi.NewRouter()
 	handler := chiAPI.HandlerFromMux(strictHandler, r)
 	testImpl(t, handler)
+	testVendorJSON(t, handler)
 }
 
 func TestEchoServer(t *testing.T) {
@@ -73,6 +75,7 @@ func TestGinServer(t *testing.T) {
 	r := gin.New()
 	ginAPI.RegisterHandlers(r, strictHandler)
 	testImpl(t, r)
+	testVendorJSON(t, r)
 }
 
 // Fiber v3 specializes the shared strict Fiber template through the hooks in
@@ -86,6 +89,7 @@ func TestFiberV3Server(t *testing.T) {
 	app := fiberv3.New()
 	fiberv3API.RegisterHandlers(app, strictHandler)
 	testImpl(t, fiberv3adaptor.FiberApp(app))
+	testVendorJSON(t, fiberv3adaptor.FiberApp(app))
 }
 
 type erroringFiberV3Server struct{ fiberv3API.StrictServer }
@@ -106,6 +110,19 @@ func TestFiberV3HandlerErrorIsServerError(t *testing.T) {
 	requestBody := clientAPI.Example{Value: &value}
 	rr := testutil.NewRequest().Post("/json").WithJsonBody(requestBody).GoWithHTTPHandler(t, fiberv3adaptor.FiberApp(app)).Recorder
 	assert.Equal(t, http.StatusInternalServerError, rr.Code)
+}
+
+// testVendorJSON sends a request body in a JSON media type other than
+// application/json (issue #2744). Every backend decodes it but Echo, whose
+// binder refuses the media type: the echo and echo5 packages test that.
+func testVendorJSON(t *testing.T, handler http.Handler) {
+	t.Run("VendorJSONExample", func(t *testing.T) {
+		for _, contentType := range []string{"application/vnd.example+json", "application/vnd.example+json; charset=utf-8"} {
+			rr := testutil.NewRequest().Post("/vendor-json/path-value").WithContentType(contentType).WithBody([]byte(`{"name":"body-value"}`)).GoWithHTTPHandler(t, handler).Recorder
+			assert.Equal(t, http.StatusOK, rr.Code, contentType)
+			assert.JSONEq(t, `{"name":"body-value"}`, rr.Body.String(), contentType)
+		}
+	})
 }
 
 func testImpl(t *testing.T, handler http.Handler) {

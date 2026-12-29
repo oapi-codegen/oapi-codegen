@@ -1,0 +1,73 @@
+openapi: "3.0.3"
+info:
+  title: Component parameters that are a $ref to another component parameter
+  version: 1.0.0
+paths:
+  /things/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ThingId'
+    get:
+      operationId: getThing
+      parameters:
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Ordering'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Correlation'
+        - $ref: '#/components/parameters/Login'
+      responses:
+        '204':
+          description: no content
+components:
+  parameters:
+    # Each of these is another entry under a second name.
+    ThingId:
+      $ref: '#/components/parameters/Id'
+    PageSize:
+      $ref: '#/components/parameters/Limit'
+    Search:
+      $ref: '#/components/parameters/Filter'
+    Correlation:
+      $ref: '#/components/parameters/Trace'
+    Login:
+      $ref: '#/components/parameters/Session'
+    # Two $refs away from the entry that declares the parameter.
+    Ordering:
+      $ref: '#/components/parameters/OrderingV1'
+    OrderingV1:
+      $ref: '#/components/parameters/Sort'
+
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+    Sort:
+      name: sort
+      in: query
+      schema:
+        type: string
+        enum: [asc, desc]
+    Filter:
+      name: filter
+      in: query
+      schema:
+        oneOf:
+          - type: string
+          - type: integer
+    Trace:
+      name: X-Trace
+      in: header
+      x-go-name: TraceHeader
+      schema:
+        type: string
+    Session:
+      name: session
+      in: cookie
+      schema:
+        type: string
