@@ -1,0 +1,92 @@
+openapi: "3.0.3"
+info:
+  title: Strict responses that fail after their headers were sent
+  version: 1.0.0
+# From issue-1647: a download that failed part-way got the error handler's
+# response appended to the body that had already started, behind a second
+# WriteHeader. Each operation here returns a response in a different kind of
+# body, so that the tests can fail each of them before and after its headers.
+paths:
+  /download:
+    get:
+      operationId: download
+      responses:
+        "200":
+          description: A body in a media type the strict server doesn't encode, declared inline.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+  /report:
+    get:
+      operationId: report
+      responses:
+        "200":
+          $ref: "#/components/responses/Report"
+  /archive:
+    get:
+      operationId: archive
+      responses:
+        "200":
+          description: A body the strict server doesn't encode, with a response header.
+          headers:
+            X-Checksum:
+              required: true
+              schema:
+                type: string
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        default:
+          description: The same without a fixed status code.
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+  /events:
+    get:
+      operationId: events
+      responses:
+        "200":
+          description: A body in a streaming media type.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+  /parts:
+    get:
+      operationId: parts
+      responses:
+        "200":
+          description: A multipart body, which a function writes.
+          content:
+            multipart/form-data:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string
+  /document:
+    get:
+      operationId: document
+      responses:
+        "200":
+          description: A JSON body, which is encoded into a buffer before the headers are sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+components:
+  responses:
+    Report:
+      description: A body in a media type the strict server doesn't encode, declared as a component.
+      content:
+        application/pdf:
+          schema:
+            type: string
+            format: binary

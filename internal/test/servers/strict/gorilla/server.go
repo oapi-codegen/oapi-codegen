@@ -141,3 +141,10 @@ func (s StrictServer) SameNameParamAndBodyProperty(ctx context.Context, request 
 	}
 	return SameNameParamAndBodyProperty200JSONResponse(*request.Body), nil
 }
+
+func (s StrictServer) VendorJSONExample(ctx context.Context, request VendorJSONExampleRequestObject) (VendorJSONExampleResponseObject, error) {
+	if request.Body == nil {
+		return VendorJSONExample200JSONResponse{}, nil
+	}
+	return VendorJSONExample200JSONResponse(*request.Body), nil
+}

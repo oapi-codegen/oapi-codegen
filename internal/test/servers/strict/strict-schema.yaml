@@ -372,6 +372,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/sameName"
+  # From issue-2744: a request body with a +json suffix is JSON. Echo's
+  # binder does not decode it, and the strict Echo server says so.
+  /vendor-json/{name}:
+    post:
+      operationId: VendorJSONExample
+      description: |
+        A JSON request body in a media type other than application/json. The
+        path parameter shares its name with a body property, as in
+        SameNameParamAndBodyProperty.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/vnd.example+json:
+            schema:
+              $ref: "#/components/schemas/sameName"
+      responses:
+        200:
+          description: Echoes the request body back
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/sameName"
   /with-union:
     post:
       operationId: UnionExample
