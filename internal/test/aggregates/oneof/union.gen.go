@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -1024,8 +1025,10 @@ func (response GetBag200JSONResponse) VisitGetBagResponse(w http.ResponseWriter)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type GetBothRequestObject struct {
@@ -1053,8 +1056,10 @@ func (response GetBoth200JSONResponse) VisitGetBothResponse(w http.ResponseWrite
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type GetEventRequestObject struct {
@@ -1082,8 +1087,10 @@ func (response GetEvent200JSONResponse) VisitGetEventResponse(w http.ResponseWri
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type GetInlineThingRequestObject struct {
@@ -1103,8 +1110,10 @@ func (response GetInlineThing200JSONResponse) VisitGetInlineThingResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type GetRenamedRequestObject struct {
@@ -1132,8 +1141,10 @@ func (response GetRenamed200JSONResponse) VisitGetRenamedResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type GetThingRequestObject struct {
@@ -1161,8 +1172,10 @@ func (response GetThing200JSONResponse) VisitGetThingResponse(w http.ResponseWri
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 // StrictServerInterface represents all server handlers.
@@ -1196,6 +1209,17 @@ type StrictMiddlewareFunc = func(f StrictHandlerFunc, operationID string) Strict
 type StrictHTTPServerOptions struct {
 	RequestErrorHandlerFunc  func(w http.ResponseWriter, r *http.Request, err error)
 	ResponseErrorHandlerFunc func(w http.ResponseWriter, r *http.Request, err error)
+	// ResponseAbortedHandlerFunc is called when a response fails after its
+	// status line and headers have been sent: Visit*Response returned an
+	// error that wraps http.ErrAbortHandler. That is a response body that
+	// could not be read or written to the end, usually because the client
+	// went away. It is too late to send an error response, so this must not
+	// write to the response. The default panics with http.ErrAbortHandler,
+	// which makes net/http abort the response, so that the client sees a
+	// truncated one instead of one that looks complete. Set it to log or
+	// count the error; a handler that returns instead of panicking ends the
+	// response as it stands.
+	ResponseAbortedHandlerFunc func(w http.ResponseWriter, r *http.Request, err error)
 }
 
 func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareFunc) ServerInterface {
@@ -1205,6 +1229,9 @@ func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareF
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
+		},
+		ResponseAbortedHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			panic(http.ErrAbortHandler)
 		},
 	}}
 }
@@ -1220,6 +1247,11 @@ func NewStrictHandlerWithOptions(ssi StrictServerInterface, middlewares []Strict
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 	}
+	if options.ResponseAbortedHandlerFunc == nil {
+		options.ResponseAbortedHandlerFunc = func(w http.ResponseWriter, r *http.Request, err error) {
+			panic(http.ErrAbortHandler)
+		}
+	}
 	return &strictHandler{ssi: ssi, middlewares: middlewares, options: options}
 }
 
@@ -1227,6 +1259,18 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// visitError passes an error that a Visit*Response method returned to the
+// handler for it. An error that wraps http.ErrAbortHandler happened after the
+// status line and headers were sent, when an error response can no longer be
+// sent.
+func (sh *strictHandler) visitError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, http.ErrAbortHandler) {
+		sh.options.ResponseAbortedHandlerFunc(w, r, err)
+		return
+	}
+	sh.options.ResponseErrorHandlerFunc(w, r, err)
 }
 
 // GetBag operation middleware
@@ -1246,7 +1290,7 @@ func (sh *strictHandler) GetBag(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetBagResponseObject); ok {
 		if err := validResponse.VisitGetBagResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
+			sh.visitError(w, r, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
@@ -1270,7 +1314,7 @@ func (sh *strictHandler) GetBoth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetBothResponseObject); ok {
 		if err := validResponse.VisitGetBothResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
+			sh.visitError(w, r, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
@@ -1294,7 +1338,7 @@ func (sh *strictHandler) GetEvent(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetEventResponseObject); ok {
 		if err := validResponse.VisitGetEventResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
+			sh.visitError(w, r, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
@@ -1318,7 +1362,7 @@ func (sh *strictHandler) GetInlineThing(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetInlineThingResponseObject); ok {
 		if err := validResponse.VisitGetInlineThingResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
+			sh.visitError(w, r, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
@@ -1342,7 +1386,7 @@ func (sh *strictHandler) GetRenamed(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRenamedResponseObject); ok {
 		if err := validResponse.VisitGetRenamedResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
+			sh.visitError(w, r, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
@@ -1366,7 +1410,7 @@ func (sh *strictHandler) GetThing(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetThingResponseObject); ok {
 		if err := validResponse.VisitGetThingResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
+			sh.visitError(w, r, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
