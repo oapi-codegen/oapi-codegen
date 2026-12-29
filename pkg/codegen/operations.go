@@ -1093,10 +1093,7 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 					// Use the same body-type name as the server-side
 					// GenerateResponseDefinitions ("Body" suffixed so it
 					// doesn't collide with the strict envelope's struct
-					// wrapper) as the schema-path root. The canonical
-					// declaration happens server-side; here we just point
-					// RefType at the same name so the JSON<status> field
-					// renders as a pointer to it.
+					// wrapper) as the schema-path root.
 					responseBodyTypeName := o.OperationId + responseName + tag + "ResponseBody"
 					schemaPath := []string{responseBodyTypeName}
 					responseSchema, err := GenerateGoSchema(contentType.Schema, schemaPath)
@@ -1116,6 +1113,18 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 						if externalPkg := externalPackageFor(o.PathItemRef); externalPkg != "" {
 							responseSchema.RefType = fmt.Sprintf("%s.%s", externalPkg, responseBodyTypeName)
 						} else {
+							// The server side declares the root of a JSON
+							// response under this same name. For XML, YAML
+							// and HAL+JSON its name is another one, or it
+							// declares nothing, so the root is handed on
+							// with the types nested in it, and
+							// operationTypeDefs declares whichever of them
+							// the operation doesn't have yet (issue #2774).
+							responseSchema.AdditionalTypes = append(responseSchema.AdditionalTypes, TypeDefinition{
+								TypeName: responseBodyTypeName,
+								JsonName: responseBodyTypeName,
+								Schema:   responseSchema,
+							})
 							responseSchema.RefType = responseBodyTypeName
 						}
 					}

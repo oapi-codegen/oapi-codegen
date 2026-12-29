@@ -364,8 +364,9 @@ func generate(spec *openapi3.T, opts Configuration, validate bool) (string, erro
 	// compatibility (changing it would alter the symbols emitted by
 	// `models: true`-alone configs and break downstream code in the wild).
 	var typeDefinitions, constantDefinitions string
+	var componentTypes []TypeDefinition
 	if opts.Generate.Models {
-		componentTypes, err := collectComponentTypes(t, spec, opts.OutputOptions.ExcludeSchemas)
+		componentTypes, err = collectComponentTypes(t, spec, opts.OutputOptions.ExcludeSchemas)
 		if err != nil {
 			return "", fmt.Errorf("error collecting component types: %w", err)
 		}
@@ -373,6 +374,12 @@ func generate(spec *openapi3.T, opts Configuration, validate bool) (string, erro
 		if err != nil {
 			return "", fmt.Errorf("error generating code for type definitions: %w", err)
 		}
+
+		// An operation works out the types of everything it refers to once
+		// more, so a type with a name of its own (x-go-type-name) in a shared
+		// response, request body or parameter comes up in the component and
+		// in each operation which uses it. It is declared once.
+		mergeEquivalentOperationTypes(componentTypes, allOps)
 
 		// Pass allOps (regular paths + webhooks + callbacks) so op-derived
 		// types from webhook/callback operations are emitted too.
@@ -532,6 +539,19 @@ func generate(spec *openapi3.T, opts Configuration, validate bool) (string, erro
 		if err != nil {
 			return "", fmt.Errorf("error generation response definitions for schema: %w", err)
 		}
+		if !opts.Generate.Models && len(strictResponseBodyTypes(responses)) > 0 {
+			// The models are generated into another file. What they declare
+			// there has to be known here, so that it is not declared again.
+			componentTypes, err = collectComponentTypes(t, spec, opts.OutputOptions.ExcludeSchemas)
+			if err != nil {
+				return "", fmt.Errorf("error collecting component types: %w", err)
+			}
+		}
+		strictResponseBodyDecls, err := generateStrictResponseBodyTypes(t, responses, componentTypes, allOps)
+		if err != nil {
+			return "", fmt.Errorf("error generating the types of shared response bodies: %w", err)
+		}
+		strictServerResponses = strictResponseBodyDecls + strictServerResponses
 		strictServerOut, err = GenerateStrictServer(t, serverTemplates, ops, opts)
 		if err != nil {
 			return "", fmt.Errorf("error generating Go handlers for Paths: %w", err)
@@ -1089,6 +1109,108 @@ func collectOperationTypes(ops []OperationDefinition) ([]TypeDefinition, error) 
 		}
 	}
 	return out, nil
+}
+
+// mergeEquivalentOperationTypes removes from each operation the types which a
+// component, or an operation before it, declares under the same name from an
+// equivalent schema. This is the rule GenerateTypes has for component types.
+//
+// The names an operation makes up for its types hold its operationId, so only
+// a name the spec fixes with x-go-type-name is found twice. A name which two
+// different schemas claim is left in place: checkOperationTypeNames reports it
+// against a component, and the Go compiler against another operation.
+func mergeEquivalentOperationTypes(componentTypes []TypeDefinition, ops []OperationDefinition) {
+	declared := make(map[string]TypeDefinition, len(componentTypes))
+	for _, td := range componentTypes {
+		if _, found := declared[td.TypeName]; !found {
+			declared[td.TypeName] = td
+		}
+	}
+	for i := range ops {
+		// A new slice: the operation shares this one with the copy of it that
+		// the servers and the client are generated from.
+		kept := make([]TypeDefinition, 0, len(ops[i].TypeDefinitions))
+		for _, td := range ops[i].TypeDefinitions {
+			prev, found := declared[td.TypeName]
+			if found && TypeDefinitionsEquivalent(prev, td) {
+				continue
+			}
+			if !found {
+				declared[td.TypeName] = td
+			}
+			kept = append(kept, td)
+		}
+		ops[i].TypeDefinitions = kept
+	}
+}
+
+// strictResponseBodyTypes returns the types nested in the bodies of the strict
+// server's components/responses envelopes that are form or text.
+//
+// Such an envelope is typed by its schema, as a JSON one is, and the types
+// nested in the schema are named after the component:
+// <Component><Tag>ResponseBody<Property>. For JSON the model pass declares the
+// component's types and the envelope uses those. For form and text nothing
+// does, since no client decodes them, and the copies that each operation
+// declares are named after the operation.
+func strictResponseBodyTypes(responses []ResponseDefinition) []TypeDefinition {
+	var types []TypeDefinition
+	for _, response := range responses {
+		for _, content := range response.Contents {
+			if content.IsJSON() || !content.usesSchemaReceiver() {
+				continue
+			}
+			types = append(types, content.Schema.AdditionalTypes...)
+		}
+	}
+	return types
+}
+
+// generateStrictResponseBodyTypes declares the types strictResponseBodyTypes
+// returns, with their enum constants and methods, for the strict server to
+// emit beside the envelopes.
+//
+// A type with a name of its own (x-go-type-name) is left to the model pass,
+// which declares it for a component or for the operations that use the
+// response. Enum constants always take the name of their type as a prefix:
+// each operation that uses the response has a copy of the enum, and the names
+// of its constants must stay as they are.
+func generateStrictResponseBodyTypes(t *template.Template, responses []ResponseDefinition, componentTypes []TypeDefinition, ops []OperationDefinition) (string, error) {
+	declared := make(map[string]TypeDefinition, len(componentTypes))
+	for _, td := range componentTypes {
+		declared[td.TypeName] = td
+	}
+	for _, op := range ops {
+		for _, td := range op.TypeDefinitions {
+			declared[td.TypeName] = td
+		}
+	}
+
+	var types []TypeDefinition
+	for _, td := range strictResponseBodyTypes(responses) {
+		if prev, found := declared[td.TypeName]; found {
+			if TypeDefinitionsEquivalent(prev, td) {
+				continue
+			}
+			return "", fmt.Errorf("duplicate typename '%s' detected: a response in components/responses declares it, and so does a model; "+
+				"please use x-go-type-name to rename one of them", td.TypeName)
+		}
+		td.ForceEnumPrefix = true
+		types = append(types, td)
+	}
+	if len(types) == 0 {
+		return "", nil
+	}
+
+	decls, err := GenerateTypes(t, types)
+	if err != nil {
+		return "", err
+	}
+	enums, allOf, unions, unionsAndAdditional, err := renderBoilerplate(t, types)
+	if err != nil {
+		return "", err
+	}
+	return enums + decls + allOf + unions + unionsAndAdditional, nil
 }
 
 // checkOperationTypeNames reports a type declared for an operation (its
