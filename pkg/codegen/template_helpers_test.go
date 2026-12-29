@@ -58,7 +58,7 @@ func TestResponsesForHeaderSwitch(t *testing.T) {
 		want      []string
 	}{
 		{
-			name: "headerless 202 shadowed by default",
+			name: "headerless 202 beside a default with headers",
 			responses: []ResponseDefinition{
 				responseWithHeaders("202", false),
 				responseWithHeaders("default", true),
@@ -66,7 +66,7 @@ func TestResponsesForHeaderSwitch(t *testing.T) {
 			want: []string{"202", "default"},
 		},
 		{
-			name: "headerless 202 shadowed by 2XX",
+			name: "headerless 202 beside a 2XX with headers",
 			responses: []ResponseDefinition{
 				responseWithHeaders("202", false),
 				responseWithHeaders("2XX", true),
@@ -74,38 +74,39 @@ func TestResponsesForHeaderSwitch(t *testing.T) {
 			want: []string{"202", "2XX"},
 		},
 		{
-			name: "headerless 202 covered by headerless 2XX and default",
+			name: "headerless 202 and 2XX beside a default with headers",
 			responses: []ResponseDefinition{
-				responseWithHeaders("202", false),
+				responseWithHeaders("default", true),
 				responseWithHeaders("2XX", false),
-				responseWithHeaders("default", true),
-			},
-			want: []string{"2XX", "default"},
-		},
-		{
-			name: "202 with headers alongside 2XX and default",
-			responses: []ResponseDefinition{
-				responseWithHeaders("202", true),
-				responseWithHeaders("2XX", true),
-				responseWithHeaders("default", true),
+				responseWithHeaders("202", false),
 			},
 			want: []string{"202", "2XX", "default"},
 		},
 		{
-			name: "headerless 400 is not shadowed by 200",
+			name: "most specific first, whatever order they are declared in",
+			responses: []ResponseDefinition{
+				responseWithHeaders("default", true),
+				responseWithHeaders("2XX", true),
+				responseWithHeaders("404", true),
+				responseWithHeaders("202", true),
+			},
+			want: []string{"202", "2XX", "404", "default"},
+		},
+		{
+			name: "headerless 400 beside a 200 with headers",
 			responses: []ResponseDefinition{
 				responseWithHeaders("200", true),
 				responseWithHeaders("400", false),
 			},
-			want: []string{"200"},
+			want: []string{"200", "400"},
 		},
 		{
-			name: "no response declares headers",
+			name: "headerless default is left out",
 			responses: []ResponseDefinition{
-				responseWithHeaders("200", false),
+				responseWithHeaders("200", true),
 				responseWithHeaders("default", false),
 			},
-			want: []string{},
+			want: []string{"200"},
 		},
 	}
 
