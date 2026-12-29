@@ -62,6 +62,14 @@ func testImpl(t *testing.T, handler http.Handler) {
 		assert.NoError(t, err)
 		assert.Equal(t, requestBody, responseBody)
 	})
+	t.Run("VendorJSONExample", func(t *testing.T) {
+		// From issue-2744: a request body with a +json suffix is JSON.
+		for _, contentType := range []string{"application/vnd.example+json", "application/vnd.example+json; charset=utf-8"} {
+			rr := testutil.NewRequest().Post("/vendor-json/path-value").WithContentType(contentType).WithBody([]byte(`{"name":"body-value"}`)).GoWithHTTPHandler(t, handler).Recorder
+			assert.Equal(t, http.StatusOK, rr.Code, contentType)
+			assert.JSONEq(t, `{"name":"body-value"}`, rr.Body.String(), contentType)
+		}
+	})
 	t.Run("URLEncodedExample", func(t *testing.T) {
 		value := "456"
 		requestBody := clientAPI.Example{Value: &value}

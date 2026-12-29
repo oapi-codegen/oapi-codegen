@@ -8,6 +8,9 @@ package serversstrictbuffering
 import (
 	"bytes"
 	"context"
+	"encoding"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -286,19 +289,45 @@ type BinaryEndpoint200ApplicationoctetStreamResponse struct {
 	ContentLength int64
 }
 
-func (response BinaryEndpoint200ApplicationoctetStreamResponse) VisitBinaryEndpointResponse(w http.ResponseWriter) error {
+// BinaryEndpoint200ApplicationoctetStreamWriterResponse is the response of
+// BinaryEndpoint200ApplicationoctetStreamResponse with a body that a function writes, instead
+// of one that is copied from a reader.
+type BinaryEndpoint200ApplicationoctetStreamWriterResponse struct {
+	// Body writes the response body. It is called once the status and the
+	// headers have been sent, so an error it returns can't become an error
+	// response: it is passed to ResponseAbortedHandlerFunc, which by default
+	// aborts the response. A nil Body is an empty body.
+	Body          func(w http.ResponseWriter) error
+	ContentLength int64
+}
 
+func (response BinaryEndpoint200ApplicationoctetStreamWriterResponse) VisitBinaryEndpointResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/octet-stream")
 	if response.ContentLength != 0 {
 		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
 	}
 	w.WriteHeader(200)
 
-	if closer, ok := response.Body.(io.ReadCloser); ok {
-		defer closer.Close()
+	if response.Body == nil {
+		return nil
 	}
-	_, err := io.Copy(w, response.Body)
-	return err
+	if err := response.Body(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
+}
+
+func (response BinaryEndpoint200ApplicationoctetStreamResponse) VisitBinaryEndpointResponse(w http.ResponseWriter) error {
+	return BinaryEndpoint200ApplicationoctetStreamWriterResponse{
+		Body: func(w http.ResponseWriter) error {
+			if closer, ok := response.Body.(io.ReadCloser); ok {
+				defer closer.Close()
+			}
+			_, err := io.Copy(w, response.Body)
+			return err
+		},
+		ContentLength: response.ContentLength,
+	}.VisitBinaryEndpointResponse(w)
 }
 
 type FormdataEndpointRequestObject struct {
@@ -319,8 +348,10 @@ func (response FormdataEndpoint200FormdataResponse) VisitFormdataEndpointRespons
 	}
 	w.Header().Set("Content-Type", "application/x-www-form-urlencoded")
 	w.WriteHeader(200)
-	_, err = w.Write([]byte(form.Encode()))
-	return err
+	if _, err := w.Write([]byte(form.Encode())); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type JsonEndpointRequestObject struct {
@@ -336,13 +367,29 @@ type JsonEndpoint200JSONResponse Response
 func (response JsonEndpoint200JSONResponse) VisitJsonEndpointResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	// The response type doesn't have the methods of Response, so marshal it as Response,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Response
+	var body any = (*Response)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type MultipartEndpointRequestObject struct {
@@ -361,8 +408,14 @@ func (response MultipartEndpoint200MultipartResponse) VisitMultipartEndpointResp
 	w.Header().Set("Content-Type", writer.FormDataContentType())
 	w.WriteHeader(200)
 
-	defer writer.Close()
-	return response(writer)
+	if err := response(writer); err != nil {
+		// The closing boundary is left out, so that the body doesn't look complete.
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	if err := writer.Close(); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type TextEndpointRequestObject struct {
@@ -380,8 +433,10 @@ func (response TextEndpoint200TextResponse) VisitTextEndpointResponse(w http.Res
 	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(200)
 
-	_, err := w.Write([]byte(fmt.Sprint(response)))
-	return err
+	if _, err := w.Write([]byte(fmt.Sprint(response))); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 // StrictServerInterface represents all server handlers.
@@ -412,6 +467,17 @@ type StrictMiddlewareFunc = func(f StrictHandlerFunc, operationID string) Strict
 type StrictHTTPServerOptions struct {
 	RequestErrorHandlerFunc  func(w http.ResponseWriter, r *http.Request, err error)
 	ResponseErrorHandlerFunc func(w http.ResponseWriter, r *http.Request, err error)
+	// ResponseAbortedHandlerFunc is called when a response fails after its
+	// status line and headers have been sent: Visit*Response returned an
+	// error that wraps http.ErrAbortHandler. That is a response body that
+	// could not be read or written to the end, usually because the client
+	// went away. It is too late to send an error response, so this must not
+	// write to the response. The default panics with http.ErrAbortHandler,
+	// which makes net/http abort the response, so that the client sees a
+	// truncated one instead of one that looks complete. Set it to log or
+	// count the error; a handler that returns instead of panicking ends the
+	// response as it stands.
+	ResponseAbortedHandlerFunc func(w http.ResponseWriter, r *http.Request, err error)
 }
 
 func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareFunc) ServerInterface {
@@ -421,6 +487,9 @@ func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareF
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
+		},
+		ResponseAbortedHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			panic(http.ErrAbortHandler)
 		},
 	}}
 }
@@ -436,6 +505,11 @@ func NewStrictHandlerWithOptions(ssi StrictServerInterface, middlewares []Strict
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 	}
+	if options.ResponseAbortedHandlerFunc == nil {
+		options.ResponseAbortedHandlerFunc = func(w http.ResponseWriter, r *http.Request, err error) {
+			panic(http.ErrAbortHandler)
+		}
+	}
 	return &strictHandler{ssi: ssi, middlewares: middlewares, options: options}
 }
 
@@ -443,6 +517,18 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// visitError passes an error that a Visit*Response method returned to the
+// handler for it. An error that wraps http.ErrAbortHandler happened after the
+// status line and headers were sent, when an error response can no longer be
+// sent.
+func (sh *strictHandler) visitError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, http.ErrAbortHandler) {
+		sh.options.ResponseAbortedHandlerFunc(w, r, err)
+		return
+	}
+	sh.options.ResponseErrorHandlerFunc(w, r, err)
 }
 
 // BinaryEndpoint operation middleware
@@ -464,7 +550,7 @@ func (sh *strictHandler) BinaryEndpoint(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(BinaryEndpointResponseObject); ok {
 		if err := validResponse.VisitBinaryEndpointResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
+			sh.visitError(w, r, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
@@ -499,7 +585,7 @@ func (sh *strictHandler) FormdataEndpoint(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(FormdataEndpointResponseObject); ok {
 		if err := validResponse.VisitFormdataEndpointResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
+			sh.visitError(w, r, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
@@ -530,7 +616,7 @@ func (sh *strictHandler) JsonEndpoint(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(JsonEndpointResponseObject); ok {
 		if err := validResponse.VisitJsonEndpointResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
+			sh.visitError(w, r, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
@@ -561,7 +647,7 @@ func (sh *strictHandler) MultipartEndpoint(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(MultipartEndpointResponseObject); ok {
 		if err := validResponse.VisitMultipartEndpointResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
+			sh.visitError(w, r, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
@@ -593,7 +679,7 @@ func (sh *strictHandler) TextEndpoint(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(TextEndpointResponseObject); ok {
 		if err := validResponse.VisitTextEndpointResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
+			sh.visitError(w, r, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))

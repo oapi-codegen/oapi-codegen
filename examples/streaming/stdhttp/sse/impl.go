@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"time"
@@ -51,31 +50,33 @@ type SObject struct {
 
 // GetStream handles GET / and will stream a JSON object every second.
 func (Server) GetStream(ctx context.Context, _ GetStreamRequestObject) (GetStreamResponseObject, error) {
-	r, w := io.Pipe() // creates a pipe so that we can write to the response body asynchronously
-	go func() {
-		defer func() { _ = w.Close() }()
-		seq := 1
-		ticker := time.NewTicker(time.Second)
-		for {
-			select {
-			case <-ctx.Done():
-				slog.Info("request context done, closing stream")
-				return
-			case <-ticker.C:
-				content := getContent(seq)
-				if _, err := w.Write(content); err != nil {
-					return
+	// The response could also be a GetStream200ApplicationjsonlResponse, whose
+	// Body is an io.Reader that the strict server copies to the client. This
+	// one writes straight to the response instead, so it sees its own write
+	// errors, and decides when each line goes out to the client.
+	return GetStream200ApplicationjsonlWriterResponse{
+		// The strict server calls Body once it has sent the status and the headers.
+		Body: func(w http.ResponseWriter) error {
+			response := http.NewResponseController(w)
+			ticker := time.NewTicker(time.Second)
+			defer ticker.Stop()
+			for seq := 1; ; seq++ {
+				select {
+				case <-ctx.Done():
+					slog.Info("request context done, closing stream")
+					return nil
+				case <-ticker.C:
+					// An error here is passed to ResponseAbortedHandlerFunc,
+					// which aborts the response unless it is set to do otherwise.
+					if _, err := w.Write(append(getContent(seq), '\n')); err != nil {
+						return err
+					}
+					if err := response.Flush(); err != nil {
+						return err
+					}
 				}
-				if _, err := w.Write([]byte("\n")); err != nil {
-					return
-				}
-				seq++
 			}
-		}
-	}()
-	return GetStream200ApplicationjsonlResponse{
-		Body:          r,
-		ContentLength: 0,
+		},
 	}, nil
 }
 

@@ -1,0 +1,116 @@
+openapi: "3.0.3"
+info:
+  title: issue-2750
+  version: 1.0.0
+paths:
+  /things:
+    get:
+      operationId: listThings
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: string
+        # An inline enum under each media type the client types and the servers
+        # pass through. Each gets a type named after the operation, the status
+        # and the client's short name for the media type.
+        "400":
+          description: XML with an inline enum
+          content:
+            application/xml:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    enum: [invalid_id, missing_id]
+        "409":
+          description: YAML with the nested types that carry methods
+          content:
+            application/yaml:
+              schema:
+                type: object
+                properties:
+                  reason:
+                    type: string
+                    enum: [queue_full, job_locked]
+                  # An enum two levels down, inside an array of objects.
+                  holders:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kind:
+                          type: string
+                          enum: [user, service]
+                  # A union, which needs accessor methods.
+                  detail:
+                    oneOf:
+                      - type: object
+                        properties:
+                          text:
+                            type: string
+                      - type: object
+                        properties:
+                          number:
+                            type: integer
+                  # An object with additionalProperties, which needs marshalers.
+                  extra:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                    additionalProperties:
+                      type: integer
+        # The client calls this HALJSON and the servers call it
+        # ApplicationHalPlusJSON, so the client's nested types are its own.
+        "422":
+          description: HAL+JSON with an inline enum
+          content:
+            application/hal+json:
+              schema:
+                type: object
+                properties:
+                  field:
+                    type: string
+                    enum: [name, size]
+        # A component response has a declared type for its JSON content only,
+        # so its XML content is typed per operation, like an inline response.
+        "500":
+          $ref: '#/components/responses/xmlFailure'
+    post:
+      operationId: createThing
+      responses:
+        "202":
+          description: accepted
+      # A callback operation gets its types the same way a path operation does.
+      callbacks:
+        thingCreated:
+          '{$request.query.callbackUrl}':
+            post:
+              operationId: thingCreated
+              responses:
+                "400":
+                  description: XML with an inline enum, in a callback
+                  content:
+                    application/xml:
+                      schema:
+                        type: object
+                        properties:
+                          problem:
+                            type: string
+                            enum: [unreachable, rejected]
+components:
+  responses:
+    xmlFailure:
+      description: XML-only response component with an inline enum
+      content:
+        application/xml:
+          schema:
+            type: object
+            properties:
+              severity:
+                type: string
+                enum: [low, high]

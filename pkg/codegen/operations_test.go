@@ -14,6 +14,7 @@
 package codegen
 
 import (
+	"fmt"
 	"go/format"
 	"net/http"
 	"net/url"
@@ -761,26 +762,26 @@ func TestRequestBodyDefinition_GenerateFunctionComment(t *testing.T) {
 func TestJsonTag(t *testing.T) {
 	t.Run("required param with no extra tags", func(t *testing.T) {
 		pd := ParameterDefinition{
-			ParamName: "foo",
-			Required:  true,
-			Spec:      &openapi3.Parameter{},
+			SpecName: "foo",
+			Required: true,
+			Spec:     &openapi3.Parameter{},
 		}
 		assert.Equal(t, "`json:\"foo\"`", pd.JsonTag())
 	})
 
 	t.Run("optional param with no extra tags", func(t *testing.T) {
 		pd := ParameterDefinition{
-			ParamName: "foo",
-			Required:  false,
-			Spec:      &openapi3.Parameter{},
+			SpecName: "foo",
+			Required: false,
+			Spec:     &openapi3.Parameter{},
 		}
 		assert.Equal(t, "`json:\"foo,omitempty\"`", pd.JsonTag())
 	})
 
 	t.Run("extra tags at parameter level", func(t *testing.T) {
 		pd := ParameterDefinition{
-			ParamName: "foo",
-			Required:  true,
+			SpecName: "foo",
+			Required: true,
 			Spec: &openapi3.Parameter{
 				Extensions: map[string]any{
 					"x-oapi-codegen-extra-tags": map[string]any{
@@ -795,8 +796,8 @@ func TestJsonTag(t *testing.T) {
 
 	t.Run("extra tags at schema level", func(t *testing.T) {
 		pd := ParameterDefinition{
-			ParamName: "foo",
-			Required:  true,
+			SpecName: "foo",
+			Required: true,
 			Spec: &openapi3.Parameter{
 				Schema: &openapi3.SchemaRef{
 					Value: &openapi3.Schema{
@@ -814,8 +815,8 @@ func TestJsonTag(t *testing.T) {
 
 	t.Run("parameter level takes precedence over schema level", func(t *testing.T) {
 		pd := ParameterDefinition{
-			ParamName: "foo",
-			Required:  true,
+			SpecName: "foo",
+			Required: true,
 			Spec: &openapi3.Parameter{
 				Extensions: map[string]any{
 					"x-oapi-codegen-extra-tags": map[string]any{
@@ -925,7 +926,7 @@ func TestNewInitiatorTemplateDataRejectsPathParams(t *testing.T) {
 	_, err := NewInitiatorTemplateData("Webhook", []OperationDefinition{
 		{
 			OperationId: "PetUpdated",
-			PathParams:  []ParameterDefinition{{ParamName: "petId"}},
+			PathParams:  []ParameterDefinition{{SpecName: "petId"}},
 		},
 	})
 	require.ErrorContains(t, err, "path parameters")
@@ -1627,6 +1628,11 @@ func TestResponseContentCanUseDirectResponseType(t *testing.T) {
 			expected: true,
 		},
 		{
+			name:     "multipart wildcard needs ContentType",
+			content:  ResponseContentDefinition{ContentType: "multipart/*"},
+			expected: false,
+		},
+		{
 			name:     "unsupported reader",
 			content:  ResponseContentDefinition{ContentType: "application/octet-stream"},
 			expected: false,
@@ -1634,6 +1640,109 @@ func TestResponseContentCanUseDirectResponseType(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.expected, tt.content.CanUseDirectResponseType())
+		})
+	}
+}
+
+func TestResponseContentConvertsJSONEnvelope(t *testing.T) {
+	jsonContent := func(schema Schema) ResponseContentDefinition {
+		return ResponseContentDefinition{ContentType: "application/json", NameTag: "JSON", Schema: schema}
+	}
+	for _, tt := range []struct {
+		name          string
+		content       ResponseContentDefinition
+		isRef         bool
+		isExternalRef bool
+		expected      bool
+	}{
+		{
+			name:     "format type",
+			content:  jsonContent(Schema{GoType: "time.Time"}),
+			expected: true,
+		},
+		{
+			name:     "x-go-type in this package",
+			content:  jsonContent(Schema{GoType: "CustomEvent"}),
+			expected: true,
+		},
+		{
+			name:     "generic x-go-type",
+			content:  jsonContent(Schema{GoType: "Box[Pet]"}),
+			expected: true,
+		},
+		{
+			name:     "external $ref schema, declared as a defined type",
+			content:  jsonContent(Schema{RefType: "externalRef0.Pet"}),
+			expected: true,
+		},
+		{
+			name:     "local $ref schema, declared as an alias",
+			content:  jsonContent(Schema{RefType: "Pet"}),
+			expected: false,
+		},
+		{
+			name:     "components/responses envelope over an external $ref, an alias",
+			content:  jsonContent(Schema{RefType: "externalRef0.Pet"}),
+			isRef:    true,
+			expected: false,
+		},
+		{
+			name:     "components/responses envelope over a format type",
+			content:  jsonContent(Schema{GoType: "time.Time"}),
+			isRef:    true,
+			expected: true,
+		},
+		{
+			name:          "external components/responses envelope over a qualified type",
+			content:       jsonContent(Schema{GoType: "time.Time"}),
+			isRef:         true,
+			isExternalRef: true,
+			expected:      true,
+		},
+		{
+			name:          "external components/responses envelope over a type of its own package",
+			content:       jsonContent(Schema{GoType: "CustomEvent"}),
+			isRef:         true,
+			isExternalRef: true,
+			expected:      false,
+		},
+		{
+			name:     "inline object",
+			content:  jsonContent(Schema{GoType: "struct {\n\tName *string `json:\"name,omitempty\"`\n}"}),
+			expected: false,
+		},
+		{
+			name:     "array",
+			content:  jsonContent(Schema{GoType: "[]time.Time"}),
+			expected: false,
+		},
+		{
+			name:     "map",
+			content:  jsonContent(Schema{GoType: "map[string]any"}),
+			expected: false,
+		},
+		{
+			name:     "predeclared type",
+			content:  jsonContent(Schema{GoType: "string"}),
+			expected: false,
+		},
+		{
+			name:     "generated MarshalJSON delegator",
+			content:  jsonContent(Schema{GoType: "Foo", HasAdditionalProperties: true}),
+			expected: false,
+		},
+		{
+			name: "not JSON",
+			content: ResponseContentDefinition{
+				ContentType: "text/plain",
+				NameTag:     "Text",
+				Schema:      Schema{GoType: "time.Time"},
+			},
+			expected: false,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.expected, tt.content.ConvertsJSONEnvelope(tt.isRef, tt.isExternalRef))
 		})
 	}
 }
@@ -1798,4 +1907,300 @@ components:
 	assert.Contains(t, code, "func (t Filter) AsFilter0() (Filter0, error)")
 	assert.Contains(t, code, "Filter *Filter")
 	assert.NotContains(t, code, "N0")
+}
+
+func TestIsPassThrough(t *testing.T) {
+	suite := []struct {
+		name       string
+		mediaTypes []string
+		want       bool
+	}{
+		{name: "no content is not pass-through", want: false},
+		{name: "JSON content is decoded", mediaTypes: []string{"application/json"}, want: false},
+		{name: "a JSON suffix is decoded too", mediaTypes: []string{"application/vnd.api+json"}, want: false},
+		{name: "non-JSON content is pass-through", mediaTypes: []string{"text/plain"}, want: true},
+		{name: "a media type that merely ends in json is pass-through", mediaTypes: []string{"application/notjson"}, want: true},
+		{name: "several media types are pass-through, JSON or not", mediaTypes: []string{"application/json", "application/vnd.api+json"}, want: true},
+	}
+	for _, test := range suite {
+		t.Run(test.name, func(t *testing.T) {
+			pd := ParameterDefinition{Spec: &openapi3.Parameter{}}
+			for _, mediaType := range test.mediaTypes {
+				if pd.Spec.Content == nil {
+					pd.Spec.Content = openapi3.Content{}
+				}
+				pd.Spec.Content[mediaType] = nil
+			}
+			assert.Equal(t, test.want, pd.IsPassThrough())
+			// Exactly one of the three ways of reading a parameter with
+			// content applies, which the templates rely on.
+			if len(test.mediaTypes) > 0 {
+				assert.NotEqual(t, pd.IsJson(), pd.IsPassThrough())
+			}
+		})
+	}
+}
+
+// A pass-through parameter is assigned the raw string by the server templates
+// and read as one by the client's, so a reference to one in components cannot
+// be typed by the component's name the way other referenced parameters are
+// (issue #2731). Parameters which are decoded keep the component's name.
+func TestReferencedPassThroughParameter(t *testing.T) {
+	const spec = `openapi: 3.0.0
+info: {title: repro, version: "1.0.0"}
+paths:
+  /things/{filter}:
+    get:
+      operationId: getThings
+      parameters:
+        - $ref: '#/components/parameters/Filter'
+        - $ref: '#/components/parameters/Note'
+        - $ref: '#/components/parameters/NoteRequired'
+        - $ref: '#/components/parameters/Multi'
+        - $ref: '#/components/parameters/Trace'
+        - $ref: '#/components/parameters/Session'
+        - $ref: '#/components/parameters/Decoded'
+        - $ref: '#/components/parameters/Styled'
+      responses:
+        '200': {description: ok}
+components:
+  schemas:
+    Thing:
+      type: object
+      properties:
+        name: {type: string}
+  parameters:
+    Filter:
+      name: filter
+      in: path
+      required: true
+      content:
+        text/plain:
+          schema: {type: string}
+    Note:
+      name: note
+      in: query
+      content:
+        text/plain:
+          schema: {type: string}
+    NoteRequired:
+      name: noteRequired
+      in: query
+      required: true
+      content:
+        text/plain:
+          schema: {type: string}
+    Multi:
+      name: multi
+      in: query
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Thing'}
+        application/xml:
+          schema: {$ref: '#/components/schemas/Thing'}
+    Trace:
+      name: X-Trace
+      in: header
+      content:
+        text/plain:
+          schema: {type: string}
+    Session:
+      name: session
+      in: cookie
+      content:
+        text/plain:
+          schema: {type: string}
+    Decoded:
+      name: decoded
+      in: query
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Thing'}
+    Styled:
+      name: styled
+      in: query
+      schema: {type: string}
+`
+	for _, oldAliasing := range []bool{false, true} {
+		t.Run(fmt.Sprintf("old-aliasing=%v", oldAliasing), func(t *testing.T) {
+			code := generateSpec(t, spec, func(cfg *Configuration) {
+				cfg.Generate.Client = true
+				cfg.Generate.StdHTTPServer = true
+				cfg.Compatibility.OldAliasing = oldAliasing
+			})
+
+			assertField(t, code, "Note", "*string")
+			assertField(t, code, "NoteRequired", "string")
+			assertField(t, code, "Multi", "*string")
+			assertField(t, code, "XTrace", "*string")
+			assertField(t, code, "Session", "*string")
+			assert.Contains(t, code, "GetThings(w http.ResponseWriter, r *http.Request, filter string, params GetThingsParams)")
+			assert.Contains(t, code, "func NewGetThingsRequest(server string, filter string, params *GetThingsParams) (*http.Request, error)")
+
+			// The component's type is still declared. It is an alias, so
+			// that a value of that type is a string as well, except under
+			// old-aliasing, which declares no aliases.
+			if oldAliasing {
+				assert.Contains(t, code, "\ntype Note string\n")
+				assert.Contains(t, code, "\ntype Multi string\n")
+			} else {
+				assert.Contains(t, code, "\ntype Note = string\n")
+				assert.Contains(t, code, "\ntype Multi = string\n")
+			}
+
+			// Decoded parameters are bound through a pointer to the
+			// field, whatever its type, so they keep the component's.
+			assertField(t, code, "Decoded", "*Decoded")
+			assertField(t, code, "Styled", "*Styled")
+		})
+	}
+
+	// compatibility.old-param-type-mapping keeps what was generated before
+	// the fix: each component's type is a defined type, which the fields
+	// are typed by. Only the models are generated here, since a client or
+	// a server for these parameters does not compile that way.
+	for _, oldAliasing := range []bool{false, true} {
+		t.Run(fmt.Sprintf("old-param-type-mapping,old-aliasing=%v", oldAliasing), func(t *testing.T) {
+			code := generateSpec(t, spec, func(cfg *Configuration) {
+				cfg.Compatibility.OldParamTypeMapping = true
+				cfg.Compatibility.OldAliasing = oldAliasing
+			})
+
+			assertField(t, code, "Note", "*Note")
+			assertField(t, code, "NoteRequired", "NoteRequired")
+			assertField(t, code, "Multi", "*Multi")
+			assertField(t, code, "XTrace", "*Trace")
+			assertField(t, code, "Session", "*Session")
+			assert.Contains(t, code, "\ntype Filter string\n")
+			assert.Contains(t, code, "\ntype Note string\n")
+			assert.Contains(t, code, "\ntype Multi string\n")
+
+			assertField(t, code, "Decoded", "*Decoded")
+			assertField(t, code, "Styled", "*Styled")
+		})
+	}
+}
+
+// A parameter whose content is a JSON media type other than application/json
+// is typed by its schema, as the templates decode it as JSON whichever JSON
+// media type it is (issue #2732). compatibility.old-param-type-mapping keeps
+// the string it used to be typed as.
+func TestVendorJSONParameterType(t *testing.T) {
+	const spec = `openapi: 3.0.0
+info: {title: repro, version: "1.0.0"}
+paths:
+  /things:
+    get:
+      operationId: getThings
+      parameters:
+        - name: inline
+          in: query
+          content:
+            application/vnd.api+json:
+              schema: {$ref: '#/components/schemas/Thing'}
+        - name: plain
+          in: query
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Thing'}
+        - $ref: '#/components/parameters/Vendor'
+      responses:
+        '200': {description: ok}
+components:
+  schemas:
+    Thing:
+      type: object
+      properties:
+        name: {type: string}
+  parameters:
+    Vendor:
+      name: vendor
+      in: query
+      content:
+        application/vnd.api+json; charset=utf-8:
+          schema: {$ref: '#/components/schemas/Thing'}
+`
+	for _, oldAliasing := range []bool{false, true} {
+		t.Run(fmt.Sprintf("old-aliasing=%v", oldAliasing), func(t *testing.T) {
+			code := generateSpec(t, spec, func(cfg *Configuration) {
+				cfg.Generate.Client = true
+				cfg.Generate.StdHTTPServer = true
+				cfg.Compatibility.OldAliasing = oldAliasing
+			})
+
+			assertField(t, code, "Inline", "*Thing")
+			assertField(t, code, "Plain", "*Thing")
+			assertField(t, code, "Vendor", "*Vendor")
+			if oldAliasing {
+				assert.Contains(t, code, "\ntype Vendor Thing\n")
+			} else {
+				assert.Contains(t, code, "\ntype Vendor = Thing\n")
+			}
+		})
+
+		t.Run(fmt.Sprintf("old-param-type-mapping,old-aliasing=%v", oldAliasing), func(t *testing.T) {
+			code := generateSpec(t, spec, func(cfg *Configuration) {
+				cfg.Compatibility.OldParamTypeMapping = true
+				cfg.Compatibility.OldAliasing = oldAliasing
+			})
+
+			assertField(t, code, "Inline", "*string")
+			assertField(t, code, "Plain", "*Thing")
+			assertField(t, code, "Vendor", "*Vendor")
+			assert.Contains(t, code, "\ntype Vendor string\n")
+		})
+	}
+}
+
+// Echo's binder decodes application/json and no other JSON media type. The
+// strict Echo server uses this to explain a request the binder refused
+// (issue #2744).
+func TestRequestBodyDefinition_DecodedByEchoBinder(t *testing.T) {
+	tests := []struct {
+		contentType string
+		want        bool
+	}{
+		{"application/json", true},
+		{"application/json; charset=utf-8", true},
+		{"Application/JSON", true},
+		{"application/vnd.api+json", false},
+		{"application/merge-patch+json", false},
+		{"application/*+json", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.contentType, func(t *testing.T) {
+			body := RequestBodyDefinition{ContentType: tt.contentType}
+			require.True(t, body.IsJSON())
+			assert.Equal(t, tt.want, body.DecodedByEchoBinder())
+		})
+	}
+}
+
+// Fiber's binders decode application/json and the application media types
+// with a +json suffix. A media type which is JSON because the configuration
+// declares it so is not among them, and the strict Fiber server uses this to
+// explain a request the binder refused (issue #2744).
+func TestRequestBodyDefinition_DecodedByFiberBinder(t *testing.T) {
+	resetGlobalState(t)
+	tags, err := compileContentTypeNameTags(map[string][]string{"Thing+json": {`^application/x-thing$`}})
+	require.NoError(t, err)
+	globalState.contentTypeNameTags = tags
+
+	tests := []struct {
+		contentType string
+		want        bool
+	}{
+		{"application/json", true},
+		{"application/json; charset=utf-8", true},
+		{"application/vnd.example+json", true},
+		{"application/*+json", true},
+		{"application/x-thing", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.contentType, func(t *testing.T) {
+			body := RequestBodyDefinition{ContentType: tt.contentType}
+			require.True(t, body.IsJSON())
+			assert.Equal(t, tt.want, body.DecodedByFiberBinder())
+		})
+	}
 }

@@ -1,11 +1,13 @@
 package legacyjsonpath
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/theory/jsonpath"
+	"github.com/theory/jsonpath/spec"
 )
 
 func TestTranslate(t *testing.T) {
@@ -64,11 +66,16 @@ func TestTranslate(t *testing.T) {
 		{"current node", "$.tags[*][?(@ == 'internal')]", "$.tags[?@ == 'internal']"},
 		{"bracketed name in filter", "$.a.*[?(@['x-go-name'])]", "$.a[?@['x-go-name']]"},
 
-		// =~ becomes search().
-		{"regex", "$.paths.*.*[?(@.operationId =~ /^internal/)]", "$.paths.*[?search(@.operationId, '^internal')]"},
+		// =~ becomes search(), or legacy_search() when the regular expression
+		// has anchors.
+		{"regex", "$.paths.*.*[?(@.operationId =~ /internal/)]", "$.paths.*[?search(@.operationId, 'internal')]"},
+		{"regex with ^", "$.paths.*.*[?(@.operationId =~ /^internal/)]", "$.paths.*[?legacy_search(@.operationId, '^internal')]"},
+		{"regex with $", "$.paths.*.*[?(@.operationId =~ /(Internal|Debug)$/)]", "$.paths.*[?legacy_search(@.operationId, '(Internal|Debug)$')]"},
+		{"regex with escaped anchors", `$.paths.*[?(@.summary =~ /\^a[$^]\$/)]`, `$.paths[?search(@.summary, '\\^a[$^]\\$')]`},
+		{"negated regex with ^", "$.paths.*.*[?(!@.operationId =~ /^x/)]", "$.paths.*[?!legacy_search(@.operationId, '^x')]"},
 		{"regex with escapes", `$.paths.*[?(@.summary =~ /a\/b\d'/)]`, `$.paths[?search(@.summary, 'a/b\\d\'')]`},
 		{"negated regex", "$.paths.*.*[?(!@.operationId =~ /x/)]", "$.paths.*[?!search(@.operationId, 'x')]"},
-		{"regex over a wildcard", "$.paths.*.*[?(@.tags[*] =~ /^int/)]", "$.paths.*[?@.tags[?search(@, '^int')]]"},
+		{"regex over a wildcard", "$.paths.*.*[?(@.tags[*] =~ /^int/)]", "$.paths.*[?@.tags[?legacy_search(@, '^int')]]"},
 
 		// Comparisons over several nodes become nested filters.
 		{"tags comparison", "$.paths.*.*[?(@.tags[*] == 'internal')]", "$.paths.*[?@.tags[?@ == 'internal']]"},
@@ -82,8 +89,12 @@ func TestTranslate(t *testing.T) {
 			got, err := Translate(tt.legacy)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
-			_, err = jsonpath.Parse(got)
-			assert.NoError(t, err, "the translation must be valid RFC 9535")
+			_, err = NewParser().Parse(got)
+			assert.NoError(t, err, "the translation must parse")
+			if !strings.Contains(got, anchoredSearch) {
+				_, err = jsonpath.Parse(got)
+				assert.NoError(t, err, "the translation must be valid RFC 9535")
+			}
 		})
 	}
 }
@@ -126,6 +137,48 @@ func TestTranslateErrors(t *testing.T) {
 			_, err := Translate(tt.legacy)
 			require.Error(t, err)
 			assert.ErrorContains(t, err, tt.wantErr)
+		})
+	}
+}
+
+// TestTranslateRegexAnchors checks that ^ and $ anchor a match, as they did in
+// the previous dialect. In the search() of RFC 9535 they are ordinary
+// characters.
+func TestTranslateRegexAnchors(t *testing.T) {
+	doc := map[string]any{
+		"a": map[string]any{
+			"prefix":  map[string]any{"x": "internalPing"},
+			"suffix":  map[string]any{"x": "pinginternal"},
+			"exact":   map[string]any{"x": "internal"},
+			"line":    map[string]any{"x": "ping\ninternal\nping"},
+			"literal": map[string]any{"x": "^internal$"},
+			"number":  map[string]any{"x": 1},
+			"missing": map[string]any{},
+		},
+	}
+	for _, tt := range []struct {
+		filter string
+		want   []string
+	}{
+		{"@.x =~ /^internal/", []string{"prefix", "exact"}},
+		{"@.x =~ /internal$/", []string{"suffix", "exact"}},
+		{"@.x =~ /^internal$/", []string{"exact"}},
+		{`@.x =~ /\Ainternal\z/`, []string{"exact"}},
+		{"@.x =~ /^internalP|ginternal$/", []string{"prefix", "suffix"}},
+		{"@.x =~ /(?m)^internal$/", []string{"exact", "line"}},
+		{`@.x =~ /^\^internal\$$/`, []string{"literal"}},
+		{"!@.x =~ /^internal/", []string{"suffix", "line", "literal", "number", "missing"}},
+	} {
+		t.Run(tt.filter, func(t *testing.T) {
+			got, err := Translate("$.a.*[?(" + tt.filter + ")]")
+			require.NoError(t, err)
+			path, err := NewParser().Parse(got)
+			require.NoError(t, err)
+			var selected []string
+			for _, n := range path.SelectLocated(doc) {
+				selected = append(selected, string(n.Path[1].(spec.Name)))
+			}
+			assert.ElementsMatch(t, tt.want, selected)
 		})
 	}
 }

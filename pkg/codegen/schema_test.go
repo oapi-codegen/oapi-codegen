@@ -1235,7 +1235,7 @@ func TestParameterDefinitionSchemaType(t *testing.T) {
 func fieldNames(schema Schema) map[string]string {
 	names := make(map[string]string, len(schema.Properties))
 	for _, p := range schema.Properties {
-		names[p.JsonFieldName] = p.GoFieldName()
+		names[p.SpecName] = p.GoFieldName()
 	}
 	return names
 }
@@ -1244,7 +1244,7 @@ func fieldNames(schema Schema) map[string]string {
 func stringProps(jsonNames ...string) []Property {
 	var props []Property
 	for _, name := range jsonNames {
-		props = append(props, Property{JsonFieldName: name, Schema: Schema{GoType: "string"}, Required: true})
+		props = append(props, Property{SpecName: name, Schema: Schema{GoType: "string"}, Required: true})
 	}
 	return props
 }
@@ -1281,6 +1281,32 @@ func TestResolvePropertyGoFieldNameCollisions_ErrorsWithoutResolver(t *testing.T
 	schema = Schema{HasAdditionalProperties: true, Properties: stringProps("host-fqdn", "other")}
 	require.NoError(t, resolvePropertyGoFieldNameCollisions(&schema, nil))
 	assert.Equal(t, map[string]string{"host-fqdn": "HostFqdn", "other": "Other"}, fieldNames(schema))
+}
+
+// A property whose name has no upper case letter, lower case letter or digit
+// ("名前") derives an empty Go field name, which GenFieldsFromProperties would
+// render as an embedded field that encoding/json ignores. It is reported, with
+// or without output-options.resolve-type-name-collisions, and x-go-name fixes it.
+func TestResolvePropertyGoFieldNameCollisions_ErrorsOnEmptyName(t *testing.T) {
+	for _, resolve := range []bool{false, true} {
+		resetGlobalState(t)
+		globalState.options.OutputOptions.ResolveTypeNameCollisions = resolve
+
+		schema := Schema{Properties: stringProps("名前", "other")}
+		err := resolvePropertyGoFieldNameCollisions(&schema, []string{"Person"})
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "schema 'Person'")
+		assert.ErrorContains(t, err, "property '名前'")
+		assert.ErrorContains(t, err, "empty Go field name")
+		assert.ErrorContains(t, err, "x-go-name")
+	}
+
+	resetGlobalState(t)
+	props := stringProps("名前", "other")
+	props[0] = withGoName(props[0], "Name")
+	schema := Schema{Properties: props}
+	require.NoError(t, resolvePropertyGoFieldNameCollisions(&schema, nil))
+	assert.Equal(t, map[string]string{"名前": "Name", "other": "Other"}, fieldNames(schema))
 }
 
 func TestResolvePropertyGoFieldNameCollisions_RenamesEveryCollider(t *testing.T) {
@@ -1985,6 +2011,129 @@ func TestDiscriminatorLiteralQuotesStrings(t *testing.T) {
 	assert.Equal(t, `"ends with \\"`, d.literal(`ends with \`))
 	n := &Discriminator{ValueType: openapi3.TypeInteger}
 	assert.Equal(t, `7`, n.literal("7"))
+}
+
+// Issue #2732: a parameter whose content is a JSON media type other than
+// application/json was typed as string, while the generated server still
+// decoded it as JSON. Type generation must follow the same JSON media-type
+// check that decoding uses.
+func TestParamToGoTypeJSONMediaTypes(t *testing.T) {
+	resetGlobalState(t)
+
+	objectSchema := &openapi3.SchemaRef{Value: &openapi3.Schema{
+		Type: &openapi3.Types{"object"},
+		Properties: openapi3.Schemas{
+			"name": &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}},
+		},
+	}}
+
+	jsonContent := func(mediaType string) openapi3.Content {
+		return openapi3.Content{
+			mediaType: &openapi3.MediaType{Schema: objectSchema},
+		}
+	}
+
+	tests := []struct {
+		name     string
+		content  openapi3.Content
+		wantJSON bool
+	}{
+		{name: "application/json", content: jsonContent("application/json"), wantJSON: true},
+		{name: "application/vnd.api+json", content: jsonContent("application/vnd.api+json"), wantJSON: true},
+		{name: "application/json-patch+json", content: jsonContent("application/json-patch+json"), wantJSON: true},
+		{name: "application/json with charset", content: jsonContent("application/json; charset=utf-8"), wantJSON: true},
+		{name: "text/plain", content: openapi3.Content{
+			"text/plain": &openapi3.MediaType{Schema: &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &openapi3.Types{"string"}}}},
+		}, wantJSON: false},
+		{name: "multiple content types", content: openapi3.Content{
+			"application/json":         &openapi3.MediaType{Schema: objectSchema},
+			"application/vnd.api+json": &openapi3.MediaType{Schema: objectSchema},
+		}, wantJSON: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			schema, err := paramToGoType(&openapi3.Parameter{
+				Name:    "filter",
+				In:      "query",
+				Content: tt.content,
+			}, []string{"SearchParams", "filter"})
+			require.NoError(t, err)
+
+			pd := ParameterDefinition{
+				Spec: &openapi3.Parameter{Content: tt.content},
+			}
+			if tt.wantJSON {
+				assert.True(t, pd.IsJson(), "server decoding treats this media type as JSON")
+				assert.NotEqual(t, "string", schema.GoType)
+				require.NotEmpty(t, schema.Properties)
+				assert.Equal(t, "name", schema.Properties[0].SpecName)
+			} else {
+				assert.False(t, pd.IsJson())
+				assert.Equal(t, "string", schema.GoType)
+			}
+		})
+	}
+}
+
+func TestGenerateJSONParameterMediaTypes(t *testing.T) {
+	spec := `
+openapi: 3.0.3
+info: {title: Example, version: "1"}
+paths:
+  /search:
+    get:
+      operationId: search
+      parameters:
+        - name: filter
+          in: query
+          required: true
+          content:
+            application/vnd.api+json:
+              schema:
+                type: object
+                properties:
+                  name: {type: string}
+        - name: jsonFilter
+          in: query
+          required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: {type: string}
+        - name: plain
+          in: query
+          required: true
+          content:
+            text/plain:
+              schema:
+                type: string
+      responses:
+        "204": {description: OK}
+`
+	loader := openapi3.NewLoader()
+	swagger, err := loader.LoadFromData([]byte(spec))
+	require.NoError(t, err)
+
+	code, err := Generate(swagger, Configuration{
+		PackageName: "api",
+		Generate: GenerateOptions{
+			Models:        true,
+			StdHTTPServer: true,
+			Client:        true,
+			EmbeddedSpec:  false,
+		},
+	})
+	require.NoError(t, err)
+
+	assert.Regexp(t, `Filter\s+struct \{`, code)
+	assert.Regexp(t, `JsonFilter\s+struct \{`, code)
+	assert.Regexp(t, `Plain\s+string`, code)
+	assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(paramValue), &value)`)
+	assert.NotContains(t, code, "Filter string")
+	assert.NotContains(t, code, "JsonFilter string")
 }
 
 // A struct may declare any number of blank fields, so properties which are all

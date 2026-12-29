@@ -44,6 +44,30 @@ type Object struct {
 	Role      string `json:"role"`
 }
 
+// PassThroughCookie defines model for PassThroughCookie.
+type PassThroughCookie = string
+
+// PassThroughHeader defines model for PassThroughHeader.
+type PassThroughHeader = string
+
+// PassThroughPath defines model for PassThroughPath.
+type PassThroughPath = string
+
+// PassThroughQuery defines model for PassThroughQuery.
+type PassThroughQuery = string
+
+// PassThroughQueryMulti // more than one media type, so it is not decoded either
+type PassThroughQueryMulti = string
+
+// PassThroughQueryRequired defines model for PassThroughQueryRequired.
+type PassThroughQueryRequired = string
+
+// VendorJsonCookie defines model for VendorJsonCookie.
+type VendorJsonCookie = ComplexObject
+
+// VendorJsonQuery defines model for VendorJsonQuery.
+type VendorJsonQuery = ComplexObject
+
 // GetCookieParams defines parameters for GetCookie.
 type GetCookieParams struct {
 	// P primitive
@@ -110,6 +134,15 @@ type GetHeaderParams struct {
 	N1StartingWithNumber *string `json:"1-Starting-With-Number,omitempty"`
 }
 
+// GetQueryContentParams defines parameters for GetQueryContent.
+type GetQueryContentParams struct {
+	// Co complex object
+	Co ComplexObject `form:"co" json:"co"`
+
+	// Note pass-through string
+	Note *string `form:"note,omitempty" json:"note,omitempty"`
+}
+
 // GetDeepObjectParams defines parameters for GetDeepObject.
 type GetDeepObjectParams struct {
 	// DeepObj deep object
@@ -153,6 +186,25 @@ type GetQueryFormParams struct {
 
 	// N1s name starting with number
 	N1s *string `form:"1s,omitempty" json:"1s,omitempty"`
+}
+
+// GetRefPassThroughParams defines parameters for GetRefPassThrough.
+type GetRefPassThroughParams struct {
+	RefNote         *string `form:"refNote,omitempty" json:"refNote,omitempty"`
+	RefNoteRequired string  `form:"refNoteRequired" json:"refNoteRequired"`
+
+	// RefMulti more than one media type, so it is not decoded either
+	RefMulti        *string `form:"refMulti,omitempty" json:"refMulti,omitempty"`
+	XRefPassThrough *string `json:"X-Ref-Pass-Through,omitempty"`
+	RefCookie       *string `form:"refCookie,omitempty" json:"refCookie,omitempty"`
+}
+
+// GetVendorJsonParams defines parameters for GetVendorJson.
+type GetVendorJsonParams struct {
+	Vj          *VendorJsonQuery  `form:"vj,omitempty" json:"vj,omitempty"`
+	VjRequired  ComplexObject     `form:"vjRequired" json:"vjRequired"`
+	XVendorJson *ComplexObject    `json:"X-Vendor-Json,omitempty"`
+	VjCookie    *VendorJsonCookie `form:"vjCookie,omitempty" json:"vjCookie,omitempty"`
 }
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
@@ -280,6 +332,9 @@ type ClientInterface interface {
 	// GetPassThrough performs a GET /passThrough/{param} (the `GetPassThrough` operationId) request.
 	GetPassThrough(ctx context.Context, param string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetQueryContent performs a GET /queryContent (the `GetQueryContent` operationId) request.
+	GetQueryContent(ctx context.Context, params *GetQueryContentParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDeepObject performs a GET /queryDeepObject (the `GetDeepObject` operationId) request.
 	GetDeepObject(ctx context.Context, params *GetDeepObjectParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -288,6 +343,12 @@ type ClientInterface interface {
 
 	// GetQueryForm performs a GET /queryForm (the `GetQueryForm` operationId) request.
 	GetQueryForm(ctx context.Context, params *GetQueryFormParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRefPassThrough performs a GET /refPassThrough (the `GetRefPassThrough` operationId) request.
+	GetRefPassThrough(ctx context.Context, params *GetRefPassThroughParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRefPassThroughPath performs a GET /refPassThrough/{param} (the `GetRefPassThroughPath` operationId) request.
+	GetRefPassThroughPath(ctx context.Context, param string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSimpleExplodeArray performs a GET /simpleExplodeArray/{param*} (the `GetSimpleExplodeArray` operationId) request.
 	GetSimpleExplodeArray(ctx context.Context, param []int32, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -312,6 +373,12 @@ type ClientInterface interface {
 
 	// GetStartingWithNumber performs a GET /startingWithNumber/{1param} (the `GetStartingWithNumber` operationId) request.
 	GetStartingWithNumber(ctx context.Context, n1param string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetVendorJson performs a GET /vendorJson (the `GetVendorJson` operationId) request.
+	GetVendorJson(ctx context.Context, params *GetVendorJsonParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetVendorJsonPath performs a GET /vendorJson/{param} (the `GetVendorJsonPath` operationId) request.
+	GetVendorJsonPath(ctx context.Context, param ComplexObject, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetContentObject performs a GET /contentObject/{param} (the `GetContentObject` operationId) request.
@@ -535,6 +602,19 @@ func (c *Client) GetPassThrough(ctx context.Context, param string, reqEditors ..
 	return c.Client.Do(req)
 }
 
+// GetQueryContent performs a GET /queryContent (the `GetQueryContent` operationId) request.
+func (c *Client) GetQueryContent(ctx context.Context, params *GetQueryContentParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetQueryContentRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetDeepObject performs a GET /queryDeepObject (the `GetDeepObject` operationId) request.
 func (c *Client) GetDeepObject(ctx context.Context, params *GetDeepObjectParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDeepObjectRequest(c.Server, params)
@@ -564,6 +644,32 @@ func (c *Client) GetQueryDelimited(ctx context.Context, params *GetQueryDelimite
 // GetQueryForm performs a GET /queryForm (the `GetQueryForm` operationId) request.
 func (c *Client) GetQueryForm(ctx context.Context, params *GetQueryFormParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetQueryFormRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRefPassThrough performs a GET /refPassThrough (the `GetRefPassThrough` operationId) request.
+func (c *Client) GetRefPassThrough(ctx context.Context, params *GetRefPassThroughParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRefPassThroughRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRefPassThroughPath performs a GET /refPassThrough/{param} (the `GetRefPassThroughPath` operationId) request.
+func (c *Client) GetRefPassThroughPath(ctx context.Context, param string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRefPassThroughPathRequest(c.Server, param)
 	if err != nil {
 		return nil, err
 	}
@@ -668,6 +774,32 @@ func (c *Client) GetSimpleString(ctx context.Context, param string, reqEditors .
 // GetStartingWithNumber performs a GET /startingWithNumber/{1param} (the `GetStartingWithNumber` operationId) request.
 func (c *Client) GetStartingWithNumber(ctx context.Context, n1param string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetStartingWithNumberRequest(c.Server, n1param)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetVendorJson performs a GET /vendorJson (the `GetVendorJson` operationId) request.
+func (c *Client) GetVendorJson(ctx context.Context, params *GetVendorJsonParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetVendorJsonRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetVendorJsonPath performs a GET /vendorJson/{param} (the `GetVendorJsonPath` operationId) request.
+func (c *Client) GetVendorJsonPath(ctx context.Context, param ComplexObject, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetVendorJsonPathRequest(c.Server, param)
 	if err != nil {
 		return nil, err
 	}
@@ -1485,6 +1617,60 @@ func NewGetPassThroughRequest(server string, param string) (*http.Request, error
 	return req, nil
 }
 
+// NewGetQueryContentRequest constructs an http.Request for the GetQueryContent method
+func NewGetQueryContentRequest(server string, params *GetQueryContentParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/queryContent"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryParamBuf, err := runtime.JSONMarshal(params.Co); err != nil {
+			return nil, err
+		} else {
+			queryValues.Add("co", string(queryParamBuf))
+		}
+
+		if params.Note != nil {
+
+			queryValues.Add("note", *params.Note)
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetDeepObjectRequest constructs an http.Request for the GetDeepObject method
 func NewGetDeepObjectRequest(server string, params *GetDeepObjectParams) (*http.Request, error) {
 	var err error
@@ -1717,6 +1903,119 @@ func NewGetQueryFormRequest(server string, params *GetQueryFormParams) (*http.Re
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetRefPassThroughRequest constructs an http.Request for the GetRefPassThrough method
+func NewGetRefPassThroughRequest(server string, params *GetRefPassThroughParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/refPassThrough"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.RefNote != nil {
+
+			queryValues.Add("refNote", *params.RefNote)
+
+		}
+
+		queryValues.Add("refNoteRequired", params.RefNoteRequired)
+
+		if params.RefMulti != nil {
+
+			queryValues.Add("refMulti", *params.RefMulti)
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XRefPassThrough != nil {
+			var headerParam0 string
+
+			headerParam0 = *params.XRefPassThrough
+
+			req.Header.Set("X-Ref-Pass-Through", headerParam0)
+		}
+
+	}
+
+	if params != nil {
+
+		if params.RefCookie != nil {
+			var cookieParam0 string
+
+			cookieParam0 = *params.RefCookie
+
+			cookie0 := &http.Cookie{
+				Name:  "refCookie",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
+// NewGetRefPassThroughPathRequest constructs an http.Request for the GetRefPassThroughPath method
+func NewGetRefPassThroughPathRequest(server string, param string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0 = param
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/refPassThrough/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -1996,6 +2295,136 @@ func NewGetStartingWithNumberRequest(server string, n1param string) (*http.Reque
 	return req, nil
 }
 
+// NewGetVendorJsonRequest constructs an http.Request for the GetVendorJson method
+func NewGetVendorJsonRequest(server string, params *GetVendorJsonParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/vendorJson"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Vj != nil {
+
+			if queryParamBuf, err := runtime.JSONMarshal(*params.Vj); err != nil {
+				return nil, err
+			} else {
+				queryValues.Add("vj", string(queryParamBuf))
+			}
+
+		}
+
+		if queryParamBuf, err := runtime.JSONMarshal(params.VjRequired); err != nil {
+			return nil, err
+		} else {
+			queryValues.Add("vjRequired", string(queryParamBuf))
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XVendorJson != nil {
+			var headerParam0 string
+
+			var headerParamBuf0 []byte
+			headerParamBuf0, err = runtime.JSONMarshal(*params.XVendorJson)
+			if err != nil {
+				return nil, err
+			}
+			headerParam0 = string(headerParamBuf0)
+
+			req.Header.Set("X-Vendor-Json", headerParam0)
+		}
+
+	}
+
+	if params != nil {
+
+		if params.VjCookie != nil {
+			var cookieParam0 string
+
+			var cookieParamBuf0 []byte
+			cookieParamBuf0, err = runtime.JSONMarshal(*params.VjCookie)
+			if err != nil {
+				return nil, err
+			}
+			cookieParam0 = url.QueryEscape(string(cookieParamBuf0))
+
+			cookie0 := &http.Cookie{
+				Name:  "vjCookie",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
+// NewGetVendorJsonPathRequest constructs an http.Request for the GetVendorJsonPath method
+func NewGetVendorJsonPathRequest(server string, param ComplexObject) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	var pathParamBuf0 []byte
+	pathParamBuf0, err = runtime.JSONMarshal(param)
+	if err != nil {
+		return nil, err
+	}
+	pathParam0 = string(pathParamBuf0)
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/vendorJson/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -2125,6 +2554,11 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	GetPassThroughWithResponse(ctx context.Context, param string, reqEditors ...RequestEditorFn) (*GetPassThroughResponse, error)
 
+	// GetQueryContentWithResponse performs a GET /queryContent (the `GetQueryContent` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetQueryContentWithResponse(ctx context.Context, params *GetQueryContentParams, reqEditors ...RequestEditorFn) (*GetQueryContentResponse, error)
+
 	// GetDeepObjectWithResponse performs a GET /queryDeepObject (the `GetDeepObject` operationId) request.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -2139,6 +2573,16 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetQueryFormWithResponse(ctx context.Context, params *GetQueryFormParams, reqEditors ...RequestEditorFn) (*GetQueryFormResponse, error)
+
+	// GetRefPassThroughWithResponse performs a GET /refPassThrough (the `GetRefPassThrough` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetRefPassThroughWithResponse(ctx context.Context, params *GetRefPassThroughParams, reqEditors ...RequestEditorFn) (*GetRefPassThroughResponse, error)
+
+	// GetRefPassThroughPathWithResponse performs a GET /refPassThrough/{param} (the `GetRefPassThroughPath` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetRefPassThroughPathWithResponse(ctx context.Context, param string, reqEditors ...RequestEditorFn) (*GetRefPassThroughPathResponse, error)
 
 	// GetSimpleExplodeArrayWithResponse performs a GET /simpleExplodeArray/{param*} (the `GetSimpleExplodeArray` operationId) request.
 	//
@@ -2179,6 +2623,16 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetStartingWithNumberWithResponse(ctx context.Context, n1param string, reqEditors ...RequestEditorFn) (*GetStartingWithNumberResponse, error)
+
+	// GetVendorJsonWithResponse performs a GET /vendorJson (the `GetVendorJson` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetVendorJsonWithResponse(ctx context.Context, params *GetVendorJsonParams, reqEditors ...RequestEditorFn) (*GetVendorJsonResponse, error)
+
+	// GetVendorJsonPathWithResponse performs a GET /vendorJson/{param} (the `GetVendorJsonPath` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetVendorJsonPathWithResponse(ctx context.Context, param ComplexObject, reqEditors ...RequestEditorFn) (*GetVendorJsonPathResponse, error)
 }
 
 type GetContentObjectResponse struct {
@@ -2759,6 +3213,40 @@ func (r GetPassThroughResponse) ContentType() string {
 	return ""
 }
 
+type GetQueryContentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r GetQueryContentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetQueryContentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetQueryContentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetQueryContentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDeepObjectResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -2855,6 +3343,74 @@ func (r GetQueryFormResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetQueryFormResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetRefPassThroughResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRefPassThroughResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRefPassThroughResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRefPassThroughResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRefPassThroughResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetRefPassThroughPathResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRefPassThroughPathResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRefPassThroughPathResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRefPassThroughPathResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRefPassThroughPathResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3133,6 +3689,74 @@ func (r GetStartingWithNumberResponse) ContentType() string {
 	return ""
 }
 
+type GetVendorJsonResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r GetVendorJsonResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetVendorJsonResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetVendorJsonResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetVendorJsonResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetVendorJsonPathResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r GetVendorJsonPathResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetVendorJsonPathResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetVendorJsonPathResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetVendorJsonPathResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetContentObjectWithResponse performs a GET /contentObject/{param} (the `GetContentObject` operationId) request.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -3320,6 +3944,17 @@ func (c *ClientWithResponses) GetPassThroughWithResponse(ctx context.Context, pa
 	return ParseGetPassThroughResponse(rsp)
 }
 
+// GetQueryContentWithResponse performs a GET /queryContent (the `GetQueryContent` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetQueryContentWithResponse(ctx context.Context, params *GetQueryContentParams, reqEditors ...RequestEditorFn) (*GetQueryContentResponse, error) {
+	rsp, err := c.GetQueryContent(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetQueryContentResponse(rsp)
+}
+
 // GetDeepObjectWithResponse performs a GET /queryDeepObject (the `GetDeepObject` operationId) request.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -3351,6 +3986,28 @@ func (c *ClientWithResponses) GetQueryFormWithResponse(ctx context.Context, para
 		return nil, err
 	}
 	return ParseGetQueryFormResponse(rsp)
+}
+
+// GetRefPassThroughWithResponse performs a GET /refPassThrough (the `GetRefPassThrough` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetRefPassThroughWithResponse(ctx context.Context, params *GetRefPassThroughParams, reqEditors ...RequestEditorFn) (*GetRefPassThroughResponse, error) {
+	rsp, err := c.GetRefPassThrough(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRefPassThroughResponse(rsp)
+}
+
+// GetRefPassThroughPathWithResponse performs a GET /refPassThrough/{param} (the `GetRefPassThroughPath` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetRefPassThroughPathWithResponse(ctx context.Context, param string, reqEditors ...RequestEditorFn) (*GetRefPassThroughPathResponse, error) {
+	rsp, err := c.GetRefPassThroughPath(ctx, param, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRefPassThroughPathResponse(rsp)
 }
 
 // GetSimpleExplodeArrayWithResponse performs a GET /simpleExplodeArray/{param*} (the `GetSimpleExplodeArray` operationId) request.
@@ -3439,6 +4096,28 @@ func (c *ClientWithResponses) GetStartingWithNumberWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseGetStartingWithNumberResponse(rsp)
+}
+
+// GetVendorJsonWithResponse performs a GET /vendorJson (the `GetVendorJson` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetVendorJsonWithResponse(ctx context.Context, params *GetVendorJsonParams, reqEditors ...RequestEditorFn) (*GetVendorJsonResponse, error) {
+	rsp, err := c.GetVendorJson(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetVendorJsonResponse(rsp)
+}
+
+// GetVendorJsonPathWithResponse performs a GET /vendorJson/{param} (the `GetVendorJsonPath` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetVendorJsonPathWithResponse(ctx context.Context, param ComplexObject, reqEditors ...RequestEditorFn) (*GetVendorJsonPathResponse, error) {
+	rsp, err := c.GetVendorJsonPath(ctx, param, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetVendorJsonPathResponse(rsp)
 }
 
 // ParseGetContentObjectResponse parses an HTTP response from a GetContentObjectWithResponse call
@@ -3713,6 +4392,22 @@ func ParseGetPassThroughResponse(rsp *http.Response) (*GetPassThroughResponse, e
 	return response, nil
 }
 
+// ParseGetQueryContentResponse parses an HTTP response from a GetQueryContentWithResponse call
+func ParseGetQueryContentResponse(rsp *http.Response) (*GetQueryContentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetQueryContentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
 // ParseGetDeepObjectResponse parses an HTTP response from a GetDeepObjectWithResponse call
 func ParseGetDeepObjectResponse(rsp *http.Response) (*GetDeepObjectResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -3754,6 +4449,38 @@ func ParseGetQueryFormResponse(rsp *http.Response) (*GetQueryFormResponse, error
 	}
 
 	response := &GetQueryFormResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetRefPassThroughResponse parses an HTTP response from a GetRefPassThroughWithResponse call
+func ParseGetRefPassThroughResponse(rsp *http.Response) (*GetRefPassThroughResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRefPassThroughResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetRefPassThroughPathResponse parses an HTTP response from a GetRefPassThroughPathWithResponse call
+func ParseGetRefPassThroughPathResponse(rsp *http.Response) (*GetRefPassThroughPathResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRefPassThroughPathResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -3882,6 +4609,38 @@ func ParseGetStartingWithNumberResponse(rsp *http.Response) (*GetStartingWithNum
 	}
 
 	response := &GetStartingWithNumberResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetVendorJsonResponse parses an HTTP response from a GetVendorJsonWithResponse call
+func ParseGetVendorJsonResponse(rsp *http.Response) (*GetVendorJsonResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetVendorJsonResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetVendorJsonPathResponse parses an HTTP response from a GetVendorJsonPathWithResponse call
+func ParseGetVendorJsonPathResponse(rsp *http.Response) (*GetVendorJsonPathResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetVendorJsonPathResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

@@ -161,8 +161,8 @@ func generateUnionComponents(ctx genContext, outSchema *Schema, components []uni
 				}
 			}
 			for _, p := range outSchema.Properties {
-				if !slices.Contains(declared[k], p.JsonFieldName) {
-					others = append(others, p.JsonFieldName)
+				if !slices.Contains(declared[k], p.SpecName) {
+					others = append(others, p.SpecName)
 				}
 			}
 			if placed[k] {
@@ -205,6 +205,9 @@ func placedDiscriminator(c unionComponent, variantKeys []string, opaque bool) bo
 // non-null branch.
 func generateUnionV3(ctx genContext, outSchema *Schema, elements openapi3.SchemaRefs, discriminator *openapi3.Discriminator, path []string, alone bool) ([]UnionElement, error) {
 	if discriminator != nil {
+		if err := checkDiscriminatorPropertyName(discriminator.PropertyName, "discriminator propertyName"); err != nil {
+			return nil, err
+		}
 		valueType := discriminatorValueType(outSchema, elements, discriminator.PropertyName)
 		if !discriminatorPropertyTyped(outSchema, elements, discriminator.PropertyName) {
 			var err error
@@ -346,7 +349,7 @@ func generateUnionV3(ctx genContext, outSchema *Schema, elements openapi3.Schema
 func closeUnionVariants(ctx genContext, outSchema *Schema, components []unionComponent, members [][]UnionElement) error {
 	var own []string
 	for _, p := range outSchema.Properties {
-		own = append(own, p.JsonFieldName)
+		own = append(own, p.SpecName)
 	}
 	if outSchema.Discriminator != nil {
 		own = append(own, outSchema.Discriminator.Property)
@@ -514,7 +517,7 @@ func (ctx genContext) variantKeys(b *openapi3.SchemaRef) ([]string, error) {
 	for _, p := range s.Properties {
 		switch {
 		case len(s.UnionElements) > 0 || s.HasAdditionalProperties:
-			keys = append(keys, p.JsonFieldName)
+			keys = append(keys, p.SpecName)
 		default:
 			if key, ok := fieldKey(p); ok {
 				keys = append(keys, key)
@@ -586,7 +589,7 @@ func pinnedDiscriminatorValue(s *openapi3.Schema, property string) any {
 // the discriminator property a type.
 func discriminatorPropertyTyped(outSchema *Schema, elements openapi3.SchemaRefs, property string) bool {
 	for _, p := range outSchema.Properties {
-		if p.JsonFieldName == property && p.Schema.OAPISchema != nil && len(nonNullTypes(p.Schema.OAPISchema.Type)) > 0 {
+		if p.SpecName == property && p.Schema.OAPISchema != nil && len(nonNullTypes(p.Schema.OAPISchema.Type)) > 0 {
 			return true
 		}
 	}

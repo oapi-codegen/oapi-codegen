@@ -7,7 +7,9 @@ import (
 	"bytes"
 	"compress/flate"
 	"context"
+	"encoding"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -70,6 +72,9 @@ type ServerInterface interface {
 
 	// (POST /urlencoded)
 	URLEncodedExample(c fiber.Ctx) error
+
+	// (POST /vendor-json/{name})
+	VendorJSONExample(c fiber.Ctx, name string) error
 
 	// (POST /with-headers)
 	HeadersExample(c fiber.Ctx, params HeadersExampleParams) error
@@ -384,6 +389,35 @@ func (siw *ServerInterfaceWrapper) URLEncodedExample(c fiber.Ctx) error {
 	return handler(c)
 }
 
+// VendorJSONExample operation middleware
+func (siw *ServerInterfaceWrapper) VendorJSONExample(c fiber.Ctx) error {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", strings.Clone(c.Params("name")), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("Invalid format for parameter name: %w", err).Error())
+	}
+
+	handler := func(c fiber.Ctx) error {
+		return siw.Handler.VendorJSONExample(c, name)
+	}
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		m := siw.HandlerMiddlewares[i]
+		next := handler
+		handler = func(c fiber.Ctx) error {
+			return m(c, next)
+		}
+	}
+
+	return handler(c)
+}
+
 // HeadersExample operation middleware
 func (siw *ServerInterfaceWrapper) HeadersExample(c fiber.Ctx) error {
 
@@ -525,6 +559,8 @@ func RegisterHandlersWithOptions(router fiber.Router, si ServerInterface, option
 
 	router.Post(options.BaseURL+"/same-name-param-and-body-property/:name", wrapper.SameNameParamAndBodyProperty)
 
+	router.Post(options.BaseURL+"/vendor-json/:name", wrapper.VendorJSONExample)
+
 	router.Post(options.BaseURL+"/with-union", wrapper.UnionExample)
 
 }
@@ -558,7 +594,21 @@ func (response JSONExample200JSONResponse) VisitJSONExampleResponse(ctx fiber.Ct
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response)
+	// The response type doesn't have the methods of Example, so marshal it as Example,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Example
+	var body any = (*Example)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
 }
 
 type JSONExample400Response = BadrequestResponse
@@ -665,7 +715,21 @@ func (response MultipleRequestAndResponseTypes200JSONResponse) VisitMultipleRequ
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response)
+	// The response type doesn't have the methods of Example, so marshal it as Example,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Example
+	var body any = (*Example)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
 }
 
 type MultipleRequestAndResponseTypes200FormdataResponse Example
@@ -782,7 +846,21 @@ func (response RequiredJSONBody200JSONResponse) VisitRequiredJSONBodyResponse(ct
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response)
+	// The response type doesn't have the methods of Example, so marshal it as Example,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Example
+	var body any = (*Example)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
 }
 
 type RequiredJSONBody400Response = BadrequestResponse
@@ -955,7 +1033,21 @@ func (response SameNameParamAndBodyProperty200JSONResponse) VisitSameNameParamAn
 	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response)
+	// The response type doesn't have the methods of SameName, so marshal it as SameName,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted SameName
+	var body any = (*SameName)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
 }
 
 type TextExampleRequestObject struct {
@@ -1132,6 +1224,38 @@ type URLEncodedExampledefaultResponse struct {
 func (response URLEncodedExampledefaultResponse) VisitURLEncodedExampleResponse(ctx fiber.Ctx) error {
 	ctx.Status(response.StatusCode)
 	return nil
+}
+
+type VendorJSONExampleRequestObject struct {
+	Name string `json:"name"`
+	Body *VendorJSONExampleApplicationVndExamplePlusJSONRequestBody
+}
+
+type VendorJSONExampleResponseObject interface {
+	VisitVendorJSONExampleResponse(ctx fiber.Ctx) error
+}
+
+type VendorJSONExample200JSONResponse SameName
+
+func (response VendorJSONExample200JSONResponse) VisitVendorJSONExampleResponse(ctx fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/json")
+	ctx.Status(200)
+
+	// The response type doesn't have the methods of SameName, so marshal it as SameName,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted SameName
+	var body any = (*SameName)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
 }
 
 type HeadersExampleRequestObject struct {
@@ -1338,6 +1462,9 @@ type StrictServerInterface interface {
 
 	// (POST /urlencoded)
 	URLEncodedExample(ctx context.Context, request URLEncodedExampleRequestObject) (URLEncodedExampleResponseObject, error)
+
+	// (POST /vendor-json/{name})
+	VendorJSONExample(ctx context.Context, request VendorJSONExampleRequestObject) (VendorJSONExampleResponseObject, error)
 
 	// (POST /with-headers)
 	HeadersExample(ctx context.Context, request HeadersExampleRequestObject) (HeadersExampleResponseObject, error)
@@ -1889,6 +2016,50 @@ func (sh *strictHandler) URLEncodedExample(ctx fiber.Ctx) error {
 	return nil
 }
 
+// VendorJSONExample operation middleware
+func (sh *strictHandler) VendorJSONExample(ctx fiber.Ctx, name string) error {
+	var request VendorJSONExampleRequestObject
+
+	request.Name = name
+
+	var body VendorJSONExampleApplicationVndExamplePlusJSONRequestBody
+	var err error
+	// The validation middleware stores the value a kin-openapi validator
+	// validated in the Fiber context. Bind that value, matching member
+	// names exactly, so the handler receives what was validated instead
+	// of a second, case-insensitive decode.
+	if v := ctx.Locals(validatedBodyLocalsKey); v == nil || runtime.BindJSONValue(v, &body) != nil {
+		err = ctx.Bind().Body(&body)
+	}
+	if err != nil {
+		if !errors.Is(err, io.EOF) {
+			return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx fiber.Ctx, request any) (any, error) {
+		return sh.ssi.VendorJSONExample(ctx.Context(), request.(VendorJSONExampleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VendorJSONExample")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(VendorJSONExampleResponseObject); ok {
+		if err := validResponse.VisitVendorJSONExampleResponse(ctx); err != nil {
+			return err
+		}
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
 // HeadersExample operation middleware
 func (sh *strictHandler) HeadersExample(ctx fiber.Ctx, params HeadersExampleParams) error {
 	var request HeadersExampleRequestObject
@@ -1980,31 +2151,33 @@ func (sh *strictHandler) UnionExample(ctx fiber.Ctx) error {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"AA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

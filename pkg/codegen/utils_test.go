@@ -251,6 +251,8 @@ func TestRefPathToGoType(t *testing.T) {
 		name   string
 		path   string
 		goType string
+		// errContains is a part of the error for a path without a goType.
+		errContains string
 	}{
 		{
 			name:   "local-schemas",
@@ -304,13 +306,38 @@ func TestRefPathToGoType(t *testing.T) {
 			name: "url-too-deep",
 			path: "http://deepmap.com/doc.json#/components/parameters/foo/foo_bar",
 		},
+		{
+			name:        "local-property-of-schema",
+			path:        "#/components/schemas/Sample/properties/field",
+			errContains: `"#/components/schemas/Sample/properties/field" points inside a component or inside the paths`,
+		},
+		{
+			name:        "local-response-in-paths",
+			path:        "#/paths/~1me~1/put/responses/400",
+			errContains: "define what it points to as a component of its own",
+		},
+		{
+			name:        "remote-property-of-schema",
+			path:        "doc.json#/components/schemas/Sample/properties/field",
+			errContains: "points inside a component or inside the paths",
+		},
+		{
+			name:        "local-extension",
+			path:        "#/x-defs/Foo",
+			errContains: `"#/x-defs/Foo" does not point to a component, and only a component has a Go type: a reference has to look like #/components/<section>/<name>`,
+		},
+		{
+			name:        "remote-not-a-component",
+			path:        "doc.json#/foo/bar",
+			errContains: "or #/<name> in another file",
+		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			goType, err := RefPathToGoType(tc.path)
 			if tc.goType == "" {
-				assert.Error(t, err)
+				assert.ErrorContains(t, err, tc.errContains)
 				return
 			}
 
@@ -505,19 +532,19 @@ func TestSortParamsByPath(t *testing.T) {
 
 	t.Run("reorders params to match path order", func(t *testing.T) {
 		params := []ParameterDefinition{
-			{ParamName: "b", In: "path", Spec: &openapi3.Parameter{Name: "b", Schema: &openapi3.SchemaRef{Value: strSchema}}},
-			{ParamName: "a", In: "path", Spec: &openapi3.Parameter{Name: "a", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "b", In: "path", Spec: &openapi3.Parameter{Name: "b", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "a", In: "path", Spec: &openapi3.Parameter{Name: "a", Schema: &openapi3.SchemaRef{Value: strSchema}}},
 		}
 		sorted, err := SortParamsByPath("/foo/{a}/bar/{b}", params)
 		require.NoError(t, err)
 		require.Len(t, sorted, 2)
-		assert.Equal(t, "a", sorted[0].ParamName)
-		assert.Equal(t, "b", sorted[1].ParamName)
+		assert.Equal(t, "a", sorted[0].SpecName)
+		assert.Equal(t, "b", sorted[1].SpecName)
 	})
 
 	t.Run("errors on missing parameter", func(t *testing.T) {
 		params := []ParameterDefinition{
-			{ParamName: "a", In: "path", Spec: &openapi3.Parameter{Name: "a", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "a", In: "path", Spec: &openapi3.Parameter{Name: "a", Schema: &openapi3.SchemaRef{Value: strSchema}}},
 		}
 		_, err := SortParamsByPath("/foo/{a}/bar/{b}", params)
 		assert.Error(t, err)
@@ -527,18 +554,18 @@ func TestSortParamsByPath(t *testing.T) {
 		// This is the Keycloak-style path where {client-uuid} appears twice.
 		// The spec only declares 3 unique parameters.
 		params := []ParameterDefinition{
-			{ParamName: "realm", In: "path", Spec: &openapi3.Parameter{Name: "realm", Schema: &openapi3.SchemaRef{Value: strSchema}}},
-			{ParamName: "client-uuid", In: "path", Spec: &openapi3.Parameter{Name: "client-uuid", Schema: &openapi3.SchemaRef{Value: strSchema}}},
-			{ParamName: "role-name", In: "path", Spec: &openapi3.Parameter{Name: "role-name", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "realm", In: "path", Spec: &openapi3.Parameter{Name: "realm", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "client-uuid", In: "path", Spec: &openapi3.Parameter{Name: "client-uuid", Schema: &openapi3.SchemaRef{Value: strSchema}}},
+			{SpecName: "role-name", In: "path", Spec: &openapi3.Parameter{Name: "role-name", Schema: &openapi3.SchemaRef{Value: strSchema}}},
 		}
 		path := "/admin/realms/{realm}/clients/{client-uuid}/roles/{role-name}/composites/clients/{client-uuid}"
 		sorted, err := SortParamsByPath(path, params)
 		require.NoError(t, err)
 		// Should return 3 unique params in first-occurrence order
 		require.Len(t, sorted, 3)
-		assert.Equal(t, "realm", sorted[0].ParamName)
-		assert.Equal(t, "client-uuid", sorted[1].ParamName)
-		assert.Equal(t, "role-name", sorted[2].ParamName)
+		assert.Equal(t, "realm", sorted[0].SpecName)
+		assert.Equal(t, "client-uuid", sorted[1].SpecName)
+		assert.Equal(t, "role-name", sorted[2].SpecName)
 	})
 }
 

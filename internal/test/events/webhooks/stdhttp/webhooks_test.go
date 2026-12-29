@@ -22,7 +22,13 @@ type fakeReceiver struct {
 	gotMethod      string
 	gotContentType string
 	gotEvent       PetStatusEvent
+	gotMoved       PetMovedParams
 	called         bool
+}
+
+func (f *fakeReceiver) HandlePetMovedWebhook(w http.ResponseWriter, _ *http.Request, params PetMovedParams) {
+	f.gotMoved = params
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (f *fakeReceiver) HandlePetStatusChangedWebhook(w http.ResponseWriter, r *http.Request) {
@@ -72,6 +78,28 @@ func TestWebhookRoundTrip(t *testing.T) {
 	assert.Equal(t, event, receiver.gotEvent)
 }
 
+// TestWebhookContentParameters verifies that parameters described by content
+// arrive: a JSON query parameter and text headers.
+func TestWebhookContentParameters(t *testing.T) {
+	receiver := &fakeReceiver{}
+	mux := http.NewServeMux()
+	mux.Handle("POST /hooks", PetMovedWebhookHandler(receiver, nil))
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	initiator, err := NewWebhookInitiator()
+	require.NoError(t, err)
+
+	note := "new owner"
+	params := PetMovedParams{Place: Place{City: "Chennai"}, XNote: &note, XSource: "shelter"}
+	resp, err := initiator.PetMoved(context.Background(), srv.URL+"/hooks", &params)
+	require.NoError(t, err)
+	defer func() { _ = resp.Body.Close() }()
+
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	assert.Equal(t, params, receiver.gotMoved)
+}
+
 // TestWebhookInitiatorRequestEditor verifies WithWebhookRequestEditorFn
 // composes onto every request, mirroring the path Client's RequestEditor
 // behavior. This is the integration-level assertion that webhook-side
@@ -106,6 +134,7 @@ func TestWebhookInitiatorRequestEditor(t *testing.T) {
 }
 
 type capturingReceiver struct {
+	fakeReceiver
 	gotHeaders http.Header
 }
 

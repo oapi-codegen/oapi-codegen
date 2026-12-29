@@ -82,10 +82,10 @@ func TestEnsureExternalRefsInSchema(t *testing.T) {
 
 	t.Run("response headers", func(t *testing.T) {
 		defs := []ResponseDefinition{{Headers: []ResponseHeaderDefinition{
-			{Name: "X-Model", Schema: Schema{GoType: "Foo"}},
-			{Name: "X-Builtin", Schema: Schema{GoType: "string"}},
+			{SpecName: "X-Model", Schema: Schema{GoType: "Foo"}},
+			{SpecName: "X-Builtin", Schema: Schema{GoType: "string"}},
 			// A header $ref into a third document is already qualified.
-			{Name: "X-Third", Schema: Schema{GoType: "Bar", RefType: "externalRef1.Bar"}},
+			{SpecName: "X-Third", Schema: Schema{GoType: "Bar", RefType: "externalRef1.Bar"}},
 		}}}
 		ensureExternalRefsInResponseDefinitions(&defs, ref)
 		assert.Equal(t, pkg+".Foo", defs[0].Headers[0].Schema.TypeDecl())
@@ -218,4 +218,83 @@ func TestExternalTypeQualification(t *testing.T) {
 	assertField(t, code, "JSONDefault", "*any")
 	assert.NotContains(t, code, "externalRef0.string")
 	assert.NotContains(t, code, "externalRef0.int")
+}
+
+const parameterAliasCommonSpec = `
+openapi: "3.0.4"
+info: {title: common, version: "1"}
+paths:
+  /things:
+    get:
+      operationId: getThing
+      parameters:
+        - $ref: "#/components/parameters/Shared"
+      responses:
+        "204": {description: ok}
+components:
+  parameters:
+    Shared: {name: shared, in: query, schema: {type: integer}}
+`
+
+const parameterAliasAPISpec = `
+openapi: "3.0.4"
+info: {title: api, version: "1"}
+paths:
+  /things:
+    $ref: "./common.yaml#/paths/~1things"
+  /local:
+    get:
+      operationId: getLocal
+      parameters:
+        - $ref: "#/components/parameters/Shared"
+      responses:
+        "204": {description: ok}
+    put:
+      operationId: putLocal
+      parameters:
+        - $ref: "#/components/parameters/Imported"
+      responses:
+        "204": {description: ok}
+components:
+  parameters:
+    Shared: {$ref: "#/components/parameters/Local"}
+    Local: {name: local, in: query, schema: {type: string}}
+    Imported: {$ref: "./common.yaml#/components/parameters/Shared"}
+`
+
+// A components/parameters entry that is a $ref to another entry is typed by
+// that entry (issue #2772), but only where the $ref to it is one of this
+// document. The same $ref in a path item of an import-mapped document points
+// into that document's components.
+func TestParameterAliasAcrossDocuments(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "common.yaml"), []byte(parameterAliasCommonSpec), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "api.yaml"), []byte(parameterAliasAPISpec), 0o600))
+
+	loader := openapi3.NewLoader()
+	loader.IsExternalRefsAllowed = true
+	swagger, err := loader.LoadFromFile(filepath.Join(dir, "api.yaml"))
+	require.NoError(t, err)
+
+	code, err := Generate(swagger, Configuration{
+		PackageName: "api",
+		Generate: GenerateOptions{
+			Models: true,
+			Client: true,
+		},
+		ImportMapping: map[string]string{"./common.yaml": "example.com/common"},
+	})
+	require.NoError(t, err)
+
+	// This document's Shared is its Local under a second name.
+	assertField(t, code, "Local", "*Local")
+	assert.NotContains(t, code, "*Shared ")
+
+	// The other document's Shared, in the path item taken from it, is not.
+	assertField(t, code, "Shared", "*externalRef0.Shared")
+
+	// An entry that is a $ref into the other document is declared here, under
+	// a name made from the one it has there.
+	assert.Contains(t, code, "type ExternalRef0Shared = int")
+	assertField(t, code, "Shared", "*ExternalRef0Shared")
 }

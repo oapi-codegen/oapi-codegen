@@ -19,8 +19,10 @@ import (
 	"cmp"
 	"fmt"
 	"go/ast"
+	"go/token"
 	"hash/fnv"
 	"maps"
+	"mime"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,22 +30,30 @@ import (
 	"unicode"
 
 	"github.com/getkin/kin-openapi/openapi3"
-
-	"github.com/oapi-codegen/oapi-codegen/v2/pkg/util"
 )
 
 type ParameterDefinition struct {
-	ParamName string // The original json parameter name, eg param_name
-	In        string // Where the parameter is defined - path, header, cookie, query
-	Required  bool   // Is this a required parameter?
-	Spec      *openapi3.Parameter
-	Schema    Schema
+	// SpecName is the parameter's name as the spec has it, e.g. param_name.
+	// Templates read ParamName instead.
+	SpecName string
+	In       string // Where the parameter is defined - path, header, cookie, query
+	Required bool   // Is this a required parameter?
+	Spec     *openapi3.Parameter
+	Schema   Schema
 
 	// Shared is true for a parameter declared at the path-item level, which
 	// is inherited by every method on the path. Its helper types are declared
 	// once for the path item rather than once per operation, so operation type
 	// collection skips them (issue #2090).
 	Shared bool
+}
+
+// ParamName returns the parameter's name for the templates, which write it
+// between the double quotes of a string literal and in line comments: it is
+// the contents of a string literal whose value is the name (see
+// goStringContent). Go code that needs the name itself reads SpecName.
+func (pd ParameterDefinition) ParamName() string {
+	return goStringContent(pd.SpecName)
 }
 
 // TypeDef is here as an adapter after a large refactoring so that I don't
@@ -94,7 +104,7 @@ func (pd ParameterDefinition) ZeroValueIsNil() bool {
 // at the parameter or schema level (parameter-level takes precedence).
 func (pd *ParameterDefinition) JsonTag() string {
 	fieldTags := paramFieldTagGenerator().generateTagsMap(StructTagInfo{
-		FieldName:  pd.ParamName,
+		FieldName:  pd.SpecName,
 		IsOptional: !pd.Required,
 		OmitEmpty:  !pd.Required,
 	})
@@ -120,19 +130,14 @@ func (pd *ParameterDefinition) JsonTag() string {
 		}
 	}
 
-	keys := SortedMapKeys(fieldTags)
-	tags := make([]string, len(keys))
-	for i, k := range keys {
-		tags[i] = fmt.Sprintf(`%s:"%s"`, k, fieldTags[k])
-	}
-	return "`" + strings.Join(tags, " ") + "`"
+	return structTag(fieldTags)
 }
 
 func (pd *ParameterDefinition) IsJson() bool {
 	p := pd.Spec
 	if len(p.Content) == 1 {
 		for k := range p.Content {
-			if util.IsMediaTypeJson(k) {
+			if isJSONMediaType(k) {
 				return true
 			}
 		}
@@ -141,14 +146,7 @@ func (pd *ParameterDefinition) IsJson() bool {
 }
 
 func (pd *ParameterDefinition) IsPassThrough() bool {
-	p := pd.Spec
-	if len(p.Content) > 1 {
-		return true
-	}
-	if len(p.Content) == 1 {
-		return !pd.IsJson()
-	}
-	return false
+	return isPassThroughParameter(pd.Spec)
 }
 
 func (pd *ParameterDefinition) IsStyled() bool {
@@ -156,6 +154,8 @@ func (pd *ParameterDefinition) IsStyled() bool {
 	return p.Schema != nil
 }
 
+// Style returns the parameter's serialization style for the templates, as
+// the contents of a string literal (see goStringContent).
 func (pd *ParameterDefinition) Style() string {
 	style := pd.Spec.Style
 	if style == "" {
@@ -169,7 +169,7 @@ func (pd *ParameterDefinition) Style() string {
 			panic("unknown parameter format")
 		}
 	}
-	return style
+	return goStringContent(style)
 }
 
 func (pd *ParameterDefinition) Explode() bool {
@@ -190,12 +190,14 @@ func (pd *ParameterDefinition) Explode() bool {
 // SchemaType returns the single OpenAPI type of this parameter's schema
 // (e.g. "string", "integer") with the OpenAPI 3.1 "null" nullability marker
 // stripped, or empty string when the schema declares no type or a
-// multi-type union (unions are carried by SchemaTypes instead).
+// multi-type union (unions are carried by SchemaTypes instead). Like
+// SchemaFormat, it is for the templates, which write it between the double
+// quotes of a string literal (see goStringContent).
 func (pd *ParameterDefinition) SchemaType() string {
 	if pd.Spec.Schema != nil && pd.Spec.Schema.Value != nil && pd.Spec.Schema.Value.Type != nil {
 		t := schemaPrimaryType(pd.Spec.Schema.Value.Type)
 		if s := t.Slice(); len(s) == 1 {
-			return s[0]
+			return goStringContent(s[0])
 		}
 	}
 	return ""
@@ -218,7 +220,7 @@ func (pd *ParameterDefinition) SchemaTypes() []string {
 // or empty string if unavailable.
 func (pd *ParameterDefinition) SchemaFormat() string {
 	if pd.Spec.Schema != nil && pd.Spec.Schema.Value != nil {
-		return pd.Spec.Schema.Value.Format
+		return goStringContent(pd.Spec.Schema.Value.Format)
 	}
 	return ""
 }
@@ -228,7 +230,7 @@ func (pd *ParameterDefinition) SchemaFormat() string {
 // wildcards (e.g. {name}) must be valid Go identifiers. For the original
 // OpenAPI parameter name (e.g. for error messages or JSON tags), use ParamName.
 func (pd ParameterDefinition) SanitizedParamName() string {
-	return SanitizeGoIdentifier(pd.ParamName)
+	return SanitizeGoIdentifier(pd.SpecName)
 }
 
 // reservedVariableNames are the names a path parameter cannot have in the
@@ -325,13 +327,14 @@ func (pd ParameterDefinition) GoVariableName() string {
 // turn it into an argument the generated functions already have, such as ctx.
 func (pd ParameterDefinition) GoName() string {
 	if pd.In != "path" {
-		return goFieldName(pd.ParamName, pd.Spec.Extensions)
+		return goFieldName(pd.SpecName, pd.Spec.Extensions)
 	}
 
-	goName := pd.ParamName
+	goName := pd.SpecName
 	if extension, ok := pd.Spec.Extensions[extGoName]; ok {
 		if extGoFieldName, err := extParseGoFieldName(extension); err == nil {
-			if explicitNamesVerbatim() {
+			// Kept as it is only when it is an identifier.
+			if explicitNamesVerbatim() && token.IsIdentifier(extGoFieldName) {
 				return extGoFieldName
 			}
 			goName = extGoFieldName
@@ -355,7 +358,7 @@ type ParameterDefinitions []ParameterDefinition
 
 func (p ParameterDefinitions) FindByName(name string) *ParameterDefinition {
 	for _, param := range p {
-		if param.ParamName == name {
+		if param.SpecName == name {
 			return &param
 		}
 	}
@@ -406,11 +409,11 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		}
 
 		pd := ParameterDefinition{
-			ParamName: param.Name,
-			In:        param.In,
-			Required:  param.Required,
-			Spec:      param,
-			Schema:    goType,
+			SpecName: param.Name,
+			In:       param.In,
+			Required: param.Required,
+			Spec:     param,
+			Schema:   goType,
 		}
 
 		// A parameter-level `x-go-type-skip-optional-pointer` overrides the
@@ -427,8 +430,24 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		// If this is a reference to a predefined type, simply use the reference
 		// name as the type. $ref: "#/components/schemas/custom_type" becomes
 		// "CustomType".
-		if IsGoTypeReference(paramOrRef.Ref) {
-			goType, err := RefPathToGoType(paramOrRef.Ref)
+		//
+		// A pass-through parameter (non-JSON content) is read as a plain string
+		// from the request, so it keeps the string type the templates assign
+		// from. Naming it after the component made the generated server assign
+		// a string to the named type and the client pass the named type where a
+		// string is expected, so it did not compile (issue #2731).
+		// compatibility.old-param-type-mapping names it after the component
+		// all the same, for those who generate only the models.
+		keepString := isPassThroughParameter(param) && !globalState.options.Compatibility.OldParamTypeMapping
+		if IsGoTypeReference(paramOrRef.Ref) && !keepString {
+			// A parameter of this spec's components is named as the model
+			// pass declared it, which is not always the name in the `$ref`:
+			// an entry that is itself a `$ref` to another entry is declared
+			// as that entry (issue #2772).
+			goType, err := componentParameterRefTypeName(paramOrRef)
+			if err == nil && goType == "" {
+				goType, err = RefPathToGoType(paramOrRef.Ref)
+			}
 			if err != nil {
 				return nil, fmt.Errorf("error dereferencing (%s) for param (%s): %s",
 					paramOrRef.Ref, param.Name, err)
@@ -438,6 +457,22 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		outParams = append(outParams, pd)
 	}
 	return outParams, nil
+}
+
+// isPassThroughParameter reports whether the parameter is read as an opaque
+// string rather than decoded: its `content` is not JSON, or it lists more
+// than one media type, in which case there is no telling which to decode.
+func isPassThroughParameter(param *openapi3.Parameter) bool {
+	if param == nil {
+		return false
+	}
+	if len(param.Content) > 1 {
+		return true
+	}
+	for mediaType := range param.Content {
+		return !isJSONMediaType(mediaType)
+	}
+	return false
 }
 
 // paramNeedsHoisting reports whether a parameter's schema produces a named
@@ -797,12 +832,15 @@ func (o *OperationDefinition) MiddlewareKey() string {
 // IsCallback, or empty otherwise. Templates use this to label the
 // emitted handler uniformly without branching on which kind of source
 // the operation came from.
+//
+// The templates write it in line comments, so it is returned as text for
+// one (see goCommentText).
 func (o OperationDefinition) SourceName() string {
 	if o.IsWebhook {
-		return o.WebhookName
+		return goCommentText(o.WebhookName)
 	}
 	if o.IsCallback {
-		return o.CallbackName
+		return goCommentText(o.CallbackName)
 	}
 	return ""
 }
@@ -898,6 +936,15 @@ func (o *OperationDefinition) AllParams() []ParameterDefinition {
 // engine.
 func (o *OperationDefinition) RequiresParamObject() bool {
 	return len(o.Params()) > 0
+}
+
+// HasStyledQueryParams reports whether any query parameter is described by a
+// schema and a style, so that the query string has to be parsed to bind it.
+// Parameters described by content are read from the request by name.
+func (o *OperationDefinition) HasStyledQueryParams() bool {
+	return slices.ContainsFunc(o.QueryParams, func(p ParameterDefinition) bool {
+		return p.IsStyled()
+	})
 }
 
 // HasBody is called by the template engine to determine whether to generate body
@@ -1032,12 +1079,12 @@ func (o *OperationDefinition) DeprecationComment() string {
 // this identical decision — otherwise the wrapper references per-content-type
 // type names that were never declared (see issue #2389).
 func responseMediaTypeSuffix(content openapi3.Content, mediaType string) string {
-	if !util.IsMediaTypeJson(mediaType) {
+	if !isJSONMediaType(mediaType) {
 		return ""
 	}
 	jsonCount := 0
 	for mt := range content {
-		if util.IsMediaTypeJson(mt) {
+		if isJSONMediaType(mt) {
 			jsonCount++
 		}
 	}
@@ -1084,7 +1131,7 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 					// we know how to deserialize them; anything else is
 					// skipped (the raw body remains available).
 					case mappedTag != "":
-						if !util.IsMediaTypeJson(contentTypeName) &&
+						if !isJSONMediaType(contentTypeName) &&
 							!slices.Contains(contentTypesJSON, contentTypeName) &&
 							!slices.Contains(contentTypesHalJSON, contentTypeName) &&
 							!slices.Contains(contentTypesYAML, contentTypeName) &&
@@ -1099,7 +1146,7 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 						typeName = fmt.Sprintf("HALJSON%s", nameNormalizer(responseName))
 						tag = "HALJSON"
 					// Vendored JSON
-					case slices.Contains(contentTypesJSON, contentTypeName) || util.IsMediaTypeJson(contentTypeName):
+					case slices.Contains(contentTypesJSON, contentTypeName) || isJSONMediaType(contentTypeName):
 						baseTypeName := fmt.Sprintf("%s%s", nameNormalizer(contentTypeName), nameNormalizer(responseName))
 
 						typeName = strings.ReplaceAll(baseTypeName, "Json", "JSON")
@@ -1115,7 +1162,6 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 					default:
 						continue
 					}
-
 					// Use the same body-type name as the server-side
 					// GenerateResponseDefinitions ("Body" suffixed so it
 					// doesn't collide with the strict envelope's struct
@@ -1169,7 +1215,7 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 					// undeclared base type (e.g. an XML-only component response)
 					// nor silently decodes into the JSON type when the JSON and
 					// non-JSON schemas differ.
-					if IsGoTypeReference(responseRef.Ref) && util.IsMediaTypeJson(contentTypeName) {
+					if IsGoTypeReference(responseRef.Ref) && isJSONMediaType(contentTypeName) {
 						// Determine the imported package for an external response.
 						// Either the operation came from an externally-ref'd path
 						// item and the response ref is relative to that file
@@ -1200,18 +1246,28 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 							refType += responseMediaTypeSuffix(responseRef.Value.Content, contentTypeName)
 							td.Schema.RefType = fmt.Sprintf("%s.%s", externalPkg, refType)
 						} else {
-							refType, err := RefPathToGoType(responseRef.Ref)
-							if err != nil {
-								return nil, fmt.Errorf("error dereferencing response Ref: %w", err)
-							}
-							if suffix := responseMediaTypeSuffix(responseRef.Value.Content, contentTypeName); suffix != "" {
-								if resolved := resolvedNameForRefPath(responseRef.Ref, contentTypeName); resolved != "" {
-									refType = resolved + suffix
-								} else {
-									refType += suffix
+							// Resolve a local components/responses entry through
+							// `$ref` aliases the same way the model pass named
+							// the declared type; otherwise an alias points at a
+							// type nothing declares.
+							if componentTypeName, err := componentResponseRefTypeName(responseRef.Ref, contentTypeName); err != nil {
+								return nil, err
+							} else if componentTypeName != "" {
+								td.Schema.RefType = componentTypeName
+							} else {
+								refType, err := RefPathToGoType(responseRef.Ref)
+								if err != nil {
+									return nil, fmt.Errorf("error dereferencing response Ref: %w", err)
 								}
+								if suffix := responseMediaTypeSuffix(responseRef.Value.Content, contentTypeName); suffix != "" {
+									if resolved := resolvedNameForRefPath(responseRef.Ref, contentTypeName); resolved != "" {
+										refType = resolved + suffix
+									} else {
+										refType += suffix
+									}
+								}
+								td.Schema.RefType = refType
 							}
-							td.Schema.RefType = refType
 						}
 					}
 					tds = append(tds, td)
@@ -1398,7 +1454,38 @@ func (r RequestBodyDefinition) IsSupportedByClient() bool {
 // - application/vnd.api+json
 // - application/*+json
 func (r RequestBodyDefinition) IsJSON() bool {
-	return util.IsMediaTypeJson(r.ContentType)
+	return isJSONMediaType(r.ContentType)
+}
+
+// DecodedByEchoBinder reports whether Echo's own binder decodes a request
+// body of this media type. Its BindBody decodes application/json, and
+// answers anything it does not know with 415. That includes the media types
+// with a +json suffix, which this generator types as JSON all the same.
+//
+// The strict Echo server leaves the body to the binder either way, since
+// which binder an application runs is its own choice. It uses this to say
+// why a request was refused.
+func (r RequestBodyDefinition) DecodedByEchoBinder() bool {
+	mediaType, _, err := mime.ParseMediaType(r.ContentType)
+	return err == nil && mediaType == "application/json"
+}
+
+// DecodedByFiberBinder reports whether Fiber's own body binder decodes a
+// request body of this media type as JSON. BodyParser in Fiber v2 and
+// Bind().Body() in Fiber v3 both take application/json and the application
+// media types with a +json suffix. A media type which is JSON only because
+// output-options.content-types declares it so is unknown to them, and they
+// refuse it.
+//
+// As with Echo, the strict Fiber server leaves the body to the binder, and
+// uses this to say why a request was refused.
+func (r RequestBodyDefinition) DecodedByFiberBinder() bool {
+	mediaType, _, err := mime.ParseMediaType(r.ContentType)
+	if err != nil {
+		return false
+	}
+	return mediaType == "application/json" ||
+		(strings.HasPrefix(mediaType, "application/") && strings.HasSuffix(mediaType, "+json"))
 }
 
 // IsFormdata returns whether this body is form-urlencoded
@@ -1419,7 +1506,8 @@ func (r RequestBodyDefinition) IsText() bool {
 // IsSupported returns true if we support this content type for server. Otherwise io.Reader will be generated.
 // Wire-level support is derived from the media type, not from NameTag, so
 // user-configured short names (output-options.content-types) don't change
-// how a body is bound.
+// how a body is bound, except for the media types under a key with the +json
+// marker, which are JSON (see isJSONMediaType).
 func (r RequestBodyDefinition) IsSupported() bool {
 	return r.IsJSON() || r.IsFormdata() || r.IsMultipart() || r.IsText()
 }
@@ -1643,7 +1731,9 @@ func (r ResponseContentDefinition) TypeDef(opID string, statusCode int) *TypeDef
 // IsSupported returns true if we know how to serialize this content type.
 // Otherwise io.Reader will be generated. Wire-level support is derived from
 // the media type, not from NameTag, so user-configured short names
-// (output-options.content-types) don't change how a response is written.
+// (output-options.content-types) don't change how a response is written,
+// except for the media types under a key with the +json marker, which are
+// JSON (see isJSONMediaType).
 func (r ResponseContentDefinition) IsSupported() bool {
 	return r.IsJSON() || r.IsFormdata() || r.IsMultipart() || r.IsText()
 }
@@ -1656,8 +1746,60 @@ func (r ResponseContentDefinition) usesSchemaReceiver() bool {
 
 // CanUseDirectResponseType reports whether the strict response can use its
 // wire type directly instead of exposing a Body field.
+// Multipart wildcards such as multipart/* need a ContentType field, so they
+// cannot use the callback type directly.
 func (r ResponseContentDefinition) CanUseDirectResponseType() bool {
-	return r.IsSupported() && !r.NeedsBodyWrapper
+	if !r.IsSupported() || r.NeedsBodyWrapper {
+		return false
+	}
+	if r.IsMultipart() && !r.HasFixedContentType() {
+		return false
+	}
+	return true
+}
+
+// ConvertsJSONEnvelope reports whether a strict-server visitor that encodes
+// this JSON content from its envelope type (the operation's direct response
+// type, or the embedded components/responses envelope when isRef) should
+// convert the envelope back to the schema's Go type before encoding it.
+// isRef and isExternalRef describe the response the content belongs to.
+//
+// The envelope is declared as a defined type over the schema's type (`type
+// X time.Time`), so it has none of that type's methods, and encoding it drops
+// a MarshalJSON or MarshalText the type has
+// (https://github.com/oapi-codegen/oapi-codegen/issues/2705). Converting is
+// only worthwhile, and only emitted, when it can recover something:
+//
+//   - The schema's Go type is a named type that can carry methods; and
+//   - The envelope is not an alias of that type, which shares its methods already; and
+//   - The envelope doesn't have a generated MarshalJSON delegating to the
+//     type (see HasCustomMarshalJSON), which already encodes it.
+//
+// An envelope that lives in another package was declared there over that
+// package's view of the schema, so the conversion is only emitted when the
+// type means the same thing in this package: when every type it names is
+// qualified with a package or predeclared.
+//
+// The visitor still encodes the envelope itself when the envelope has a
+// MarshalJSON or MarshalText of its own, so one a user has declared on it is
+// honored; that check is made by the generated code, at run time.
+func (r ResponseContentDefinition) ConvertsJSONEnvelope(isRef, isExternalRef bool) bool {
+	if !r.IsJSON() {
+		return false
+	}
+	// strict-interface.tmpl aliases a direct envelope over a local $ref;
+	// strict-responses.tmpl aliases a reusable envelope over any $ref.
+	if r.Schema.IsRef() && (isRef || !r.Schema.IsExternalRef()) {
+		return false
+	}
+	decl := r.Schema.TypeDecl()
+	if !goTypeIsNamed(decl) {
+		return false
+	}
+	if isExternalRef && !goTypeIsPackageQualified(decl) {
+		return false
+	}
+	return !r.Schema.HasCustomMarshalJSON()
 }
 
 // HasFixedContentType returns true if content type has fixed content type, i.e. contains no "*" symbol
@@ -1677,7 +1819,7 @@ func (r ResponseContentDefinition) NameTagOrContentType() string {
 // - application/vnd.api+json
 // - application/*+json
 func (r ResponseContentDefinition) IsJSON() bool {
-	return util.IsMediaTypeJson(r.ContentType)
+	return isJSONMediaType(r.ContentType)
 }
 
 // IsFormdata returns whether this content is form-urlencoded
@@ -1709,13 +1851,16 @@ func (r ResponseContentDefinition) IsStreamingContentType() bool {
 }
 
 type ResponseHeaderDefinition struct {
-	Name   string
-	GoName string
-	Schema Schema
-	// Style and Explode mirror the serialization controls on the OpenAPI header
+	// SpecName is the header's name as the spec has it. Templates read Name
+	// instead.
+	SpecName string
+	GoName   string
+	Schema   Schema
+	// SpecStyle and Explode mirror the serialization controls on the OpenAPI header
 	// object. A response header is always serialized as if it were `in: header`,
-	// so these default to "simple" / false when the spec omits them.
-	Style             string
+	// so these default to "simple" / false when the spec omits them. Templates
+	// read Style instead of SpecStyle.
+	SpecStyle         string
 	Explode           bool
 	Required          bool
 	Nullable          bool
@@ -1724,6 +1869,20 @@ type ResponseHeaderDefinition struct {
 }
 
 // DeprecationComment returns a Go-style deprecation comment if the header is deprecated, otherwise returns an empty string.
+// Name returns the header's name for the templates, which write it between
+// the double quotes of a string literal: it is the contents of a string
+// literal whose value is the name (see goStringContent). Go code that needs
+// the name itself reads SpecName.
+func (h ResponseHeaderDefinition) Name() string {
+	return goStringContent(h.SpecName)
+}
+
+// Style returns the header's serialization style for the templates, as the
+// contents of a string literal (see goStringContent).
+func (h ResponseHeaderDefinition) Style() string {
+	return goStringContent(h.SpecStyle)
+}
+
 func (h ResponseHeaderDefinition) DeprecationComment() string {
 	if !h.Deprecated {
 		return ""
@@ -1770,12 +1929,14 @@ func (h ResponseHeaderDefinition) IsNullable() bool {
 // SchemaType returns the single OpenAPI type of this header's schema
 // (e.g. "string", "integer") with the OpenAPI 3.1 "null" nullability marker
 // stripped, or empty string when the schema declares no type or a
-// multi-type union (unions are carried by SchemaTypes instead).
+// multi-type union (unions are carried by SchemaTypes instead). Like
+// SchemaFormat, it is for the templates, which write it between the double
+// quotes of a string literal (see goStringContent).
 func (h ResponseHeaderDefinition) SchemaType() string {
 	if h.Schema.OAPISchema != nil && h.Schema.OAPISchema.Type != nil {
 		t := schemaPrimaryType(h.Schema.OAPISchema.Type)
 		if s := t.Slice(); len(s) == 1 {
-			return s[0]
+			return goStringContent(s[0])
 		}
 	}
 	return ""
@@ -1795,7 +1956,7 @@ func (h ResponseHeaderDefinition) SchemaTypes() []string {
 // (e.g. "date-time", "duration"), or empty string if unavailable.
 func (h ResponseHeaderDefinition) SchemaFormat() string {
 	if h.Schema.OAPISchema != nil {
-		return h.Schema.OAPISchema.Format
+		return goStringContent(h.Schema.OAPISchema.Format)
 	}
 	return ""
 }
@@ -1863,6 +2024,10 @@ func OperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, error) {
 	}
 
 	for _, requestPath := range SortedMapKeys(swagger.Paths.Map()) {
+		// The path is written into line comments as it is.
+		if err := checkNoControlCharacters(requestPath, "OpenAPI path"); err != nil {
+			return nil, err
+		}
 		pathItem := swagger.Paths.Value(requestPath)
 		// Source line of this path's key, so route registration can follow
 		// spec declaration order (issue #1887). Zero when unavailable.
@@ -2017,7 +2182,11 @@ func OperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, error) {
 			}
 
 			// Generate all the type definitions needed for this operation
-			opDef.TypeDefinitions = append(opDef.TypeDefinitions, GenerateTypeDefsForOperation(opDef)...)
+			opTypeDefs, err := operationTypeDefs(&opDef)
+			if err != nil {
+				return nil, fmt.Errorf("error generating type definitions for %s: %w", opDef.OperationId, err)
+			}
+			opDef.TypeDefinitions = append(opDef.TypeDefinitions, opTypeDefs...)
 
 			// Declare the shared (path-item-level) parameter helper types once,
 			// on the first operation of the path item (issue #2090).
@@ -2098,7 +2267,7 @@ func WebhookOperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, er
 			// requests to a URL that still contains the placeholder.
 			if pathParams := FilterParameterDefinitionByType(allParams, "path"); len(pathParams) > 0 {
 				return nil, fmt.Errorf("webhook %q operation %s declares path parameter %q: path parameters are not supported for webhooks",
-					webhookName, opName, pathParams[0].ParamName)
+					webhookName, opName, pathParams[0].SpecName)
 			}
 
 			bodyDefinitions, typeDefinitions, err := GenerateBodyDefinitions(operationId, op.RequestBody, pathItem.Ref)
@@ -2137,7 +2306,11 @@ func WebhookOperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, er
 				opDef.BodyRequired = op.RequestBody.Value.Required
 			}
 
-			opDef.TypeDefinitions = append(opDef.TypeDefinitions, GenerateTypeDefsForOperation(opDef)...)
+			opTypeDefs, err := operationTypeDefs(&opDef)
+			if err != nil {
+				return nil, fmt.Errorf("error generating type definitions for %s: %w", opDef.OperationId, err)
+			}
+			opDef.TypeDefinitions = append(opDef.TypeDefinitions, opTypeDefs...)
 			if !sharedTypeDefsEmitted {
 				opDef.TypeDefinitions = append(opDef.TypeDefinitions, sharedParamTypeDefs...)
 				sharedTypeDefsEmitted = true
@@ -2249,7 +2422,7 @@ func CallbackOperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, e
 						// silently.
 						if pathParams := FilterParameterDefinitionByType(allParams, "path"); len(pathParams) > 0 {
 							return nil, fmt.Errorf("callback %q operation %s declares path parameter %q: path parameters are not supported for callbacks",
-								callbackName, opName, pathParams[0].ParamName)
+								callbackName, opName, pathParams[0].SpecName)
 						}
 
 						bodyDefinitions, typeDefinitions, err := GenerateBodyDefinitions(operationId, op.RequestBody, cbPathItem.Ref)
@@ -2288,7 +2461,11 @@ func CallbackOperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, e
 							opDef.BodyRequired = op.RequestBody.Value.Required
 						}
 
-						opDef.TypeDefinitions = append(opDef.TypeDefinitions, GenerateTypeDefsForOperation(opDef)...)
+						opTypeDefs, err := operationTypeDefs(&opDef)
+						if err != nil {
+							return nil, fmt.Errorf("error generating type definitions for %s: %w", opDef.OperationId, err)
+						}
+						opDef.TypeDefinitions = append(opDef.TypeDefinitions, opTypeDefs...)
 						if !sharedTypeDefsEmitted {
 							opDef.TypeDefinitions = append(opDef.TypeDefinitions, sharedParamTypeDefs...)
 							sharedTypeDefsEmitted = true
@@ -2320,6 +2497,81 @@ func generateDefaultOperationID(opName string, requestPath string) (string, erro
 	return nameNormalizer(operationID), nil
 }
 
+// jsonShortNames holds the short names of the JSON media types of one request
+// body or one response, to find two of them under one short name.
+//
+// The short name is what tells their generated types, fields and methods
+// apart, so two JSON media types which share it would be declared twice. That
+// comes about when output-options.content-types lists both under one short
+// name. A media type declared as JSON under `JSON+json` shares that name with
+// application/json. To be used next to it, it needs a short name of its own.
+type jsonShortNames map[string]string
+
+// add records the short name of a JSON media type. where says which request
+// body or response it belongs to, for the error.
+func (n jsonShortNames) add(shortName, mediaType, where string) error {
+	if other, found := n[shortName]; found && other != mediaType {
+		return fmt.Errorf("%s: the JSON media types %q and %q both have the short name %q, so their generated code would have the same names; give each a short name of its own in output-options.content-types, where a key ending in %q keeps its media types JSON",
+			where, other, mediaType, shortName, jsonContentTypeMarker)
+	}
+	n[shortName] = mediaType
+	return nil
+}
+
+// checkClientResponseShortNames reports a response of ops in which two JSON
+// media types have the same short name. A client declares a field of the
+// response struct, such as JSON200, for every media type of a response that
+// it can decode, named by the short name.
+func checkClientResponseShortNames(ops []OperationDefinition) error {
+	for _, op := range ops {
+		responseTypes, err := op.GetResponseTypeDefinitions()
+		if err != nil {
+			return err
+		}
+		names := map[string]jsonShortNames{}
+		for _, responseType := range responseTypes {
+			if !isJSONMediaType(responseType.ContentTypeName) {
+				continue
+			}
+			shortName, err := activeContentTypeNameTags().TagFor(responseType.ContentTypeName)
+			if err != nil {
+				return err
+			}
+			if shortName == "" {
+				// Named after its own media type.
+				continue
+			}
+			if names[responseType.ResponseName] == nil {
+				names[responseType.ResponseName] = jsonShortNames{}
+			}
+			if err := names[responseType.ResponseName].add(shortName, responseType.ContentTypeName, fmt.Sprintf("response %s of %s", responseType.ResponseName, op.OperationId)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkStrictResponseShortNames reports a response of ops in which two JSON
+// media types have the same short name. A strict server declares a response
+// type for every media type of every response, named by the short name.
+func checkStrictResponseShortNames(ops []OperationDefinition) error {
+	for _, op := range ops {
+		for _, response := range op.Responses {
+			names := jsonShortNames{}
+			for _, content := range response.Contents {
+				if !content.IsJSON() {
+					continue
+				}
+				if err := names.add(content.NameTag, content.ContentType, fmt.Sprintf("response %s of %s", response.StatusCode, op.OperationId)); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // GenerateBodyDefinitions turns the Swagger body definitions into a list of our body
 // definitions which will be used for code generation.
 //
@@ -2337,8 +2589,13 @@ func GenerateBodyDefinitions(operationID string, bodyOrRef *openapi3.RequestBody
 
 	var bodyDefinitions []RequestBodyDefinition
 	var typeDefinitions []TypeDefinition
+	jsonNames := jsonShortNames{}
 
 	for _, contentType := range SortedMapKeys(body.Content) {
+		// The content type is written into line comments as it is.
+		if err := checkNoControlCharacters(contentType, "content type of the request body of "+operationID); err != nil {
+			return nil, nil, err
+		}
 		content := body.Content[contentType]
 
 		// application/json stays the unsuffixed default body even when
@@ -2354,7 +2611,7 @@ func GenerateBodyDefinitions(operationID string, bodyOrRef *openapi3.RequestBody
 			return nil, nil, fmt.Errorf("resolving content-types short name for %s: %w", operationID, err)
 		}
 		if tag == "" {
-			if util.IsMediaTypeJson(contentType) {
+			if isJSONMediaType(contentType) {
 				tag = mediaTypeToCamelCase(contentType)
 			} else {
 				bd := RequestBodyDefinition{
@@ -2363,6 +2620,12 @@ func GenerateBodyDefinitions(operationID string, bodyOrRef *openapi3.RequestBody
 				}
 				bodyDefinitions = append(bodyDefinitions, bd)
 				continue
+			}
+		}
+		if isJSONMediaType(contentType) {
+			// Each declares a ...RequestBody type named by its short name.
+			if err := jsonNames.add(tag, contentType, "request body of "+operationID); err != nil {
+				return nil, nil, err
 			}
 		}
 
@@ -2462,12 +2725,21 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 		// operation, which would read as a leading ".".
 		responseLabel := statusCode
 		if operationID != "" {
+			// The key is written as code: it is the right-hand side of the
+			// client's status comparison, and part of type names.
+			if err := checkResponseKey(statusCode, "response key in "+operationID); err != nil {
+				return nil, err
+			}
 			responseLabel = operationID + "." + statusCode
 		}
 
 		var responseContentDefinitions []ResponseContentDefinition
 
 		for _, contentType := range SortedMapKeys(response.Content) {
+			// The content type is written into line comments as it is.
+			if err := checkNoControlCharacters(contentType, fmt.Sprintf("content type of response %q", responseLabel)); err != nil {
+				return nil, err
+			}
 			content := response.Content[contentType]
 
 			// The content-types mapping (defaults merged with
@@ -2480,7 +2752,7 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 			if err != nil {
 				return nil, fmt.Errorf("resolving content-types short name for %s.%s: %w", operationID, statusCode, err)
 			}
-			if tag == "" && util.IsMediaTypeJson(contentType) {
+			if tag == "" && isJSONMediaType(contentType) {
 				tag = mediaTypeToCamelCase(contentType)
 			}
 			if tag == "" {
@@ -2499,7 +2771,13 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 			// body in a Body field, which would self-reference if the
 			// names matched).
 			responseBodyTypeName := responseTypeName + "Body"
-			contentSchema, err := GenerateGoSchema(content.Schema, []string{responseBodyTypeName})
+			schemaPath := []string{responseBodyTypeName}
+			if operationID == "" && isJSONMediaType(contentType) {
+				// The model pass declares the types nested in a component's
+				// JSON content, such as inline enums, so name them as it does.
+				schemaPath = componentResponseSchemaPath(statusCode, response.Content, contentType)
+			}
+			contentSchema, err := GenerateGoSchema(content.Schema, schemaPath)
 			if err != nil {
 				return nil, fmt.Errorf("error generating response body definition for %s (%s): %w", responseLabel, contentType, err)
 			}
@@ -2527,7 +2805,7 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 			// declares JSON content, so only JSON media types can be
 			// redirected this way.
 			componentTypeName := ""
-			if externalPkg == "" && util.IsMediaTypeJson(contentType) {
+			if externalPkg == "" && isJSONMediaType(contentType) {
 				switch {
 				case responseOrRef.Ref != "":
 					// An operation (or another component) reaching a
@@ -2557,7 +2835,7 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 						TypeName: responseBodyTypeName,
 						JsonName: responseBodyTypeName,
 						Schema:   contentSchema,
-						Comment:  fmt.Sprintf("// %s defines the %s response body for %s for %s ContentType.", responseBodyTypeName, statusCode, operationID, contentType),
+						Comment:  fmt.Sprintf("// %s defines the %s response body for %s for %s ContentType.", responseBodyTypeName, goCommentText(statusCode), operationID, contentType),
 					})
 					contentSchema.RefType = responseBodyTypeName
 				}
@@ -2574,7 +2852,7 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 				// is never a method receiver itself. A text envelope is the
 				// exception: the operation redeclares it as its receiver type.
 				embedded := (operationID == "" || responseOrRef.Ref != "") && !rcd.IsText()
-				rcd.NeedsBodyWrapper, err = responseSchemaNeedsBodyWrapper(content.Schema, contentSchema, []string{responseBodyTypeName}, embedded)
+				rcd.NeedsBodyWrapper, err = responseSchemaNeedsBodyWrapper(content.Schema, contentSchema, schemaPath, embedded)
 				if err != nil {
 					return nil, fmt.Errorf("determining response body representation: %w", err)
 				}
@@ -2620,13 +2898,13 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 				explode = *header.Value.Explode
 			}
 			headerDefinition := ResponseHeaderDefinition{
-				Name:     headerName,
-				GoName:   SchemaNameToTypeName(headerName),
-				Schema:   contentSchema,
-				Style:    style,
-				Explode:  explode,
-				Required: header.Value.Required || globalState.options.Compatibility.HeadersImplicitlyRequired,
-				Nullable: nullable,
+				SpecName:  headerName,
+				GoName:    SchemaNameToTypeName(headerName),
+				Schema:    contentSchema,
+				SpecStyle: style,
+				Explode:   explode,
+				Required:  header.Value.Required || globalState.options.Compatibility.HeadersImplicitlyRequired,
+				Nullable:  nullable,
 			}
 			if header.Value.Deprecated {
 				headerDefinition.Deprecated = true
@@ -2723,13 +3001,47 @@ func GenerateTypeDefsForOperation(op OperationDefinition) []TypeDefinition {
 	return typeDefs
 }
 
+// operationTypeDefs returns the types to declare for op: those which
+// GenerateTypeDefsForOperation finds, and the types nested in the schema of a
+// response which the client decodes into its own type, such as an inline enum
+// in an XML, YAML or HAL+JSON response. No server names those the way the
+// client does, yet their enum constants and methods are generated, so they have
+// to be declared as well (issue #2750). A type which is declared already under
+// the same name is not repeated.
+func operationTypeDefs(op *OperationDefinition) ([]TypeDefinition, error) {
+	typeDefs := GenerateTypeDefsForOperation(*op)
+
+	declared := make(map[string]bool, len(op.TypeDefinitions)+len(typeDefs))
+	for _, td := range op.TypeDefinitions {
+		declared[td.TypeName] = true
+	}
+	for _, td := range typeDefs {
+		declared[td.TypeName] = true
+	}
+
+	responseTypes, err := op.GetResponseTypeDefinitions()
+	if err != nil {
+		return nil, err
+	}
+	for _, rd := range responseTypes {
+		for _, td := range withModelComments(rd.AdditionalTypeDefinitions) {
+			if declared[td.TypeName] {
+				continue
+			}
+			declared[td.TypeName] = true
+			typeDefs = append(typeDefs, td)
+		}
+	}
+	return typeDefs, nil
+}
+
 // withModelComments returns copies of typeDefs in which every type without a
 // Comment gets the doc comment component schemas get, "X defines model for Y.".
 func withModelComments(typeDefs []TypeDefinition) []TypeDefinition {
 	out := make([]TypeDefinition, len(typeDefs))
 	for i, td := range typeDefs {
 		if td.Comment == "" {
-			td.Comment = fmt.Sprintf("// %s defines model for %s.", td.TypeName, td.JsonName)
+			td.Comment = fmt.Sprintf("// %s defines model for %s.", td.TypeName, goCommentText(td.JsonName))
 		}
 		out[i] = td
 	}
@@ -2770,13 +3082,13 @@ func GenerateParamsTypes(op OperationDefinition) []TypeDefinition {
 		}
 		maps.Copy(extensions, param.Spec.Extensions)
 		prop := Property{
-			Description:   param.Spec.Description,
-			JsonFieldName: param.ParamName,
-			Required:      param.Required,
-			Schema:        pSchema,
-			NeedsFormTag:  param.Style() == "form",
-			Extensions:    extensions,
-			Deprecated:    param.Spec.Deprecated,
+			Description:  param.Spec.Description,
+			SpecName:     param.SpecName,
+			Required:     param.Required,
+			Schema:       pSchema,
+			NeedsFormTag: param.Style() == "form",
+			Extensions:   extensions,
+			Deprecated:   param.Spec.Deprecated,
 			// The field is read as params.<GoName> by the client and the
 			// servers, so that is its name. Deriving it again from the
 			// property would not always give the same one: the extensions
@@ -3199,22 +3511,22 @@ func CombineOperationParameters(globalParams []ParameterDefinition, localParams 
 		if dupCheck[p.In] == nil {
 			dupCheck[p.In] = make(map[string]string)
 		}
-		if _, exist := dupCheck[p.In][p.ParamName]; !exist {
-			dupCheck[p.In][p.ParamName] = "local"
+		if _, exist := dupCheck[p.In][p.SpecName]; !exist {
+			dupCheck[p.In][p.SpecName] = "local"
 			allParams = append(allParams, p)
 		} else {
-			return nil, fmt.Errorf("duplicate local parameter %s/%s", p.In, p.ParamName)
+			return nil, fmt.Errorf("duplicate local parameter %s/%s", p.In, p.SpecName)
 		}
 	}
 	for _, p := range globalParams {
 		if dupCheck[p.In] == nil {
 			dupCheck[p.In] = make(map[string]string)
 		}
-		if t, exist := dupCheck[p.In][p.ParamName]; !exist {
-			dupCheck[p.In][p.ParamName] = "global"
+		if t, exist := dupCheck[p.In][p.SpecName]; !exist {
+			dupCheck[p.In][p.SpecName] = "global"
 			allParams = append(allParams, p)
 		} else if t == "global" {
-			return nil, fmt.Errorf("duplicate global parameter %s/%s", p.In, p.ParamName)
+			return nil, fmt.Errorf("duplicate global parameter %s/%s", p.In, p.SpecName)
 		}
 	}
 

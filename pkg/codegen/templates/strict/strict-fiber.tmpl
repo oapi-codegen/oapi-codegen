@@ -51,6 +51,14 @@ const validatedBodyLocalsKey = "x-oapi-codegen-validated-body"
                     // of a second, case-insensitive decode.
                     if v := ctx.Locals(validatedBodyLocalsKey); v == nil || runtime.BindJSONValue(v, &body) != nil {
                         err = {{block "strict.fiber.bindBody" .}}ctx.BodyParser(&body){{end}}
+                        {{if not .DecodedByFiberBinder -}}
+                        // Fiber's binder does not know this media type, and refuses it
+                        // without saying so. Say what is missing: the body is not decoded
+                        // here in the binder's place.
+                        if errors.Is(err, fiber.ErrUnprocessableEntity) {
+                            err = fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf({{block "strict.fiber.refusedBodyMessage" .}}"Fiber's BodyParser does not decode the request's Content-Type %q, so the %s body this operation declares cannot be read"{{end}}, string(ctx.Request().Header.ContentType()), {{.ContentType | toGoString}}))
+                        }
+                        {{end -}}
                     }
                     if err != nil {
                         {{if not .Required -}}

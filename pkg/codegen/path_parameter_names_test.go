@@ -31,7 +31,7 @@ func TestGoVariableName(t *testing.T) {
 		"content-type": "pContentType",
 		"pathParam0":   "pPathParam0",
 	} {
-		param := ParameterDefinition{ParamName: name, In: "path", Spec: &openapi3.Parameter{Name: name}}
+		param := ParameterDefinition{SpecName: name, In: "path", Spec: &openapi3.Parameter{Name: name}}
 		assert.Equal(t, want, param.GoVariableName(), name)
 	}
 }
@@ -138,7 +138,7 @@ paths:
 				}
 				delete(names, "_")
 				for name := range names {
-					param := ParameterDefinition{ParamName: name, In: "path", Spec: &openapi3.Parameter{Name: name}}
+					param := ParameterDefinition{SpecName: name, In: "path", Spec: &openapi3.Parameter{Name: name}}
 					assert.NotEqual(t, name, param.GoVariableName(), "%s uses %s", fn.Name.Name, name)
 				}
 			}

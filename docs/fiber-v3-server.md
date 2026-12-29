@@ -134,6 +134,37 @@ func main() {
 > [!NOTE]
 > This doesn't include [validation of incoming requests](../README.md#requestresponse-validation-middleware).
 
+## JSON request bodies in other media types
+
+A [strict server](../README.md#strict-server) leaves decoding a JSON request body to Fiber's `Bind().Body()`, which goes by the `Content-Type` of the request. It decodes `application/json` and the `application` media types with a `+json` suffix, such as `application/vnd.example+json`.
+
+A media type which is JSON because [`output-options.content-types`](content-types.md) declares it so, such as `application/x-thing`, is not among them. A request in it is answered with a 400 which says so:
+
+```
+Fiber's binder does not decode the request's Content-Type "application/x-thing"; the server needs a custom binder registered for it to accept the application/x-thing body this operation declares
+```
+
+To accept such requests, register a binder for the media type with the app:
+
+```go
+// thingBinder decodes application/x-thing request bodies, which are JSON.
+type thingBinder struct{}
+
+func (thingBinder) Name() string        { return "x-thing" }
+func (thingBinder) MIMETypes() []string { return []string{"application/x-thing"} }
+func (thingBinder) Parse(c fiber.Ctx, out any) error {
+	return c.App().Config().JSONDecoder(c.Body(), out)
+}
+
+func main() {
+	app := fiber.New()
+	app.RegisterCustomBinder(thingBinder{})
+	// ...
+}
+```
+
+The [README](../README.md#servers-clients-and-media-types) has the rules of the other server backends.
+
 ## OpenAPI 3.2 custom HTTP methods
 
 If your spec uses the OpenAPI 3.2 `query` operation (HTTP `QUERY`) or `additionalOperations`, the generated code registers those routes with `router.Add`. Fiber only accepts methods listed in its application config, and `RegisterHandlers` is handed an existing `fiber.Router`, so the application must be created with the custom methods enabled or route registration panics with `add: invalid http method`:

@@ -134,7 +134,11 @@ func goFieldName(name string, extensions map[string]any) string {
 		}
 	}
 
-	if globalState.options.Compatibility.AllowUnexportedStructFieldNames {
+	// A name is written as it is only when it is an identifier. One that is
+	// not is normalized into one, like a name the spec does not state.
+	verbatim := token.IsIdentifier(name)
+
+	if verbatim && globalState.options.Compatibility.AllowUnexportedStructFieldNames {
 		if extension, ok := extensions[extOapiCodegenOnlyHonourGoName]; ok {
 			if onlyHonourGoName, err := extParseOapiCodegenOnlyHonourGoName(extension); err == nil && onlyHonourGoName {
 				return name
@@ -142,7 +146,7 @@ func goFieldName(name string, extensions map[string]any) string {
 		}
 	}
 
-	if explicit && explicitNamesVerbatim() {
+	if verbatim && explicit && explicitNamesVerbatim() {
 		return name
 	}
 

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"go/token"
-	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -25,11 +25,12 @@ import (
 //
 // It is meant to run after any overlay has been applied and after tag/operation
 // filtering and component pruning, so only values that will actually be emitted
-// are checked. A `$ref` with a fragment is not followed: it resolves to a
-// component that is validated at its own definition, or to a type in another
-// package whose contents are never copied into the generated output. A
-// whole-document `$ref` (one without a fragment, such as `./other.yaml`) is
-// followed, because code generation inlines what it points at (see descend).
+// are checked. What those values refer to is checked with them: a `$ref` is
+// followed to an extension (`#/x-defs/Foo`), to a whole document, into a
+// part of this document that is not otherwise visited, and to a parameter,
+// request body, response or header of another document. A schema's ref to
+// a schema of another document is not followed (see descend and
+// isExternalTypeRef).
 //
 // The members of an allOf are validated as the default schema-merging
 // behavior combines them (see allOfMergesUnions). Generate validates with the
@@ -56,30 +57,37 @@ type specValidator struct {
 	// mergeAllOf is whether the allOf members are combined into one union
 	// (see validateSpec).
 	mergeAllOf bool
-	// seen holds the resolved values of the whole-document $refs that have
-	// been walked, so that documents referring to each other are walked once.
+	// seen holds the resolved values of the $refs that have been followed,
+	// so that each is walked once (see descend).
 	seen map[any]bool
 }
 
 // descend reports whether the validator should walk into a $ref's resolved
 // value, given the ref string and the (non-nil) value it resolved to.
 //
-// An inline object (no ref) is always walked. A ref with a fragment, local
-// (`#/components/schemas/Foo`) or external (`other.yaml#/components/schemas/Foo`),
-// is not: a local one resolves to a component that is validated at its own
-// definition, and an external one becomes a type in another Go package whose
-// contents are never copied into the generated output. A whole-document ref
-// (`./other.yaml`, with no fragment) has no name that could be referred to, so
-// code generation inlines its contents as if they were written in place
-// (IsGoTypeReference is false for it); everything in that document reaches the
-// generated source and has to be checked like the inline object it becomes.
-// Each such document is walked once, so documents that refer to each other
-// do not loop.
+// An inline object (no ref) is always walked. A ref to one of this
+// document's components (`#/components/schemas/Foo`) is not: the component
+// is walked at its own definition, by walkComponents. Every other ref is
+// followed: one to a place in this document that is not a component (an
+// extension such as `#/x-defs/Foo`, or `#/components/x-defs/Foo`), one into
+// another document (`other.yaml#/components/schemas/Foo`), and one to a
+// whole document (`./other.yaml`).
+//
+// What such a ref leads to is generated in place, as if it were written
+// where the ref stands: a parameter, request body, response, header or
+// callback has no Go type of its own to refer to, and a place that is not a
+// component has no name to refer to it by. The one ref that is a reference
+// in the generated code too, to a type of another Go package, is a schema's
+// ref to a schema of another document; walkSchemaRef leaves that one alone
+// (see isExternalTypeRef).
+//
+// Each value is walked once, so documents and schemas that refer to each
+// other do not loop.
 func (v *specValidator) descend(ref string, value any) bool {
 	if ref == "" {
 		return true
 	}
-	if !IsWholeDocumentReference(ref) {
+	if isLocalComponentRef(ref) {
 		return false
 	}
 	if v.seen[value] {
@@ -90,6 +98,44 @@ func (v *specValidator) descend(ref string, value any) bool {
 	}
 	v.seen[value] = true
 	return true
+}
+
+// isExternalTypeRef reports whether a schema's ref leads into another
+// document (`other.yaml#/components/schemas/Foo`). Code generation turns such
+// a ref into a reference to a type of another Go package, whose contents are
+// not copied into its output, so they are not this document's to validate.
+//
+// The exception is a member of an allOf that is merged into the schema that
+// lists it. Whether it is merged depends on the schema-merging behavior and
+// on what else the allOf has: v1 embeds the type, and v2 and v3 keep a
+// reference when there is nothing to merge it with. Its contents are not
+// walked then either: guessing wrong would refuse a spec for text that never
+// reaches the generated code, and the text of a member that is merged is
+// encoded where it is written, like all other text (see gosource.go).
+func isExternalTypeRef(ref string) bool {
+	return ref != "" && !strings.HasPrefix(ref, "#") && !IsWholeDocumentReference(ref)
+}
+
+// walkedComponents are the kinds of component walkComponents visits.
+var walkedComponents = []string{"schemas", "parameters", "requestBodies", "responses", "headers", "callbacks"}
+
+// isLocalComponentRef reports whether ref names one of this document's
+// components that walkComponents visits: `#/components/<kind>/<name>` and
+// nothing below it.
+func isLocalComponentRef(ref string) bool {
+	rest, ok := strings.CutPrefix(ref, "#/components/")
+	if !ok {
+		return false
+	}
+	kind, name, ok := strings.Cut(rest, "/")
+	return ok && name != "" && !strings.Contains(name, "/") && slices.Contains(walkedComponents, kind)
+}
+
+// add records err, if there is one.
+func (v *specValidator) add(err error) {
+	if err != nil {
+		v.errs = append(v.errs, err)
+	}
 }
 
 func (v *specValidator) addf(format string, args ...any) {
@@ -117,12 +163,7 @@ func (v *specValidator) checkText(value, what string) {
 // quotes safely, so only control characters (newlines that would break out of a
 // line comment) are rejected here.
 func (v *specValidator) checkNoControl(value, what string) {
-	for _, r := range value {
-		if unicode.IsControl(r) {
-			v.addf("%s may not contain %s: %q", what, describeRune(r), value)
-			return
-		}
-	}
+	v.add(checkNoControlCharacters(value, what))
 }
 
 // checkDiscriminatorValue validates a discriminator mapping key, explicit or
@@ -142,70 +183,34 @@ func (v *specValidator) checkDiscriminatorValue(value, what string) {
 }
 
 // checkIdentifier validates a value that becomes a Go identifier (the `x-go-name`
-// and `x-go-type-name` extensions). It must be a valid, non-keyword Go
-// identifier, which by definition excludes quotes, backticks and control
-// characters.
+// and `x-go-type-name` extensions). See checkGoIdentifier.
 func (v *specValidator) checkIdentifier(value, what string) {
-	if !token.IsIdentifier(value) {
-		v.addf("%s must be a valid Go identifier: %q", what, value)
-	}
+	v.add(checkGoIdentifier(value, what))
 }
 
-// checkGoType validates a value that becomes a Go type expression (the `x-go-type`
-// extension). It legitimately contains characters an identifier cannot (`.`,
-// `[]`, `*`, `map[...]`, `struct{}`, …), so instead of an identifier check it
-// forbids the characters that would let the value escape the type position and
-// introduce a new declaration or statement: quotes, backticks, semicolons and
-// control characters.
+// checkGoType validates a value that becomes a Go type expression (the
+// `x-go-type` extension). See checkGoTypeExpression.
 func (v *specValidator) checkGoType(value, what string) {
-	for _, r := range value {
-		if r == '"' || r == '`' || r == ';' || unicode.IsControl(r) {
-			v.addf("%s must be a Go type expression and may not contain %s: %q", what, describeRune(r), value)
-			return
-		}
-	}
+	v.add(checkGoTypeExpression(value, what))
 }
 
-// responseKeyRE matches the response keys OpenAPI allows: a status code, a
-// range such as 2XX, or default.
-var responseKeyRE = regexp.MustCompile(`^(default|[1-5]XX|[1-9][0-9][0-9])$`)
-
-// checkResponseKey validates a key of an operation's responses map. The key is
-// copied into the generated code as part of type names and, for the client, as
-// the right-hand side of a status comparison (`rsp.StatusCode == 200`), so it
-// has to be one of the forms OpenAPI defines and nothing else.
+// checkResponseKey validates a key of an operation's responses map. See the
+// function of the same name.
 func (v *specValidator) checkResponseKey(key, what string) {
-	if !responseKeyRE.MatchString(key) {
-		v.addf("%s must be a three-digit status code, a range such as 2XX, or default: %q", what, key)
-	}
+	v.add(checkResponseKey(key, what))
 }
 
-// checkTagKey validates the key of an `x-oapi-codegen-extra-tags` entry. Struct
-// tag keys are space-separated tokens terminated by ':', so they may not contain
-// spaces, colons, quotes, backticks or control characters, and may not be empty.
+// checkTagKey validates the key of an `x-oapi-codegen-extra-tags` entry. See
+// checkStructTagKey.
 func (v *specValidator) checkTagKey(key, what string) {
-	if key == "" {
-		v.addf("%s may not be empty", what)
-		return
-	}
-	for _, r := range key {
-		if r == '"' || r == '`' || r == ':' || r == ' ' || unicode.IsControl(r) {
-			v.addf("%s may not contain %s: %q", what, describeRune(r), key)
-			return
-		}
-	}
+	v.add(checkStructTagKey(key, what))
 }
 
-// checkGoImportName validates the alias field of an `x-go-type-import` entry.
-// A Go import alias is either absent (empty), the blank identifier `_`, the
-// dot `.` (dot-import), or any valid Go identifier. It is emitted unquoted
-// (%s) into the import block, so a newline or other control character would
-// close the block and allow arbitrary code injection.
+// checkGoImportName validates the alias field of an `x-go-type-import` entry,
+// which is emitted unquoted into the import block. See the function of the
+// same name.
 func (v *specValidator) checkGoImportName(value, what string) {
-	if value == "" || value == "." {
-		return
-	}
-	v.checkIdentifier(value, what)
+	v.add(checkGoImportName(value, what))
 }
 
 // checkGoImportPath validates the path field of an `x-go-type-import` entry.
@@ -279,12 +284,12 @@ func (v *specValidator) checkExtensions(ext map[string]any, where string) {
 		return
 	}
 	if raw, ok := ext[extGoName]; ok {
-		if s, err := extParseGoFieldName(raw); err == nil {
+		if s, err := extString(raw); err == nil {
 			v.checkIdentifier(s, "x-go-name in "+where)
 		}
 	}
 	if raw, ok := ext[extGoTypeName]; ok {
-		if s, err := extTypeName(raw); err == nil {
+		if s, err := extString(raw); err == nil {
 			v.checkIdentifier(s, "x-go-type-name in "+where)
 		}
 	}
@@ -554,25 +559,27 @@ func (v *specValidator) walkSchemaRef(ref *openapi3.SchemaRef, where string) {
 	// Extensions on the ref node itself are honoured by code generation even for
 	// a $ref — e.g. an `x-go-type` sibling next to a `$ref` overrides the
 	// referenced type — so they must be checked here. Whether the target is
-	// walked too is decided by descend: only a whole-document ref is, since
-	// its contents are inlined into the generated code.
+	// walked too is decided by descend.
 	v.checkExtensions(ref.Extensions, where)
 	if ref.Value == nil {
 		return
 	}
-	// An x-go-type next to a whole-document ref, or at the root of the
-	// document it points at, replaces the document: generateGoSchema returns
-	// the override before it reads any of the document's contents, so none
-	// of them reach the generated code. Only the root's own extensions are
-	// checked then. This is decided before descend marks the document as
-	// walked: another ref to the same document without an override inlines
-	// it, and has to find it unvisited. An inline schema with x-go-type has
-	// always been walked in full, and still is.
-	if IsWholeDocumentReference(ref.Ref) {
+	// An x-go-type next to a ref that is followed, or at the root of what it
+	// points at, replaces the target: generateGoSchema returns the override
+	// before it reads any of the target's contents, so none of them reach
+	// the generated code. Only the root's own extensions are checked then.
+	// This is decided before descend marks the target as walked: another ref
+	// to it without an override uses its contents, and has to find it
+	// unvisited. An inline schema with x-go-type has always been walked in
+	// full, and still is.
+	if ref.Ref != "" && !isLocalComponentRef(ref.Ref) && !isExternalTypeRef(ref.Ref) {
 		if _, overridden := combinedSchemaExtensions(ref)[extPropGoType]; overridden {
 			v.checkExtensions(ref.Value.Extensions, where)
 			return
 		}
+	}
+	if isExternalTypeRef(ref.Ref) {
+		return
 	}
 	if !v.descend(ref.Ref, ref.Value) {
 		return
@@ -688,6 +695,7 @@ func (v *specValidator) walkSchema(s *openapi3.Schema, where string) {
 	}
 	if s.Discriminator != nil {
 		v.checkText(s.Discriminator.PropertyName, "discriminator propertyName in "+where)
+		v.add(checkDiscriminatorPropertyName(s.Discriminator.PropertyName, "discriminator propertyName in "+where))
 		for _, key := range SortedMapKeys(s.Discriminator.Mapping) {
 			v.checkDiscriminatorValue(key, "discriminator mapping key in "+where)
 		}

@@ -7,8 +7,6 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
-
-	"github.com/oapi-codegen/oapi-codegen/v2/pkg/util"
 )
 
 var _ fmt.Stringer = (*SchemaPath)(nil)
@@ -192,7 +190,7 @@ func gatherComponentResponses(components *openapi3.Components) []*GatheredSchema
 			goNameOverride = extractGoNameOverride(response.Extensions)
 		}
 		for _, mediaType := range SortedMapKeys(response.Content) {
-			if !util.IsMediaTypeJson(mediaType) {
+			if !isJSONMediaType(mediaType) {
 				continue
 			}
 			mt := response.Content[mediaType]
@@ -225,7 +223,7 @@ func gatherComponentRequestBodies(components *openapi3.Components) []*GatheredSc
 			goNameOverride = extractGoNameOverride(body.Extensions)
 		}
 		for _, mediaType := range SortedMapKeys(body.Content) {
-			if !util.IsMediaTypeJson(mediaType) {
+			if !isJSONMediaType(mediaType) {
 				continue
 			}
 			mt := body.Content[mediaType]

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"text/template"
 )
@@ -155,11 +156,21 @@ func jsonTagKey(tag, goFieldName string) (string, bool) {
 	return key, true
 }
 
+// jsonTagOmitsEmpty reports whether a json tag leaves a nil field off the wire,
+// with omitempty or omitzero.
+func jsonTagOmitsEmpty(tag string) bool {
+	options := strings.Split(tag, ",")[1:]
+	return slices.Contains(options, "omitempty") || slices.Contains(options, "omitzero")
+}
+
 // generateTagsMap renders every configured template for the given field
 // and returns the non-empty results as tag name -> tag value. Extension
 // driven overrides (x-go-json-ignore, x-oapi-codegen-extra-tags) are
 // applied by the callers on top of this map.
 func (g *structTagGenerator) generateTagsMap(info StructTagInfo) map[string]string {
+	// The templates write the name between the double quotes of a tag's
+	// value, so it is passed to them written for that place.
+	info.FieldName = structTagValue(info.FieldName)
 	result := make(map[string]string, len(g.templates))
 	for _, t := range g.templates {
 		var buf bytes.Buffer

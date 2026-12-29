@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -64,6 +65,16 @@ type ObjectWithJsonField struct {
 	Name   string          `json:"name"`
 	Value1 json.RawMessage `json:"value1"`
 	Value2 json.RawMessage `json:"value2,omitempty"`
+}
+
+// RequiredNullableContainers defines model for RequiredNullableContainers.
+type RequiredNullableContainers struct {
+	Attrs                *map[string]int   `json:"attrs"`
+	OmitAttrs            *map[string]int   `json:"omitAttrs,omitzero"`
+	OmitTags             *[]string         `json:"omitTags,omitempty"`
+	Optional             *[]string         `json:"optional,omitempty"`
+	Tags                 *[]string         `json:"tags"`
+	AdditionalProperties map[string]string `json:"-"`
 }
 
 // SchemaObject defines model for SchemaObject.
@@ -389,6 +400,130 @@ func (a AdditionalPropertiesObject4_Inner) MarshalJSON() ([]byte, error) {
 	object["name"], err = runtime.JSONMarshal(a.Name)
 	if err != nil {
 		return nil, fmt.Errorf("error marshaling 'name': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for RequiredNullableContainers. Returns the specified
+// element and whether it was found
+func (a RequiredNullableContainers) Get(fieldName string) (value string, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for RequiredNullableContainers
+func (a *RequiredNullableContainers) Set(fieldName string, value string) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]string)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for RequiredNullableContainers to handle AdditionalProperties
+func (a *RequiredNullableContainers) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["attrs"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Attrs)
+		if err != nil {
+			return fmt.Errorf("error reading 'attrs': %w", err)
+		}
+		delete(object, "attrs")
+	}
+
+	if raw, found := object["omitAttrs"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.OmitAttrs)
+		if err != nil {
+			return fmt.Errorf("error reading 'omitAttrs': %w", err)
+		}
+		delete(object, "omitAttrs")
+	}
+
+	if raw, found := object["omitTags"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.OmitTags)
+		if err != nil {
+			return fmt.Errorf("error reading 'omitTags': %w", err)
+		}
+		delete(object, "omitTags")
+	}
+
+	if raw, found := object["optional"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Optional)
+		if err != nil {
+			return fmt.Errorf("error reading 'optional': %w", err)
+		}
+		delete(object, "optional")
+	}
+
+	if raw, found := object["tags"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Tags)
+		if err != nil {
+			return fmt.Errorf("error reading 'tags': %w", err)
+		}
+		delete(object, "tags")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]string)
+		for fieldName, fieldBuf := range object {
+			var fieldVal string
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for RequiredNullableContainers to handle AdditionalProperties
+func (a RequiredNullableContainers) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["attrs"], err = runtime.JSONMarshal(a.Attrs)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'attrs': %w", err)
+	}
+
+	if a.OmitAttrs != nil {
+		object["omitAttrs"], err = runtime.JSONMarshal(a.OmitAttrs)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'omitAttrs': %w", err)
+		}
+	}
+
+	if a.OmitTags != nil {
+		object["omitTags"], err = runtime.JSONMarshal(a.OmitTags)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'omitTags': %w", err)
+		}
+	}
+
+	if a.Optional != nil {
+		object["optional"], err = runtime.JSONMarshal(a.Optional)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'optional': %w", err)
+		}
+	}
+
+	object["tags"], err = runtime.JSONMarshal(a.Tags)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'tags': %w", err)
 	}
 
 	for fieldName, field := range a.AdditionalProperties {
@@ -905,8 +1040,10 @@ func (response Test200JSONResponse) VisitTestResponse(w http.ResponseWriter) err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 // StrictServerInterface represents all server handlers.
@@ -925,6 +1062,17 @@ type StrictMiddlewareFunc = func(f StrictHandlerFunc, operationID string) Strict
 type StrictHTTPServerOptions struct {
 	RequestErrorHandlerFunc  func(w http.ResponseWriter, r *http.Request, err error)
 	ResponseErrorHandlerFunc func(w http.ResponseWriter, r *http.Request, err error)
+	// ResponseAbortedHandlerFunc is called when a response fails after its
+	// status line and headers have been sent: Visit*Response returned an
+	// error that wraps http.ErrAbortHandler. That is a response body that
+	// could not be read or written to the end, usually because the client
+	// went away. It is too late to send an error response, so this must not
+	// write to the response. The default panics with http.ErrAbortHandler,
+	// which makes net/http abort the response, so that the client sees a
+	// truncated one instead of one that looks complete. Set it to log or
+	// count the error; a handler that returns instead of panicking ends the
+	// response as it stands.
+	ResponseAbortedHandlerFunc func(w http.ResponseWriter, r *http.Request, err error)
 }
 
 func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareFunc) ServerInterface {
@@ -934,6 +1082,9 @@ func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareF
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
+		},
+		ResponseAbortedHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			panic(http.ErrAbortHandler)
 		},
 	}}
 }
@@ -949,6 +1100,11 @@ func NewStrictHandlerWithOptions(ssi StrictServerInterface, middlewares []Strict
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 	}
+	if options.ResponseAbortedHandlerFunc == nil {
+		options.ResponseAbortedHandlerFunc = func(w http.ResponseWriter, r *http.Request, err error) {
+			panic(http.ErrAbortHandler)
+		}
+	}
 	return &strictHandler{ssi: ssi, middlewares: middlewares, options: options}
 }
 
@@ -956,6 +1112,18 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// visitError passes an error that a Visit*Response method returned to the
+// handler for it. An error that wraps http.ErrAbortHandler happened after the
+// status line and headers were sent, when an error response can no longer be
+// sent.
+func (sh *strictHandler) visitError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, http.ErrAbortHandler) {
+		sh.options.ResponseAbortedHandlerFunc(w, r, err)
+		return
+	}
+	sh.options.ResponseErrorHandlerFunc(w, r, err)
 }
 
 // Test operation middleware
@@ -975,7 +1143,7 @@ func (sh *strictHandler) Test(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(TestResponseObject); ok {
 		if err := validResponse.VisitTestResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
+			sh.visitError(w, r, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))

@@ -281,7 +281,7 @@ func (s Schema) UnionTextAccepts(kind string) bool {
 // element that declares it must agree.
 func discriminatorValueType(outSchema *Schema, elements openapi3.SchemaRefs, property string) string {
 	for _, p := range outSchema.Properties {
-		if p.JsonFieldName == property {
+		if p.SpecName == property {
 			return scalarType(p.Schema.OAPISchema)
 		}
 	}

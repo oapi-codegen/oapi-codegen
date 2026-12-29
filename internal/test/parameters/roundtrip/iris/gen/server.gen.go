@@ -72,6 +72,9 @@ type ServerInterface interface {
 	// (GET /passThrough/{param})
 	GetPassThrough(ctx iris.Context, param string)
 
+	// (GET /queryContent)
+	GetQueryContent(ctx iris.Context, params GetQueryContentParams)
+
 	// (GET /queryDeepObject)
 	GetDeepObject(ctx iris.Context, params GetDeepObjectParams)
 
@@ -80,6 +83,12 @@ type ServerInterface interface {
 
 	// (GET /queryForm)
 	GetQueryForm(ctx iris.Context, params GetQueryFormParams)
+
+	// (GET /refPassThrough)
+	GetRefPassThrough(ctx iris.Context, params GetRefPassThroughParams)
+
+	// (GET /refPassThrough/{param})
+	GetRefPassThroughPath(ctx iris.Context, param string)
 
 	// (GET /simpleExplodeArray/{param*})
 	GetSimpleExplodeArray(ctx iris.Context, param []int32)
@@ -104,6 +113,12 @@ type ServerInterface interface {
 
 	// (GET /startingWithNumber/{1param})
 	GetStartingWithNumber(ctx iris.Context, n1param string)
+
+	// (GET /vendorJson)
+	GetVendorJson(ctx iris.Context, params GetVendorJsonParams)
+
+	// (GET /vendorJson/{param})
+	GetVendorJsonPath(ctx iris.Context, param ComplexObject)
 }
 
 // ServerInterfaceWrapper converts echo contexts to parameters.
@@ -714,6 +729,45 @@ func (w *ServerInterfaceWrapper) GetPassThrough(ctx iris.Context) {
 	w.Handler.GetPassThrough(ctx, param)
 }
 
+// GetQueryContent converts iris context to params.
+func (w *ServerInterfaceWrapper) GetQueryContent(ctx iris.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetQueryContentParams
+	// ------------- Required query parameter "co" -------------
+
+	if paramValue := ctx.URLParam("co"); paramValue != "" {
+
+		var value ComplexObject
+		err = runtime.JSONUnmarshal([]byte(paramValue), &value)
+		if err != nil {
+			ctx.StatusCode(http.StatusBadRequest)
+			ctx.WriteString("Error unmarshaling parameter 'co' as JSON")
+			return
+		}
+		params.Co = value
+
+	} else {
+		ctx.StatusCode(http.StatusBadRequest)
+		ctx.WriteString("Query argument co is required, but not found")
+		return
+	}
+
+	// ------------- Optional query parameter "note" -------------
+
+	if paramValue := ctx.URLParam("note"); paramValue != "" {
+
+		params.Note = &paramValue
+
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	w.Handler.GetQueryContent(ctx, params)
+}
+
 // GetDeepObject converts iris context to params.
 func (w *ServerInterfaceWrapper) GetDeepObject(ctx iris.Context) {
 
@@ -862,6 +916,83 @@ func (w *ServerInterfaceWrapper) GetQueryForm(ctx iris.Context) {
 
 	// Invoke the callback with all the unmarshaled arguments
 	w.Handler.GetQueryForm(ctx, params)
+}
+
+// GetRefPassThrough converts iris context to params.
+func (w *ServerInterfaceWrapper) GetRefPassThrough(ctx iris.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRefPassThroughParams
+	// ------------- Optional query parameter "refNote" -------------
+
+	if paramValue := ctx.URLParam("refNote"); paramValue != "" {
+
+		params.RefNote = &paramValue
+
+	}
+
+	// ------------- Required query parameter "refNoteRequired" -------------
+
+	if paramValue := ctx.URLParam("refNoteRequired"); paramValue != "" {
+
+		params.RefNoteRequired = paramValue
+
+	} else {
+		ctx.StatusCode(http.StatusBadRequest)
+		ctx.WriteString("Query argument refNoteRequired is required, but not found")
+		return
+	}
+
+	// ------------- Optional query parameter "refMulti" -------------
+
+	if paramValue := ctx.URLParam("refMulti"); paramValue != "" {
+
+		params.RefMulti = &paramValue
+
+	}
+
+	headers := ctx.Request().Header
+	// ------------- Optional header parameter "X-Ref-Pass-Through" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Ref-Pass-Through")]; found {
+		var XRefPassThrough string
+		n := len(valueList)
+		if n != 1 {
+			ctx.StatusCode(http.StatusBadRequest)
+			ctx.Writef("Expected one value for X-Ref-Pass-Through, got %d", n)
+			return
+		}
+
+		XRefPassThrough = valueList[0]
+
+		params.XRefPassThrough = &XRefPassThrough
+	}
+
+	if cookie := ctx.GetCookie("refCookie"); cookie != "" {
+
+		params.RefCookie = &cookie
+
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	w.Handler.GetRefPassThrough(ctx, params)
+}
+
+// GetRefPassThroughPath converts iris context to params.
+func (w *ServerInterfaceWrapper) GetRefPassThroughPath(ctx iris.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "param" -------------
+	var param string
+
+	param = ctx.Params().Get("param")
+
+	// Invoke the callback with all the unmarshaled arguments
+	w.Handler.GetRefPassThroughPath(ctx, param)
 }
 
 // GetSimpleExplodeArray converts iris context to params.
@@ -1019,6 +1150,113 @@ func (w *ServerInterfaceWrapper) GetStartingWithNumber(ctx iris.Context) {
 	w.Handler.GetStartingWithNumber(ctx, n1param)
 }
 
+// GetVendorJson converts iris context to params.
+func (w *ServerInterfaceWrapper) GetVendorJson(ctx iris.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetVendorJsonParams
+	// ------------- Optional query parameter "vj" -------------
+
+	if paramValue := ctx.URLParam("vj"); paramValue != "" {
+
+		var value VendorJsonQuery
+		err = runtime.JSONUnmarshal([]byte(paramValue), &value)
+		if err != nil {
+			ctx.StatusCode(http.StatusBadRequest)
+			ctx.WriteString("Error unmarshaling parameter 'vj' as JSON")
+			return
+		}
+		params.Vj = &value
+
+	}
+
+	// ------------- Required query parameter "vjRequired" -------------
+
+	if paramValue := ctx.URLParam("vjRequired"); paramValue != "" {
+
+		var value ComplexObject
+		err = runtime.JSONUnmarshal([]byte(paramValue), &value)
+		if err != nil {
+			ctx.StatusCode(http.StatusBadRequest)
+			ctx.WriteString("Error unmarshaling parameter 'vjRequired' as JSON")
+			return
+		}
+		params.VjRequired = value
+
+	} else {
+		ctx.StatusCode(http.StatusBadRequest)
+		ctx.WriteString("Query argument vjRequired is required, but not found")
+		return
+	}
+
+	headers := ctx.Request().Header
+	// ------------- Optional header parameter "X-Vendor-Json" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Vendor-Json")]; found {
+		var XVendorJson ComplexObject
+		n := len(valueList)
+		if n != 1 {
+			ctx.StatusCode(http.StatusBadRequest)
+			ctx.Writef("Expected one value for X-Vendor-Json, got %d", n)
+			return
+		}
+
+		err = runtime.JSONUnmarshal([]byte(valueList[0]), &XVendorJson)
+		if err != nil {
+			ctx.StatusCode(http.StatusBadRequest)
+			ctx.WriteString("Error unmarshaling parameter 'X-Vendor-Json' as JSON")
+			return
+		}
+
+		params.XVendorJson = &XVendorJson
+	}
+
+	if cookie := ctx.GetCookie("vjCookie"); cookie != "" {
+
+		var value VendorJsonCookie
+		var decoded string
+		decoded, err := url.QueryUnescape(cookie)
+		if err != nil {
+			ctx.StatusCode(http.StatusBadRequest)
+			ctx.WriteString("Error unescaping cookie parameter 'vjCookie'")
+			return
+		}
+		err = runtime.JSONUnmarshal([]byte(decoded), &value)
+		if err != nil {
+			ctx.StatusCode(http.StatusBadRequest)
+			ctx.WriteString("Error unmarshaling parameter 'vjCookie' as JSON")
+			return
+		}
+		params.VjCookie = &value
+
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	w.Handler.GetVendorJson(ctx, params)
+}
+
+// GetVendorJsonPath converts iris context to params.
+func (w *ServerInterfaceWrapper) GetVendorJsonPath(ctx iris.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "param" -------------
+	var param ComplexObject
+
+	err = runtime.JSONUnmarshal([]byte(ctx.Params().Get("param")), &param)
+	if err != nil {
+		ctx.StatusCode(http.StatusBadRequest)
+		ctx.WriteString("Error unmarshaling parameter 'param' as JSON")
+		return
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	w.Handler.GetVendorJsonPath(ctx, param)
+}
+
 // IrisServerOption is the option for iris server
 type IrisServerOptions struct {
 	BaseURL     string
@@ -1061,8 +1299,13 @@ func RegisterHandlersWithOptions(router *iris.Application, si ServerInterface, o
 	router.Get(options.BaseURL+"/matrixExplodePrimitive/:id", wrapper.GetMatrixExplodePrimitive)
 	router.Get(options.BaseURL+"/contentObject/:param", wrapper.GetContentObject)
 	router.Get(options.BaseURL+"/passThrough/:param", wrapper.GetPassThrough)
+	router.Get(options.BaseURL+"/refPassThrough/:param", wrapper.GetRefPassThroughPath)
+	router.Get(options.BaseURL+"/refPassThrough", wrapper.GetRefPassThrough)
+	router.Get(options.BaseURL+"/vendorJson/:param", wrapper.GetVendorJsonPath)
+	router.Get(options.BaseURL+"/vendorJson", wrapper.GetVendorJson)
 	router.Get(options.BaseURL+"/startingWithNumber/:1param", wrapper.GetStartingWithNumber)
 	router.Get(options.BaseURL+"/queryForm", wrapper.GetQueryForm)
+	router.Get(options.BaseURL+"/queryContent", wrapper.GetQueryContent)
 	router.Get(options.BaseURL+"/queryDelimited", wrapper.GetQueryDelimited)
 	router.Get(options.BaseURL+"/queryDeepObject", wrapper.GetDeepObject)
 	router.Get(options.BaseURL+"/header", wrapper.GetHeader)
@@ -1077,29 +1320,34 @@ func RegisterHandlersWithOptions(router *iris.Application, si ServerInterface, o
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"3Fpbc6M2FP4rjNqnDjZ2tk/0KbPdtul0k7TOTDuTyYMCx7G2IGklOZuMh//ekQADAnOxIZe+2ejoXD7p",
-	"O0LnsEMBizmjQJVE/g4JkJxRCebPisQ8gr+yR/pJwKgCqvRPBU/K4xEmVP+TwQZibJ4/c0A+kkoQ+oCS",
-	"JHFRCDIQhCvCKPLRuSONXie35bD7LxAopEVTPcb6R6alnq7SQX+HuGAchCKpcxdhyRqhCh5AoMRFF/I8",
-	"jAktDd4zFgGmerBQ9r2ANfLRd14Rv5cZ964KfwR83RIBIfJv88muNl3Yuauorfq4JkKqSxxDAzAuEixq",
-	"GrCsGim3pOrOYEromunJEQkgWxxqDKHPFzdauyJKq0c3IJWzAvEIArnoEYRMl2E5X8wXWpBxoJgT5KMP",
-	"88V8iVzEsdoY/71svdP4vB3HAseJHnkAE64OFut11auBfgX1sTzBqBI4BgVCIv+2sn8w5xEJzGTvi2TW",
-	"LmpbnurGyNBAvnEbuTkMxjIqY6nEFpI7t7rHzxaLQ/b2cp5FhMTY9ALG/iXQjoaRqMFQJQQXJCaKPGpB",
-	"eOIRCwH5axxJyAILcjV5aMgtQbVmIsYqJcGHM+TWOJG4vSxqeA4YhJMtZlZCBwuBn/uaxRWzREEse9nf",
-	"P0mtNfhTc6MN7+nc2MPCcsL0woVVHOqXymzTdYttEBxncSq6VyMJUoECw8YIAobqIOgxRyosFKEPzjei",
-	"Ng7dxvcgDmlZygoQduq2s0sIa7yN1LEZBug2lgcTzCe6ja91YpFdGeY6H0xD1GqdRxxtQeZxft2CeC7C",
-	"BKNaba6zJFpErEeQf7tcLNyzxeLO7ZEM6in3R+TbLlLm5LslC34DOATRll5/SyVOTa+bXE0W/D+z69KU",
-	"SRNti+nZpyw3vEjqrTtyrqWbnXixRHzAq1dOx3Wv0tzUDNYU2fmQB+8uSdcDyRTlASXuOJcOyujs99XV",
-	"ZZ5kXOeebWnoYOmoDTgCf3NSX5xMx2GCYilnNxvBtg+bY04UW+NytsqkZ38TtZld5tIvdspE+B6ibO8a",
-	"fnm7ucmoP7S+6v9hT6sn4ib29HlLH4ffLpLq2dyBTIRozHf/Mmb57WgoaIcuSWOg1of8L4XP/kgbDlH5",
-	"IJ4ApR5bamKILlkT8brxqc5rQad8bPyPqLePv0q+AcB1su8U5N4E/Wq860anD99OweVVCRdjJciTxTcS",
-	"tmejz7VJx6QiEk5OtDS66QDbE20QYsefcR2QDWPY1OCUqPbTIHxOOuA6IBpAtsnwqZ1vJOwBzgin23tm",
-	"XP1wG4baCUfb+2BdlW49oDntXHvTPONYyuw62qdBc12It7ZnBty0X6X5YgqWPwPwovd2KOSSVEepMATg",
-	"7bUfq04apqqP5oxVNik2Slj4PPZ1P0Mu0oyAsA24P6uSHeBJjgNwwlzcaa3sWTjKsVosBYLGncL5htos",
-	"4ce6y8d3V3tT8nZspvzCRNy51EaoY5V7VZMtuGB8uPRUNLCabHn1Yk71qyrbmE3f47MsjmFwH2pX48OO",
-	"dpqWdhuFRzNoVYxtO+0Nw1euv1vOHtcjtZQMbJGekNnS74iqF4weBcZVbdrbrVynIaLJUKt82TMAtrdT",
-	"u54aodJdo/vtetU489WL15NhZF/v+yL0bsrX0yPX/9u6VdPEN1HAngylI8jXwrp3S7OVOTz7Y7DK30jG",
-	"AKD23eqU4WavGboTnjbCvd2yR9S1aRPWNpYTFzc0wuZz3dTvrYiQjzZKcd/zsm91FUg1DwF4jPkcE5Tc",
-	"Jf8NAA==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

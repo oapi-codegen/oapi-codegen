@@ -30,6 +30,7 @@ With `oapi-codegen`, there are a few [Key Design Decisions](#key-design-decision
 - [Key design decisions](#key-design-decisions)
 - [Generating server-side boilerplate](#generating-server-side-boilerplate)
   - [Supported Servers](#supported-servers)
+  - [Servers, Clients and Media Types](#servers-clients-and-media-types)
   - [OpenAPI 3.2 HTTP methods (<code>query</code> and <code>additionalOperations</code>)](#openapi-32-http-methods-query-and-additionaloperations)
   - [Strict server](#strict-server)
 - [Generating API clients](#generating-api-clients)
@@ -217,7 +218,7 @@ At a high level, `oapi-codegen` supports:
 
 ## What does it look like?
 
-Below we can see a trimmed down example taken from the OpenAPI Petstore [example](examples/petstore-expanded/stdhttp/api/petstore.gen.go):
+Below we can see a trimmed down example taken from the OpenAPI Petstore [example](examples/petstore-expanded/stdhttp/api/petstore-server.gen.go):
 
 ```go
 // generated code
@@ -484,6 +485,57 @@ currently Go 1.26 for all of them, because the generated code imports
 | [gorilla/mux](https://github.com/gorilla/mux) | `gorilla-server` | 1.26+      | [gorilla/mux documentation](docs/gorilla-server.md) |
 | [Iris](https://github.com/kataras/iris) | `iris-server` | 1.26+      | [Iris documentation](docs/iris-server.md) |
 | [`net/http`](https://pkg.go.dev/net/http) | `std-http-server` | 1.26+      | [`net/http` documentation](docs/stdhttp-server.md) |
+
+### Servers, Clients and Media Types
+
+`oapi-codegen` can generate models for any media type an OpenAPI specification declares, but most of the work has gone into JSON. The generated models do not depend on the server backend. Decoding a request body does: a strict server hands the body to the router's own binder where the router has one, and each router has its own rules for which `Content-Type` it decodes.
+
+`oapi-codegen` treats `application/json` and every media type with a `+json` suffix, such as `application/vnd.example+json`, as JSON, and generates a typed request body for it. So is any media type you declare as JSON in [`output-options.content-types`](docs/content-types.md). Your router may not agree. When it does not, the generated code still compiles, and the router answers the request with an error at run time. If your router lets you register more media types, do that. Otherwise, change your OpenAPI specification to use a media type your router decodes.
+
+For example, this operation takes its request body in a media type of its own:
+
+```yaml
+paths:
+  /things:
+    post:
+      operationId: createThing
+      requestBody:
+        content:
+          application/vnd.example+json:
+            schema:
+              $ref: '#/components/schemas/Thing'
+      responses:
+        '201':
+          description: Created
+```
+
+The strict server's handler receives a typed `*CreateThingApplicationVndExamplePlusJSONRequestBody` on every backend. On Echo, the request never reaches the handler, because Echo's binder decodes only `application/json`:
+
+```
+$ curl -i localhost:8080/things -H 'Content-Type: application/vnd.example+json' -d '{"name":"x"}'
+HTTP/1.1 415 Unsupported Media Type
+Content-Type: application/json
+
+{"message":"Echo's binder does not decode the request's Content-Type \"application/vnd.example+json\"; the server needs an echo.Binder that decodes it to accept the application/vnd.example+json body this operation declares"}
+```
+
+This is how each backend's strict server decodes a JSON request body:
+
+| Server | Decoded by | `Content-Type` it decodes | Can more media types be added? |
+| --- | --- | --- | --- |
+| Chi, gorilla/mux, `net/http` | the generated code | any; the header is not checked | Not needed |
+| Gin | `ShouldBindJSON` | any; the header is not checked | Not needed |
+| Iris | `ReadJSON` | any; the header is not checked | Not needed |
+| Echo, Echo v5 | the Echo instance's `Binder` | `application/json` only | Yes, by replacing the `Binder`: see the [Echo](docs/echo-server.md#json-request-bodies-in-other-media-types) and [Echo v5](docs/echo5-server.md#json-request-bodies-in-other-media-types) documentation |
+| Fiber | `BodyParser` | `application/json`, `+json` types, and any other type ending in `json` | No: see the [Fiber documentation](docs/fiber-server.md#json-request-bodies-in-other-media-types) |
+| Fiber v3 | `Bind().Body()` | `application/json`, and `+json` types under `application/` | Yes, with `app.RegisterCustomBinder`: see the [Fiber v3 documentation](docs/fiber-v3-server.md#json-request-bodies-in-other-media-types) |
+
+This applies to JSON request bodies in strict servers only:
+
+- When an operation declares several request media types, the generated code picks one by the request's `Content-Type`.
+- Form, multipart and `text/plain` bodies work on every backend, and a body in any other media type is handed to your handler as an `io.Reader`.
+- A server that is not strict leaves the request body to your handler.
+- A client has no router. It has typed request methods for JSON, form and text bodies and a `WithBody` method for anything else, and `ClientWithResponses` decodes JSON, YAML and XML responses.
 
 ### OpenAPI 3.2 HTTP methods (`query` and `additionalOperations`)
 
@@ -1274,10 +1326,21 @@ This takes advantage of the [OpenAPI Overlay specification](https://github.com/O
 >
 > - a filter selects the children of the node it follows that match it, so drop one `.*` before it: `$.paths.*.*[?(@.x-internal)]` becomes `$.paths.*[?@['x-internal']]`
 > - names that contain `-` or `/`, or start with a digit, must be bracketed: `.x-internal` becomes `['x-internal']`
-> - `X =~ /re/` becomes `search(X, 're')`
+> - `X =~ /re/` becomes `search(X, 're')`. `^` and `$` are ordinary characters in RFC 9535 regular expressions, not anchors, so use `match()`, which matches the whole string, instead: `X =~ /^re/` becomes `match(X, 're.*')`
 > - `X[*] == v` becomes `X[?@ == v]`
 >
 > The setting is all-or-nothing: by default every target in the overlay is read as RFC 9535, including targets that are valid in both dialects but mean something different in each. For instance `$.paths.*.*[?(!@.servers)]` used to select operations without `servers`, and now selects the children of operations without `servers`; oapi-codegen does not try to detect which dialect a target was written in. Check your targets, or keep the previous behaviour for the whole overlay by setting `compatibility.overlays-use-yaml-jsonpath: true`.
+
+> [!WARNING]
+> In v2.9.0, `^` and `$` worked as anchors in the regular expressions of `search()` and `match()`. Later versions follow RFC 9535, where they are ordinary characters, so `search(@.operationId, '^debug')` only matches an `operationId` that contains the text `^debug`. If your overlay uses anchors, rewrite them with `match()`, which matches the whole string:
+>
+> - `search(X, '^re')` becomes `match(X, 're.*')`
+> - `search(X, 're$')` becomes `match(X, '.*re')`
+> - `search(X, '^re$')` becomes `match(X, 're')`
+>
+> Check negated filters in particular. `$.paths.*[?!search(@.operationId, '^public')]` used to select the operations whose `operationId` does not start with `public`, and now selects every operation, which strict mode does not report.
+>
+> Overlays that set `compatibility.overlays-use-yaml-jsonpath: true` are not affected: `^` and `$` are still anchors in `X =~ /re/`.
 
 For instance, let's say that we have the following OpenAPI specification, which provides insight into an internal endpoint that we should not be generating any code for (denoted by `x-internal`):
 
@@ -1647,6 +1710,9 @@ You can specify, through your configuration file, the `output-options.user-templ
 
 > [!NOTE]
 > Filenames given to the `user-templates` configuration must **exactly** match the filename that `oapi-codegen` is looking for
+
+> [!NOTE]
+> The names and other text from your spec that a template reads, such as `.ParamName`, `.JsonFieldName`, `.Style`, `.SchemaType`, `.SchemaFormat` and a response header's `.Name`, are already escaped for use between double quotes. Write `"{{.ParamName}}"`, as the inbuilt templates do. Do not also pipe these values through `toGoString` or `printf "%q"`: that escapes a name with a backslash in it a second time.
 
 ### Local paths
 

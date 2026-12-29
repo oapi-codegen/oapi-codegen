@@ -7,7 +7,9 @@ import (
 	"bytes"
 	"compress/flate"
 	"context"
+	"encoding"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -483,7 +485,21 @@ func (response Test200JSONResponse) VisitTestResponse(ctx iris.Context) error {
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
 
-	return ctx.JSON(&response)
+	// The response type doesn't have the methods of Test, so marshal it as Test,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Test
+	var body any = (*Test)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
 }
 
 type Test200ApplicationJSONProfileBarResponse Test
@@ -492,7 +508,21 @@ func (response Test200ApplicationJSONProfileBarResponse) VisitTestResponse(ctx i
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json; profile=\"Bar\"")
 	ctx.StatusCode(200)
 
-	return ctx.JSON(&response)
+	// The response type doesn't have the methods of Test, so marshal it as Test,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Test
+	var body any = (*Test)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
 }
 
 type Test200ApplicationJSONProfileFooResponse Test
@@ -501,7 +531,21 @@ func (response Test200ApplicationJSONProfileFooResponse) VisitTestResponse(ctx i
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json; profile=\"Foo\"")
 	ctx.StatusCode(200)
 
-	return ctx.JSON(&response)
+	// The response type doesn't have the methods of Test, so marshal it as Test,
+	// unless it declares a JSON or text marshaler of its own.
+	type promoted Test
+	var body any = (*Test)(&response)
+	switch any(&response).(type) {
+	case json.Marshaler:
+		if _, ok := any((*promoted)(nil)).(json.Marshaler); !ok {
+			body = &response
+		}
+	case encoding.TextMarshaler:
+		if _, ok := any((*promoted)(nil)).(encoding.TextMarshaler); !ok {
+			body = &response
+		}
+	}
+	return ctx.JSON(body)
 }
 
 type UploadRequestObject struct {
