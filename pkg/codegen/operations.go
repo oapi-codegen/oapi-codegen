@@ -368,7 +368,14 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		// all the same, for those who generate only the models.
 		keepString := isPassThroughParameter(param) && !globalState.options.Compatibility.OldParamTypeMapping
 		if IsGoTypeReference(paramOrRef.Ref) && !keepString {
-			goType, err := RefPathToGoType(paramOrRef.Ref)
+			// A parameter of this spec's components is named as the model
+			// pass declared it, which is not always the name in the `$ref`:
+			// an entry that is itself a `$ref` to another entry is declared
+			// as that entry (issue #2772).
+			goType, err := componentParameterRefTypeName(paramOrRef)
+			if err == nil && goType == "" {
+				goType, err = RefPathToGoType(paramOrRef.Ref)
+			}
 			if err != nil {
 				return nil, fmt.Errorf("error dereferencing (%s) for param (%s): %s",
 					paramOrRef.Ref, param.Name, err)
