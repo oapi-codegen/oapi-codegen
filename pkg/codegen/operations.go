@@ -1093,10 +1093,9 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 					// Use the same body-type name as the server-side
 					// GenerateResponseDefinitions ("Body" suffixed so it
 					// doesn't collide with the strict envelope's struct
-					// wrapper) as the schema-path root. The canonical
-					// declaration happens server-side; here we just point
-					// RefType at the same name so the JSON<status> field
-					// renders as a pointer to it.
+					// wrapper) as the schema-path root. For media types the server
+					// names differently or leaves untyped, the client must
+					// supply the declaration itself.
 					responseBodyTypeName := o.OperationId + responseName + tag + "ResponseBody"
 					schemaPath := []string{responseBodyTypeName}
 					responseSchema, err := GenerateGoSchema(contentType.Schema, schemaPath)
@@ -1116,6 +1115,15 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 						if externalPkg := externalPackageFor(o.PathItemRef); externalPkg != "" {
 							responseSchema.RefType = fmt.Sprintf("%s.%s", externalPkg, responseBodyTypeName)
 						} else {
+							// operationTypeDefs keeps the server's declaration
+							// when it already exists under this name.
+							if globalState.options.Generate.Client {
+								responseSchema.AdditionalTypes = append(responseSchema.AdditionalTypes, TypeDefinition{
+									TypeName: responseBodyTypeName,
+									JsonName: responseBodyTypeName,
+									Schema:   responseSchema,
+								})
+							}
 							responseSchema.RefType = responseBodyTypeName
 						}
 					}

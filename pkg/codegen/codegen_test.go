@@ -1726,3 +1726,42 @@ paths:
 		})
 	}
 }
+
+func TestClientAnonymousResponseRoot(t *testing.T) {
+	const spec = `
+openapi: 3.0.3
+info: {title: Job API, version: "1"}
+paths:
+  /jobs:
+    get:
+      operationId: listJobs
+      responses:
+        '200':
+          description: Jobs
+          content:
+            application/xml:
+              schema: {type: object, properties: {id: {type: integer}}}
+`
+	for _, tc := range []struct {
+		name      string
+		client    bool
+		anonymous bool
+		want      int
+	}{
+		{"client hoists the root", true, true, 1},
+		{"models alone do not need the root", false, true, 0},
+		{"inline by default", true, false, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			swagger, err := openapi3.NewLoader().LoadFromData([]byte(spec))
+			require.NoError(t, err)
+			code, err := Generate(swagger, Configuration{
+				PackageName:   "api",
+				Generate:      GenerateOptions{Models: true, Client: tc.client},
+				OutputOptions: OutputOptions{GenerateTypesForAnonymousSchemas: tc.anonymous},
+			})
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, strings.Count(code, "type ListJobs200XMLResponseBody "))
+		})
+	}
+}

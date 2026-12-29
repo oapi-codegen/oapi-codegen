@@ -63,3 +63,24 @@ func TestNestedUnionAndAdditionalPropertiesAreDeclared(t *testing.T) {
 	assert.True(t, found)
 	assert.Equal(t, 3, attempts)
 }
+
+func TestClientResponseRootsAreDeclared(t *testing.T) {
+	resp := ListThingsResponse{
+		XML424:     &ListThings424XMLResponseBody{},
+		YAML425:    &ListThings425YAMLResponseBody{},
+		HALJSON426: &ListThings426HALJSONResponseBody{},
+	}
+	require.NoError(t, resp.XML424.FromListThings424XMLResponseBody0("retry"))
+	message, err := resp.XML424.AsListThings424XMLResponseBody0()
+	require.NoError(t, err)
+	assert.Equal(t, "retry", message)
+
+	resp.YAML425.Set("count", 2)
+	resp.HALJSON426.Set("count", 3)
+	count, ok := resp.YAML425.Get("count")
+	assert.True(t, ok)
+	assert.Equal(t, 2, count)
+	count, ok = resp.HALJSON426.Get("count")
+	assert.True(t, ok)
+	assert.Equal(t, 3, count)
+}

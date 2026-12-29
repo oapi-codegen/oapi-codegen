@@ -151,6 +151,12 @@ func (e ThingCreated400XMLResponseBodyProblem) Valid() bool {
 // ListThings422ApplicationHalPlusJSONResponseBodyField defines model for ListThings422ApplicationHalPlusJSONResponseBody.Field.
 type ListThings422ApplicationHalPlusJSONResponseBodyField string
 
+// ListThings426ApplicationHalPlusJSONResponseBody defines the 426 response body for ListThings for application/hal+json ContentType.
+type ListThings426ApplicationHalPlusJSONResponseBody struct {
+	Id                   *string        `json:"id,omitempty"`
+	AdditionalProperties map[string]int `json:"-"`
+}
+
 // ListThings400XMLResponseBodyCode defines model for ListThings400XMLResponseBody.Code.
 type ListThings400XMLResponseBodyCode string
 
@@ -184,11 +190,102 @@ type ListThings409YAMLResponseBodyReason string
 // ListThings422HALJSONResponseBodyField defines model for ListThings422HALJSONResponseBody.Field.
 type ListThings422HALJSONResponseBodyField string
 
+// ListThings424XMLResponseBody0 defines model for ListThings424XMLResponseBody.0.
+type ListThings424XMLResponseBody0 = string
+
+// ListThings424XMLResponseBody1 defines model for ListThings424XMLResponseBody.1.
+type ListThings424XMLResponseBody1 = int
+
+// ListThings424XMLResponseBody defines model for ListThings424XMLResponseBody.
+type ListThings424XMLResponseBody struct {
+	union json.RawMessage
+}
+
+// ListThings425YAMLResponseBody defines model for ListThings425YAMLResponseBody.
+type ListThings425YAMLResponseBody struct {
+	Id                   *string        `json:"id,omitempty"`
+	AdditionalProperties map[string]int `json:"-"`
+}
+
+// ListThings426HALJSONResponseBody defines model for ListThings426HALJSONResponseBody.
+type ListThings426HALJSONResponseBody struct {
+	Id                   *string        `json:"id,omitempty"`
+	AdditionalProperties map[string]int `json:"-"`
+}
+
 // ListThings500XMLResponseBodySeverity defines model for ListThings500XMLResponseBody.Severity.
 type ListThings500XMLResponseBodySeverity string
 
 // ThingCreated400XMLResponseBodyProblem defines model for ThingCreated400XMLResponseBody.Problem.
 type ThingCreated400XMLResponseBodyProblem string
+
+// Getter for additional properties for ListThings426ApplicationHalPlusJSONResponseBody. Returns the specified
+// element and whether it was found
+func (a ListThings426ApplicationHalPlusJSONResponseBody) Get(fieldName string) (value int, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ListThings426ApplicationHalPlusJSONResponseBody
+func (a *ListThings426ApplicationHalPlusJSONResponseBody) Set(fieldName string, value int) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]int)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ListThings426ApplicationHalPlusJSONResponseBody to handle AdditionalProperties
+func (a *ListThings426ApplicationHalPlusJSONResponseBody) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["id"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Id)
+		if err != nil {
+			return fmt.Errorf("error reading 'id': %w", err)
+		}
+		delete(object, "id")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]int)
+		for fieldName, fieldBuf := range object {
+			var fieldVal int
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ListThings426ApplicationHalPlusJSONResponseBody to handle AdditionalProperties
+func (a ListThings426ApplicationHalPlusJSONResponseBody) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Id != nil {
+		object["id"], err = runtime.JSONMarshal(a.Id)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'id': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
 
 // Getter for additional properties for ListThings409YAMLResponseBody_Extra. Returns the specified
 // element and whether it was found
@@ -239,6 +336,142 @@ func (a *ListThings409YAMLResponseBody_Extra) UnmarshalJSON(b []byte) error {
 
 // Override default JSON handling for ListThings409YAMLResponseBody_Extra to handle AdditionalProperties
 func (a ListThings409YAMLResponseBody_Extra) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Id != nil {
+		object["id"], err = runtime.JSONMarshal(a.Id)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'id': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for ListThings425YAMLResponseBody. Returns the specified
+// element and whether it was found
+func (a ListThings425YAMLResponseBody) Get(fieldName string) (value int, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ListThings425YAMLResponseBody
+func (a *ListThings425YAMLResponseBody) Set(fieldName string, value int) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]int)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ListThings425YAMLResponseBody to handle AdditionalProperties
+func (a *ListThings425YAMLResponseBody) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["id"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Id)
+		if err != nil {
+			return fmt.Errorf("error reading 'id': %w", err)
+		}
+		delete(object, "id")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]int)
+		for fieldName, fieldBuf := range object {
+			var fieldVal int
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ListThings425YAMLResponseBody to handle AdditionalProperties
+func (a ListThings425YAMLResponseBody) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Id != nil {
+		object["id"], err = runtime.JSONMarshal(a.Id)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'id': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for ListThings426HALJSONResponseBody. Returns the specified
+// element and whether it was found
+func (a ListThings426HALJSONResponseBody) Get(fieldName string) (value int, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ListThings426HALJSONResponseBody
+func (a *ListThings426HALJSONResponseBody) Set(fieldName string, value int) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]int)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ListThings426HALJSONResponseBody to handle AdditionalProperties
+func (a *ListThings426HALJSONResponseBody) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["id"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Id)
+		if err != nil {
+			return fmt.Errorf("error reading 'id': %w", err)
+		}
+		delete(object, "id")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]int)
+		for fieldName, fieldBuf := range object {
+			var fieldVal int
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ListThings426HALJSONResponseBody to handle AdditionalProperties
+func (a ListThings426HALJSONResponseBody) MarshalJSON() ([]byte, error) {
 	var err error
 	object := make(map[string]json.RawMessage)
 
@@ -316,6 +549,96 @@ func (t ListThings409YAMLResponseBody_Detail) MarshalJSON() ([]byte, error) {
 }
 
 func (t *ListThings409YAMLResponseBody_Detail) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsListThings424XMLResponseBody0 returns the union data inside the ListThings424XMLResponseBody as a ListThings424XMLResponseBody0
+func (t ListThings424XMLResponseBody) AsListThings424XMLResponseBody0() (ListThings424XMLResponseBody0, error) {
+	var body ListThings424XMLResponseBody0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromListThings424XMLResponseBody0 overwrites any union data inside the ListThings424XMLResponseBody as the provided ListThings424XMLResponseBody0
+func (t *ListThings424XMLResponseBody) FromListThings424XMLResponseBody0(v ListThings424XMLResponseBody0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeListThings424XMLResponseBody0 performs a merge with any union data inside the ListThings424XMLResponseBody, using the provided ListThings424XMLResponseBody0
+func (t *ListThings424XMLResponseBody) MergeListThings424XMLResponseBody0(v ListThings424XMLResponseBody0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsListThings424XMLResponseBody1 returns the union data inside the ListThings424XMLResponseBody as a ListThings424XMLResponseBody1
+func (t ListThings424XMLResponseBody) AsListThings424XMLResponseBody1() (ListThings424XMLResponseBody1, error) {
+	var body ListThings424XMLResponseBody1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromListThings424XMLResponseBody1 overwrites any union data inside the ListThings424XMLResponseBody as the provided ListThings424XMLResponseBody1
+func (t *ListThings424XMLResponseBody) FromListThings424XMLResponseBody1(v ListThings424XMLResponseBody1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeListThings424XMLResponseBody1 performs a merge with any union data inside the ListThings424XMLResponseBody, using the provided ListThings424XMLResponseBody1
+func (t *ListThings424XMLResponseBody) MergeListThings424XMLResponseBody1(v ListThings424XMLResponseBody1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// UnmarshalText sets the union from the text of a path, query, header or cookie
+// parameter, which carries no JSON type.
+// Text that is exactly a JSON integer, with nothing around it, is taken as one; anything else is a string.
+func (t *ListThings424XMLResponseBody) UnmarshalText(text []byte) error {
+	var value any
+	decoder := json.NewDecoder(bytes.NewReader(text))
+	decoder.UseNumber()
+	if len(bytes.TrimSpace(text)) == len(text) && json.Valid(text) && decoder.Decode(&value) == nil {
+		if number, ok := value.(json.Number); ok {
+			if _, err := number.Int64(); err == nil {
+				t.union = json.RawMessage(number.String())
+				return nil
+			}
+		}
+	}
+	b, err := runtime.JSONMarshal(string(text))
+	if err != nil {
+		return err
+	}
+	t.union = b
+	return nil
+}
+
+// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
+func (t *ListThings424XMLResponseBody) Bind(src string) error {
+	return t.UnmarshalText([]byte(src))
+}
+
+func (t ListThings424XMLResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ListThings424XMLResponseBody) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -558,6 +881,12 @@ type ListThingsResponse struct {
 	HALJSON422 *struct {
 		Field *ListThings422HALJSONResponseBodyField `json:"field,omitempty"`
 	}
+	// XML424 the response for an HTTP 424 `application/xml` response
+	XML424 *ListThings424XMLResponseBody
+	// YAML425 the response for an HTTP 425 `application/yaml` response
+	YAML425 *ListThings425YAMLResponseBody
+	// HALJSON426 the response for an HTTP 426 `application/hal+json` response
+	HALJSON426 *ListThings426HALJSONResponseBody
 	// XML500 the response for an HTTP 500 `application/xml` response
 	XML500 *struct {
 		Severity *ListThings500XMLResponseBodySeverity `json:"severity,omitempty"`
@@ -593,6 +922,21 @@ func (r ListThingsResponse) GetHALJSON422() *struct {
 	Field *ListThings422HALJSONResponseBodyField `json:"field,omitempty"`
 } {
 	return r.HALJSON422
+}
+
+// GetXML424 returns the response for an HTTP 424 `application/xml` response
+func (r ListThingsResponse) GetXML424() *ListThings424XMLResponseBody {
+	return r.XML424
+}
+
+// GetYAML425 returns the response for an HTTP 425 `application/yaml` response
+func (r ListThingsResponse) GetYAML425() *ListThings425YAMLResponseBody {
+	return r.YAML425
+}
+
+// GetHALJSON426 returns the response for an HTTP 426 `application/hal+json` response
+func (r ListThingsResponse) GetHALJSON426() *ListThings426HALJSONResponseBody {
+	return r.HALJSON426
 }
 
 // GetXML500 returns the response for an HTTP 500 `application/xml` response
@@ -739,6 +1083,27 @@ func ParseListThingsResponse(rsp *http.Response) (*ListThingsResponse, error) {
 			return nil, err
 		}
 		response.HALJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "xml") && rsp.StatusCode == 424:
+		var dest ListThings424XMLResponseBody
+		if err := xml.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.XML424 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "yaml") && rsp.StatusCode == 425:
+		var dest ListThings425YAMLResponseBody
+		if err := yaml.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.YAML425 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 426:
+		var dest ListThings426HALJSONResponseBody
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.HALJSON426 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "xml") && rsp.StatusCode == 500:
 		var dest struct {
@@ -1212,6 +1577,114 @@ func (response ListThings422ApplicationHalPlusJSONResponse) VisitListThingsRespo
 	}
 	w.Header().Set("Content-Type", "application/hal+json")
 	w.WriteHeader(422)
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
+}
+
+type ListThings424ApplicationxmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+// ListThings424ApplicationxmlWriterResponse is the response of
+// ListThings424ApplicationxmlResponse with a body that a function writes, instead
+// of one that is copied from a reader.
+type ListThings424ApplicationxmlWriterResponse struct {
+	// Body writes the response body. It is called once the status and the
+	// headers have been sent, so an error it returns can't become an error
+	// response: it is passed to ResponseAbortedHandlerFunc, which by default
+	// aborts the response. A nil Body is an empty body.
+	Body          func(w http.ResponseWriter) error
+	ContentLength int64
+}
+
+func (response ListThings424ApplicationxmlWriterResponse) VisitListThingsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/xml")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(424)
+
+	if response.Body == nil {
+		return nil
+	}
+	if err := response.Body(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
+}
+
+func (response ListThings424ApplicationxmlResponse) VisitListThingsResponse(w http.ResponseWriter) error {
+	return ListThings424ApplicationxmlWriterResponse{
+		Body: func(w http.ResponseWriter) error {
+			if closer, ok := response.Body.(io.ReadCloser); ok {
+				defer closer.Close()
+			}
+			_, err := io.Copy(w, response.Body)
+			return err
+		},
+		ContentLength: response.ContentLength,
+	}.VisitListThingsResponse(w)
+}
+
+type ListThings425ApplicationyamlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+// ListThings425ApplicationyamlWriterResponse is the response of
+// ListThings425ApplicationyamlResponse with a body that a function writes, instead
+// of one that is copied from a reader.
+type ListThings425ApplicationyamlWriterResponse struct {
+	// Body writes the response body. It is called once the status and the
+	// headers have been sent, so an error it returns can't become an error
+	// response: it is passed to ResponseAbortedHandlerFunc, which by default
+	// aborts the response. A nil Body is an empty body.
+	Body          func(w http.ResponseWriter) error
+	ContentLength int64
+}
+
+func (response ListThings425ApplicationyamlWriterResponse) VisitListThingsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/yaml")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(425)
+
+	if response.Body == nil {
+		return nil
+	}
+	if err := response.Body(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
+}
+
+func (response ListThings425ApplicationyamlResponse) VisitListThingsResponse(w http.ResponseWriter) error {
+	return ListThings425ApplicationyamlWriterResponse{
+		Body: func(w http.ResponseWriter) error {
+			if closer, ok := response.Body.(io.ReadCloser); ok {
+				defer closer.Close()
+			}
+			_, err := io.Copy(w, response.Body)
+			return err
+		},
+		ContentLength: response.ContentLength,
+	}.VisitListThingsResponse(w)
+}
+
+type ListThings426ApplicationHalPlusJSONResponse = ListThings426ApplicationHalPlusJSONResponseBody
+
+func (response ListThings426ApplicationHalPlusJSONResponse) VisitListThingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/hal+json")
+	w.WriteHeader(426)
 	if _, err := buf.WriteTo(w); err != nil {
 		return errors.Join(http.ErrAbortHandler, err)
 	}

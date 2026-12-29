@@ -76,6 +76,38 @@ paths:
                   field:
                     type: string
                     enum: [name, size]
+        # From issue-2774: the client names these response roots even when
+        # the server uses a different media type name or none at all.
+        "424":
+          description: XML union
+          content:
+            application/xml:
+              schema:
+                oneOf:
+                  - type: string
+                  - type: integer
+        "425":
+          description: YAML map
+          content:
+            application/yaml:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                additionalProperties:
+                  type: integer
+        "426":
+          description: HAL map
+          content:
+            application/hal+json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                additionalProperties:
+                  type: integer
         # A component response has a declared type for its JSON content only,
         # so its XML content is typed per operation, like an inline response.
         "500":
