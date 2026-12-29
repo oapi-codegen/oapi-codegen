@@ -562,6 +562,16 @@ type OutputOptions struct {
 
 	// Exclude from generation schemas with given names. Ignored when empty.
 	ExcludeSchemas []string `yaml:"exclude-schemas,omitempty"`
+	// IncludeSchemas lists the components/schemas to generate types for: no
+	// type is generated for any other schema, except those that a listed
+	// schema references, directly or not, so that the listed types compile.
+	// Ignored when empty. Cannot be combined with ExcludeSchemas.
+	//
+	// It applies after pruning, which removes the schemas that no operation
+	// references: set SkipPrune to generate those. It selects component
+	// schemas only, like ExcludeSchemas: the types generated for operations
+	// and for other components still refer to the schemas they use.
+	IncludeSchemas []string `yaml:"include-schemas,omitempty"`
 	// The suffix used for responses types
 	ResponseTypeSuffix string `yaml:"response-type-suffix,omitempty"`
 	// Override the default generated client type with the value
@@ -738,6 +748,12 @@ func (oo OutputOptions) Validate() map[string]string {
 
 	if problems := oo.Naming.Validate(); problems != nil {
 		return problems
+	}
+
+	if len(oo.IncludeSchemas) > 0 && len(oo.ExcludeSchemas) > 0 {
+		return map[string]string{
+			"include-schemas": errIncludeAndExcludeSchemas.Error(),
+		}
 	}
 
 	if _, err := compileStreamingContentTypes(oo.StreamingContentTypes); err != nil {

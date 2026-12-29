@@ -2803,7 +2803,10 @@ output-options:
   include-operation-ids: []
   exclude-operation-ids: []
   exclude-schemas: []
+  include-schemas: []
 ```
+
+`include-schemas` generates types only for the listed schemas, and for the schemas they reference. As pruning removes the schemas that no operation references, set `skip-prune: true` to generate those. It cannot be combined with `exclude-schemas`. Like `exclude-schemas`, it selects component schemas only: the types generated for operations, and for other components such as `components/responses`, still refer to the schemas they use, so list those schemas too.
 
 Check [the docs](https://pkg.go.dev/github.com/oapi-codegen/oapi-codegen/v2/pkg/codegen#OutputOptions) for more details of usage.
 

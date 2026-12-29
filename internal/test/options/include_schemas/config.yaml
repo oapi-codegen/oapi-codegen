@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../../../configuration-schema.json
+package: optionsincludeschemas
+output: include_schemas.gen.go
+# From issue-1540: generate types for an allowlist of schemas only.
+generate:
+  models: true
+output-options:
+  # skip-prune: the spec has no paths, so pruning would remove every schema.
+  skip-prune: true
+  include-schemas:
+    - Book
+    - Category

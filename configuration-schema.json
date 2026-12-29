@@ -228,6 +228,13 @@
             "type": "string"
           }
         },
+        "include-schemas": {
+          "type": "array",
+          "description": "Only generate types for the components/schemas with these names, and for the schemas they reference, directly or not. Ignored when empty. Cannot be combined with `exclude-schemas`. It applies after pruning: set `skip-prune` to generate schemas that no operation references. Like `exclude-schemas`, it selects component schemas only: the types generated for operations and other components still refer to the schemas they use.",
+          "items": {
+            "type": "string"
+          }
+        },
         "response-type-suffix": {
           "type": "string",
           "description": "The suffix used for responses types"

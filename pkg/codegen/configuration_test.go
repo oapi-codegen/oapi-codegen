@@ -60,3 +60,22 @@ func TestConfigurationValidateAllowRemoteRefsFrom(t *testing.T) {
 		assert.Contains(t, err.Error(), "allow-remote-refs-from")
 	}
 }
+
+// TestConfigurationValidateIncludeAndExcludeSchemas verifies that
+// include-schemas and exclude-schemas, which say opposite things about the
+// schemas neither lists, are not accepted together.
+func TestConfigurationValidateIncludeAndExcludeSchemas(t *testing.T) {
+	cfg := Configuration{
+		PackageName: "api",
+		Generate:    GenerateOptions{Models: true},
+		OutputOptions: OutputOptions{
+			IncludeSchemas: []string{"Book"},
+		},
+	}
+	require.NoError(t, cfg.Validate())
+
+	cfg.OutputOptions.ExcludeSchemas = []string{"Author"}
+	err := cfg.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "`include-schemas` and `exclude-schemas` cannot be used together")
+}

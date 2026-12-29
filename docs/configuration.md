@@ -75,6 +75,7 @@ output-options:
   include-operation-ids: []
   exclude-operation-ids: []
   exclude-schemas: []
+  include-schemas: []   # only these schemas and those they reference; cannot be combined with exclude-schemas
   skip-fmt: false
   skip-prune: false
   name-normalizer: ""

@@ -1,0 +1,69 @@
+# ==========================================================================
+# Category: options/include_schemas
+# Tests:    output-options.include-schemas: only the listed schemas, and the
+#           schemas they reference directly or not, are generated.
+#
+# From issue-1540: generate types for an allowlist of schemas only.
+# ==========================================================================
+openapi: "3.0.0"
+info:
+  title: options/include_schemas
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    # Listed. Its types refer to Author and Tag, so these are generated too.
+    Book:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+        author:
+          $ref: "#/components/schemas/Author"
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+    # Not listed, but Book references it.
+    Author:
+      type: object
+      properties:
+        name:
+          type: string
+        address:
+          $ref: "#/components/schemas/Address"
+    # Not listed, but Author references it: Book references it indirectly.
+    Address:
+      type: object
+      properties:
+        city:
+          type: string
+    # Not listed, but Book references it through the items of an array.
+    Tag:
+      type: string
+      enum:
+        - fiction
+        - science
+    # Listed, and refers to itself.
+    Category:
+      type: object
+      properties:
+        name:
+          type: string
+        parent:
+          $ref: "#/components/schemas/Category"
+    # Not listed, and no listed schema references it, even though it
+    # references Author: no type is generated for it.
+    Article:
+      type: object
+      properties:
+        author:
+          $ref: "#/components/schemas/Author"
+    # Not listed, and referenced by nothing: no type is generated for it.
+    Publisher:
+      type: object
+      properties:
+        name:
+          type: string
