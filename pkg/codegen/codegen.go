@@ -1162,6 +1162,11 @@ func strictResponseBodyTypes(responses []ResponseDefinition) []TypeDefinition {
 			}
 			types = append(types, content.Schema.AdditionalTypes...)
 		}
+		for _, header := range response.Headers {
+			if header.IsJson() {
+				types = append(types, header.Schema.AdditionalTypes...)
+			}
+		}
 	}
 	return types
 }
@@ -2287,6 +2292,13 @@ func OperationImports(ops []OperationDefinition) (map[string]goImport, error) {
 				}
 				maps.Copy(res, imprts)
 			}
+			for _, h := range b.Headers {
+				imprts, err := OperationSchemaImports(&h.Schema)
+				if err != nil {
+					return nil, err
+				}
+				maps.Copy(res, imprts)
+			}
 		}
 
 	}
@@ -2416,6 +2428,24 @@ func GetResponsesImports(responses map[string]*openapi3.ResponseRef) (map[string
 				return nil, err
 			}
 			maps.Copy(res, imprts)
+		}
+		for _, header := range response.Headers {
+			if header == nil || header.Value == nil {
+				continue
+			}
+			if header.Value.Schema != nil {
+				imprts, err := GoSchemaImports(header.Value.Schema)
+				if err != nil {
+					return nil, err
+				}
+				maps.Copy(res, imprts)
+			} else if mt, ok := singleJSONContent(header.Value.Content); ok && mt != nil {
+				imprts, err := GoSchemaImports(mt.Schema)
+				if err != nil {
+					return nil, err
+				}
+				maps.Copy(res, imprts)
+			}
 		}
 	}
 	return res, nil

@@ -1,6 +1,11 @@
 package codegen
 
 import (
+	"go/ast"
+	"go/importer"
+	"go/parser"
+	"go/token"
+	"go/types"
 	"os"
 	"path/filepath"
 	"testing"
@@ -297,4 +302,236 @@ func TestParameterAliasAcrossDocuments(t *testing.T) {
 	// a name made from the one it has there.
 	assert.Contains(t, code, "type ExternalRef0Shared = int")
 	assertField(t, code, "Shared", "*ExternalRef0Shared")
+}
+
+type mapImporter struct {
+	pkgs     map[string]*types.Package
+	fallback types.Importer
+}
+
+func (m mapImporter) Import(path string) (*types.Package, error) {
+	if pkg, ok := m.pkgs[path]; ok {
+		return pkg, nil
+	}
+	return m.fallback.Import(path)
+}
+
+func typeCheckGeneratedPackages(t *testing.T, commonCode, apiCode string) {
+	t.Helper()
+	fset := token.NewFileSet()
+
+	const runtimeStub = `package runtime
+import "io"
+type ParamLocation string
+const ParamLocationHeader ParamLocation = "header"
+type BindStyledParameterOptions struct {
+	ParamLocation ParamLocation
+	Explode       bool
+	Required      bool
+	Type          string
+	Format        string
+	Types         []string
+}
+type StyleParamOptions struct {
+	ParamLocation ParamLocation
+	Type          string
+	Format        string
+}
+func JSONMarshal(v any) ([]byte, error) { return nil, nil }
+func JSONUnmarshal(data []byte, v any) error { return nil }
+func JSONMarshalWrite(w io.Writer, v any) error { return nil }
+func JSONMerge(dst, src []byte) ([]byte, error) { return nil, nil }
+func BindStyledParameterWithOptions(style, name, value string, dest any, opts BindStyledParameterOptions) error { return nil }
+func StyleParamWithOptions(style string, explode bool, name string, val any, opts StyleParamOptions) (string, error) { return "", nil }
+`
+	stdImporter := importer.Default()
+	checkPkg := func(pkgPath, name, src string, extra map[string]*types.Package) *types.Package {
+		f, err := parser.ParseFile(fset, name+".go", src, 0)
+		require.NoError(t, err, "generated %s must parse", name)
+		cfg := types.Config{
+			Importer: mapImporter{pkgs: extra, fallback: stdImporter},
+		}
+		pkg, err := cfg.Check(pkgPath, fset, []*ast.File{f}, nil)
+		require.NoError(t, err, "generated %s must type-check:\n%s", name, src)
+		return pkg
+	}
+
+	runtimePkg := checkPkg("github.com/oapi-codegen/runtime", "runtime", runtimeStub, nil)
+	commonPkg := checkPkg("example.com/common", "common", commonCode, map[string]*types.Package{
+		"github.com/oapi-codegen/runtime": runtimePkg,
+	})
+	_ = checkPkg("example.com/api", "api", apiCode, map[string]*types.Package{
+		"github.com/oapi-codegen/runtime": runtimePkg,
+		"example.com/common":              commonPkg,
+	})
+}
+
+func TestExternalRefResponseHeaderContent(t *testing.T) {
+	const commonSpec = `
+openapi: "3.0.4"
+info: {title: common, version: "1"}
+paths: {}
+components:
+  schemas:
+    Meta:
+      type: object
+      properties:
+        id: {type: string}
+  headers:
+    JsonMeta:
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Meta"}
+    EnumHeader:
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              meta: {$ref: "#/components/schemas/Meta"}
+              state:
+                type: string
+                enum: [active, paused]
+    ExtraHeader:
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              primary: {$ref: "#/components/schemas/Meta"}
+              status:
+                type: string
+                enum: [open, closed]
+            additionalProperties:
+              $ref: "#/components/schemas/Meta"
+  responses:
+    WithContentHeader:
+      description: ok
+      headers:
+        X-Resp-Meta:
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Meta"}
+        X-Resp-Enum:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meta: {$ref: "#/components/schemas/Meta"}
+                  kind:
+                    type: string
+                    enum: [fast, slow]
+        X-Resp-Extra:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  primary: {$ref: "#/components/schemas/Meta"}
+                additionalProperties:
+                  $ref: "#/components/schemas/Meta"
+`
+	const apiSpec = `
+openapi: "3.0.4"
+info: {title: api, version: "1"}
+paths:
+  /direct:
+    get:
+      operationId: getDirect
+      responses:
+        "204":
+          description: ok
+          headers:
+            X-Header-Meta:
+              $ref: "./common.yaml#/components/headers/JsonMeta"
+            X-Header-Enum:
+              $ref: "./common.yaml#/components/headers/EnumHeader"
+            X-Header-Extra:
+              $ref: "./common.yaml#/components/headers/ExtraHeader"
+  /via-response:
+    get:
+      operationId: getViaResponse
+      responses:
+        "204":
+          $ref: "./common.yaml#/components/responses/WithContentHeader"
+`
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "common.yaml"), []byte(commonSpec), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "api.yaml"), []byte(apiSpec), 0o600))
+
+	commonLoader := openapi3.NewLoader()
+	commonLoader.IsExternalRefsAllowed = true
+	commonSwagger, err := commonLoader.LoadFromFile(filepath.Join(dir, "common.yaml"))
+	require.NoError(t, err)
+	commonCode, err := Generate(commonSwagger, Configuration{
+		PackageName: "common",
+		Generate: GenerateOptions{
+			Models:        true,
+			StdHTTPServer: true,
+			Strict:        true,
+		},
+		OutputOptions: OutputOptions{
+			SkipPrune: true,
+		},
+	})
+	require.NoError(t, err)
+
+	apiLoader := openapi3.NewLoader()
+	apiLoader.IsExternalRefsAllowed = true
+	swagger, err := apiLoader.LoadFromFile(filepath.Join(dir, "api.yaml"))
+	require.NoError(t, err)
+
+	t.Run("default", func(t *testing.T) {
+		code, err := Generate(swagger, Configuration{
+			PackageName: "api",
+			Generate: GenerateOptions{
+				StdHTTPServer: true,
+				Strict:        true,
+				Models:        true,
+				Client:        true,
+			},
+			ImportMapping: map[string]string{"./common.yaml": "example.com/common"},
+		})
+		require.NoError(t, err)
+
+		assertField(t, code, "XHeaderMeta", "*externalRef0.Meta")
+		assertField(t, code, "XRespMeta", "*externalRef0.Meta")
+		assertField(t, code, "XHeaderExtra", "*GetDirect204ResponseHeadersXHeaderExtra")
+		assertField(t, code, "XRespExtra", "*GetViaResponse204ResponseHeadersXRespExtra")
+		assert.Contains(t, code, "State *GetDirect204ResponseHeadersXHeaderEnumState")
+		assert.NotContains(t, code, "externalRef0.GetDirect204ResponseHeaders")
+		assert.NotContains(t, code, "externalRef0.GetViaResponse204ResponseHeaders")
+		assert.Contains(t, code, "AdditionalProperties map[string]externalRef0.Meta")
+		assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(values[0]), &headers.XHeaderMeta)`)
+		assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(values[0]), &headers.XRespMeta)`)
+		assert.Contains(t, code, `runtime.JSONMarshal(response.Headers.XHeaderMeta)`)
+		assert.Contains(t, code, `runtime.JSONMarshal(response.Headers.XRespMeta)`)
+
+		typeCheckGeneratedPackages(t, commonCode, code)
+	})
+
+	t.Run("generate-types-for-anonymous-schemas", func(t *testing.T) {
+		code, err := Generate(swagger, Configuration{
+			PackageName: "api",
+			Generate: GenerateOptions{
+				StdHTTPServer: true,
+				Strict:        true,
+				Models:        true,
+				Client:        true,
+			},
+			OutputOptions: OutputOptions{
+				GenerateTypesForAnonymousSchemas: true,
+			},
+			ImportMapping: map[string]string{"./common.yaml": "example.com/common"},
+		})
+		require.NoError(t, err)
+
+		assertField(t, code, "XHeaderEnum", "*GetDirect204ResponseHeadersXHeaderEnum")
+		assertField(t, code, "XRespEnum", "*GetViaResponse204ResponseHeadersXRespEnum")
+		assert.NotContains(t, code, "externalRef0.GetDirect204ResponseHeaders")
+		assert.NotContains(t, code, "externalRef0.GetViaResponse204ResponseHeaders")
+
+		typeCheckGeneratedPackages(t, commonCode, code)
+	})
 }
