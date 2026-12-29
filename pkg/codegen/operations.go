@@ -2087,7 +2087,11 @@ func OperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, error) {
 			}
 
 			// Generate all the type definitions needed for this operation
-			opDef.TypeDefinitions = append(opDef.TypeDefinitions, GenerateTypeDefsForOperation(opDef)...)
+			opTypeDefs, err := operationTypeDefs(&opDef)
+			if err != nil {
+				return nil, fmt.Errorf("error generating type definitions for %s: %w", opDef.OperationId, err)
+			}
+			opDef.TypeDefinitions = append(opDef.TypeDefinitions, opTypeDefs...)
 
 			// Declare the shared (path-item-level) parameter helper types once,
 			// on the first operation of the path item (issue #2090).
@@ -2207,7 +2211,11 @@ func WebhookOperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, er
 				opDef.BodyRequired = op.RequestBody.Value.Required
 			}
 
-			opDef.TypeDefinitions = append(opDef.TypeDefinitions, GenerateTypeDefsForOperation(opDef)...)
+			opTypeDefs, err := operationTypeDefs(&opDef)
+			if err != nil {
+				return nil, fmt.Errorf("error generating type definitions for %s: %w", opDef.OperationId, err)
+			}
+			opDef.TypeDefinitions = append(opDef.TypeDefinitions, opTypeDefs...)
 			if !sharedTypeDefsEmitted {
 				opDef.TypeDefinitions = append(opDef.TypeDefinitions, sharedParamTypeDefs...)
 				sharedTypeDefsEmitted = true
@@ -2358,7 +2366,11 @@ func CallbackOperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, e
 							opDef.BodyRequired = op.RequestBody.Value.Required
 						}
 
-						opDef.TypeDefinitions = append(opDef.TypeDefinitions, GenerateTypeDefsForOperation(opDef)...)
+						opTypeDefs, err := operationTypeDefs(&opDef)
+						if err != nil {
+							return nil, fmt.Errorf("error generating type definitions for %s: %w", opDef.OperationId, err)
+						}
+						opDef.TypeDefinitions = append(opDef.TypeDefinitions, opTypeDefs...)
 						if !sharedTypeDefsEmitted {
 							opDef.TypeDefinitions = append(opDef.TypeDefinitions, sharedParamTypeDefs...)
 							sharedTypeDefsEmitted = true
@@ -2892,6 +2904,40 @@ func GenerateTypeDefsForOperation(op OperationDefinition) []TypeDefinition {
 		}
 	}
 	return typeDefs
+}
+
+// operationTypeDefs returns the types to declare for op: those which
+// GenerateTypeDefsForOperation finds, and the types nested in the schema of a
+// response which the client decodes into its own type, such as an inline enum
+// in an XML, YAML or HAL+JSON response. No server names those the way the
+// client does, yet their enum constants and methods are generated, so they have
+// to be declared as well (issue #2750). A type which is declared already under
+// the same name is not repeated.
+func operationTypeDefs(op *OperationDefinition) ([]TypeDefinition, error) {
+	typeDefs := GenerateTypeDefsForOperation(*op)
+
+	declared := make(map[string]bool, len(op.TypeDefinitions)+len(typeDefs))
+	for _, td := range op.TypeDefinitions {
+		declared[td.TypeName] = true
+	}
+	for _, td := range typeDefs {
+		declared[td.TypeName] = true
+	}
+
+	responseTypes, err := op.GetResponseTypeDefinitions()
+	if err != nil {
+		return nil, err
+	}
+	for _, rd := range responseTypes {
+		for _, td := range withModelComments(rd.AdditionalTypeDefinitions) {
+			if declared[td.TypeName] {
+				continue
+			}
+			declared[td.TypeName] = true
+			typeDefs = append(typeDefs, td)
+		}
+	}
+	return typeDefs, nil
 }
 
 // withModelComments returns copies of typeDefs in which every type without a
