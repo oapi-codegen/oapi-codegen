@@ -270,8 +270,8 @@
     {{end}}
 {{end}}{{end}}
 
-// StrictServerInterface represents all server handlers.
-type StrictServerInterface interface {
+// {{serverTypeName "StrictServerInterface"}} represents all server handlers.
+type {{serverTypeName "StrictServerInterface"}} interface {
 {{range .}}{{if not .IsAlias}}{{.SummaryAsComment .OperationId }}
 // ({{.Method}} {{.Path}})
 {{with .DeprecationComment}}//

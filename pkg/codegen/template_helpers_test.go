@@ -118,6 +118,19 @@ func TestResponsesForHeaderSwitch(t *testing.T) {
 	}
 }
 
+func TestServerTypeName(t *testing.T) {
+	prev := globalState.options.OutputOptions
+	t.Cleanup(func() { globalState.options.OutputOptions = prev })
+
+	globalState.options.OutputOptions.ServerNamePrefix = ""
+	globalState.options.OutputOptions.ServerNameSuffix = ""
+	assert.Equal(t, "StrictServerInterface", serverTypeName("StrictServerInterface"))
+
+	globalState.options.OutputOptions.ServerNamePrefix = "Users"
+	globalState.options.OutputOptions.ServerNameSuffix = "V2"
+	assert.Equal(t, "UsersStrictServerInterfaceV2", serverTypeName("StrictServerInterface"))
+}
+
 func TestCustomHTTPMethods(t *testing.T) {
 	// Standard-only specs yield nil so templates gated on the result emit
 	// nothing and existing generated code stays byte-identical.
