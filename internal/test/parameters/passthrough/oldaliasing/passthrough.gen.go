@@ -122,7 +122,7 @@ func NewSearchRequest(server string, filter string, params *SearchParams) (*http
 
 	var pathParam0 string
 
-	pathParam0 = url.PathEscape(filter)
+	pathParam0 = filter
 
 	serverURL, err := url.Parse(server)
 	if err != nil {

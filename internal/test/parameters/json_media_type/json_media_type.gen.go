@@ -361,7 +361,7 @@ func NewSearchPathRequest(server string, filter struct {
 	if err != nil {
 		return nil, err
 	}
-	pathParam0 = url.PathEscape(string(pathParamBuf0))
+	pathParam0 = string(pathParamBuf0)
 
 	serverURL, err := url.Parse(server)
 	if err != nil {

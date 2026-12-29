@@ -772,8 +772,11 @@ func testJSONCodec(t *testing.T, handler http.Handler) {
 	}
 }
 
-// A parameter declared with content must occupy one path segment, whether
-// the client marshals it as JSON or passes the string through (issue #2745).
+// A client may percent-encode the value of a path parameter which is declared
+// with content, so that it stays one path segment: any client which is not
+// generated here, and a generated one whose application chooses to (issue
+// #2745). Every server has to decode such a segment before it reads the value,
+// whether the value is JSON or a string that is passed through.
 func testContentPathEscaping(t *testing.T, handler http.Handler, routesEncodedSlash bool) {
 	for _, value := range []string{"plain", "a b", "a?b", "a#b", "100%", "a%2Fb", "a/b", "50% off/sale", "emoji🎉"} {
 		wantCode := http.StatusOK
@@ -785,17 +788,20 @@ func testContentPathEscaping(t *testing.T, handler http.Handler, routesEncodedSl
 			Id:      12345,
 			IsAdmin: true,
 		}
+		objectJSON, err := json.Marshal(object)
+		require.NoError(t, err)
+
 		t.Run("json/"+value, func(t *testing.T) {
-			checkContentPath(t, handler, wantCode, paramclient.NewGetContentObjectRequest, object)
+			checkContentPath(t, handler, wantCode, "/contentObject/", string(objectJSON), object)
 		})
 		t.Run("vendor JSON/"+value, func(t *testing.T) {
-			checkContentPath(t, handler, wantCode, paramclient.NewGetVendorJsonPathRequest, object)
+			checkContentPath(t, handler, wantCode, "/vendorJson/", string(objectJSON), object)
 		})
 		t.Run("passthrough/"+value, func(t *testing.T) {
-			checkContentPath(t, handler, wantCode, paramclient.NewGetPassThroughRequest, value)
+			checkContentPath(t, handler, wantCode, "/passThrough/", value, value)
 		})
 		t.Run("passthrough by reference/"+value, func(t *testing.T) {
-			checkContentPath(t, handler, wantCode, paramclient.NewGetRefPassThroughPathRequest, value)
+			checkContentPath(t, handler, wantCode, "/refPassThrough/", value, value)
 		})
 	}
 
@@ -822,16 +828,11 @@ func testContentPathEscaping(t *testing.T, handler http.Handler, routesEncodedSl
 	})
 }
 
-func checkContentPath[T any](t *testing.T, handler http.Handler, wantCode int, build func(string, T) (*http.Request, error), want T) {
+// checkContentPath sends serialized, percent-encoded as one path segment, to
+// the operation under path, and expects the handler to have read want.
+func checkContentPath[T any](t *testing.T, handler http.Handler, wantCode int, path string, serialized string, want T) {
 	t.Helper()
-	req, err := build("http://example.com", want)
-	require.NoError(t, err)
-	req.RequestURI = req.URL.RequestURI()
-	// Even on routers that return 404 for an encoded slash, the client
-	// must have sent the value as a single segment.
-	assert.Equal(t, 2, strings.Count(req.URL.EscapedPath(), "/"), "URI: %s", req.RequestURI)
-	assert.Empty(t, req.URL.RawQuery)
-	assert.Empty(t, req.URL.Fragment)
+	req := httptest.NewRequest(http.MethodGet, path+url.PathEscape(serialized), nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	require.Equal(t, wantCode, rec.Code, "body: %s", rec.Body.String())
