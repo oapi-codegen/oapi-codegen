@@ -97,7 +97,8 @@ func TestCallbackInitiatorQueryParams(t *testing.T) {
 				Ids:  &[]int32{1, 2, 3},
 				Note: &note,
 			},
-			wantQuery: "tags=oak&tags=tall%26old&ids=1,2,3&note=moss+%26+lichen",
+			// A space is %20: runtime v1.10.0 changed the default from '+'.
+			wantQuery: "tags=oak&tags=tall%26old&ids=1,2,3&note=moss%20%26%20lichen",
 		},
 		{
 			name: "exploded array only",
