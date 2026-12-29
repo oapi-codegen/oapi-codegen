@@ -10,6 +10,7 @@ import (
 	"encoding"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -112,8 +113,10 @@ func (response GetPets200JSONResponse) VisitGetPetsResponse(w http.ResponseWrite
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 // StrictServerInterface represents all server handlers.
@@ -142,6 +145,20 @@ type StrictGinServerOptions struct {
 	// serialize (Visit*Response returns an error) or when the handler returns
 	// an unexpected response type. The default returns 500.
 	ResponseErrorHandlerFunc func(ctx *gin.Context, err error)
+	// ResponseAbortedHandlerFunc is called when a response fails after its
+	// status line and headers have been sent: Visit*Response returned an
+	// error that wraps http.ErrAbortHandler. That is a response body that
+	// could not be read or written to the end, usually because the client
+	// went away. It is too late to send an error response, so this must not
+	// write to the response. The default panics with http.ErrAbortHandler,
+	// which makes net/http abort the response, so that the client sees a
+	// truncated one instead of one that looks complete. Set it to log or
+	// count the error; a handler that returns instead of panicking ends the
+	// response as it stands.
+	//
+	// gin.Recovery recovers that panic without passing it on, so with that
+	// middleware installed the response is not aborted.
+	ResponseAbortedHandlerFunc func(ctx *gin.Context, err error)
 }
 
 func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareFunc) ServerInterface {
@@ -154,6 +171,9 @@ func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareF
 		},
 		ResponseErrorHandlerFunc: func(ctx *gin.Context, err error) {
 			ctx.JSON(http.StatusInternalServerError, gin.H{"msg": err.Error()})
+		},
+		ResponseAbortedHandlerFunc: func(ctx *gin.Context, err error) {
+			panic(http.ErrAbortHandler)
 		},
 	}}
 }
@@ -174,6 +194,11 @@ func NewStrictHandlerWithOptions(ssi StrictServerInterface, middlewares []Strict
 			ctx.JSON(http.StatusInternalServerError, gin.H{"msg": err.Error()})
 		}
 	}
+	if options.ResponseAbortedHandlerFunc == nil {
+		options.ResponseAbortedHandlerFunc = func(ctx *gin.Context, err error) {
+			panic(http.ErrAbortHandler)
+		}
+	}
 	return &strictHandler{ssi: ssi, middlewares: middlewares, options: options}
 }
 
@@ -181,6 +206,18 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictGinServerOptions
+}
+
+// visitError passes an error that a Visit*Response method returned to the
+// handler for it. An error that wraps http.ErrAbortHandler happened after the
+// status line and headers were sent, when an error response can no longer be
+// sent.
+func (sh *strictHandler) visitError(ctx *gin.Context, err error) {
+	if errors.Is(err, http.ErrAbortHandler) {
+		sh.options.ResponseAbortedHandlerFunc(ctx, err)
+		return
+	}
+	sh.options.ResponseErrorHandlerFunc(ctx, err)
 }
 
 // GetPets operation middleware
@@ -200,7 +237,7 @@ func (sh *strictHandler) GetPets(ctx *gin.Context) {
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(GetPetsResponseObject); ok {
 		if err := validResponse.VisitGetPetsResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
+			sh.visitError(ctx, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))

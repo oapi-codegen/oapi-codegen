@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -127,12 +128,22 @@ type BadRequest struct {
 // BadRequestCode defines model for BadRequest.Code.
 type BadRequestCode string
 
-// Conflict defines model for Conflict.
-type Conflict struct {
+// ConflictDetails defines model for Conflict.
+type ConflictDetails struct {
+	Resource string `json:"resource"`
+}
+
+// FailureDetails defines model for Failure.
+type FailureDetails struct {
+	Message string `json:"message"`
+}
+
+// Rejected defines model for Rejected.
+type Rejected struct {
 	Reason ConflictReason `json:"reason"`
 }
 
-// ConflictReason defines model for Conflict.reason.
+// ConflictReason defines model for Rejected.reason.
 type ConflictReason string
 
 // ServiceError defines model for ServiceError.
@@ -358,8 +369,24 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// GetRenamed performs a GET /renamed (the `GetRenamed` operationId) request.
+	GetRenamed(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListThings performs a GET /things (the `ListThings` operationId) request.
 	ListThings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// GetRenamed performs a GET /renamed (the `GetRenamed` operationId) request.
+func (c *Client) GetRenamed(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRenamedRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // ListThings performs a GET /things (the `ListThings` operationId) request.
@@ -373,6 +400,33 @@ func (c *Client) ListThings(ctx context.Context, reqEditors ...RequestEditorFn) 
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewGetRenamedRequest constructs an http.Request for the GetRenamed method
+func NewGetRenamedRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/renamed"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewListThingsRequest constructs an http.Request for the ListThings method
@@ -446,10 +500,70 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// GetRenamedWithResponse performs a GET /renamed (the `GetRenamed` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetRenamedWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRenamedResponse, error)
+
 	// ListThingsWithResponse performs a GET /things (the `ListThings` operationId) request.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	ListThingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListThingsResponse, error)
+}
+
+// GetRenamedResponseDefaultHeaders the declared response headers of an HTTP default response for GetRenamed
+type GetRenamedResponseDefaultHeaders struct {
+	XRequestId string
+}
+
+type GetRenamedResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ConflictDetails
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *FailureDetails
+	// HeadersDefault the parsed response headers for an HTTP default response
+	HeadersDefault *GetRenamedResponseDefaultHeaders
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r GetRenamedResponse) GetJSON409() *ConflictDetails {
+	return r.JSON409
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetRenamedResponse) GetJSONDefault() *FailureDetails {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRenamedResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRenamedResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRenamedResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRenamedResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // ListThingsResponse422Headers the declared response headers of an HTTP 422 response for ListThings
@@ -463,7 +577,7 @@ type ListThingsResponse struct {
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *BadRequest
 	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *Conflict
+	JSON409 *Rejected
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *ServiceError
 	// Headers422 the parsed response headers for an HTTP 422 response
@@ -476,7 +590,7 @@ func (r ListThingsResponse) GetJSON400() *BadRequest {
 }
 
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r ListThingsResponse) GetJSON409() *Conflict {
+func (r ListThingsResponse) GetJSON409() *Rejected {
 	return r.JSON409
 }
 
@@ -514,6 +628,17 @@ func (r ListThingsResponse) ContentType() string {
 	return ""
 }
 
+// GetRenamedWithResponse performs a GET /renamed (the `GetRenamed` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetRenamedWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRenamedResponse, error) {
+	rsp, err := c.GetRenamed(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRenamedResponse(rsp)
+}
+
 // ListThingsWithResponse performs a GET /things (the `ListThings` operationId) request.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -523,6 +648,55 @@ func (c *ClientWithResponses) ListThingsWithResponse(ctx context.Context, reqEdi
 		return nil, err
 	}
 	return ParseListThingsResponse(rsp)
+}
+
+// ParseGetRenamedResponse parses an HTTP response from a GetRenamedWithResponse call
+func ParseGetRenamedResponse(rsp *http.Response) (*GetRenamedResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRenamedResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ConflictDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest FailureDetails
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	switch {
+	case true:
+		var headers GetRenamedResponseDefaultHeaders
+		if values := rsp.Header.Values("X-Request-Id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRequestId = value
+		}
+		response.HeadersDefault = &headers
+	}
+
+	return response, nil
 }
 
 // ParseListThingsResponse parses an HTTP response from a ListThingsWithResponse call
@@ -550,7 +724,7 @@ func ParseListThingsResponse(rsp *http.Response) (*ListThingsResponse, error) {
 		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Conflict
+		var dest Rejected
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -584,6 +758,9 @@ func ParseListThingsResponse(rsp *http.Response) (*ListThingsResponse, error) {
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
+	// (GET /renamed)
+	GetRenamed(w http.ResponseWriter, r *http.Request)
+
 	// (GET /things)
 	ListThings(w http.ResponseWriter, r *http.Request)
 }
@@ -596,6 +773,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetRenamed operation middleware
+func (siw *ServerInterfaceWrapper) GetRenamed(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRenamed(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListThings operation middleware
 func (siw *ServerInterfaceWrapper) ListThings(w http.ResponseWriter, r *http.Request) {
@@ -732,6 +923,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/things", wrapper.ListThings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/renamed", wrapper.GetRenamed)
 
 	return m
 }
@@ -742,6 +934,24 @@ type BadRequestJSONResponse struct {
 }
 
 type ConflictJSONResponse struct {
+	Resource string `json:"resource"`
+}
+
+type FailureResponseHeaders struct {
+	XRequestId string
+}
+type FailureJSONResponse struct {
+	Body struct {
+		Message string `json:"message"`
+	}
+
+	Headers FailureResponseHeaders
+}
+
+type NoContentResponse struct {
+}
+
+type RejectedJSONResponse struct {
 	Reason ConflictReason `json:"reason"`
 }
 
@@ -755,6 +965,65 @@ type ServiceErrorJSONResponse struct {
 	}
 
 	Headers ServiceErrorResponseHeaders
+}
+
+type GetRenamedRequestObject struct {
+}
+
+type GetRenamedResponseObject interface {
+	VisitGetRenamedResponse(w http.ResponseWriter) error
+}
+
+type GetRenamed204Response = NoContentResponse
+
+func (response GetRenamed204Response) VisitGetRenamedResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type GetRenamed409JSONResponse struct{ ConflictJSONResponse }
+
+func (response GetRenamed409JSONResponse) VisitGetRenamedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
+}
+
+type GetRenameddefaultJSONResponse struct {
+	Body struct {
+		Message string `json:"message"`
+	}
+	Headers    FailureResponseHeaders
+	StatusCode int
+}
+
+func (response GetRenameddefaultJSONResponse) VisitGetRenamedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(response.StatusCode)
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type ListThingsRequestObject struct {
@@ -782,22 +1051,26 @@ func (response ListThings400JSONResponse) VisitListThingsResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
-type ListThings409JSONResponse struct{ ConflictJSONResponse }
+type ListThings409JSONResponse struct{ RejectedJSONResponse }
 
 func (response ListThings409JSONResponse) VisitListThingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type ListThings422JSONResponse struct{ ServiceErrorJSONResponse }
@@ -817,12 +1090,17 @@ func (response ListThings422JSONResponse) VisitListThingsResponse(w http.Respons
 		w.Header().Set("X-Request-Id", v)
 	}
 	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+
+	// (GET /renamed)
+	GetRenamed(ctx context.Context, request GetRenamedRequestObject) (GetRenamedResponseObject, error)
 
 	// (GET /things)
 	ListThings(ctx context.Context, request ListThingsRequestObject) (ListThingsResponseObject, error)
@@ -837,6 +1115,17 @@ type StrictMiddlewareFunc = func(f StrictHandlerFunc, operationID string) Strict
 type StrictHTTPServerOptions struct {
 	RequestErrorHandlerFunc  func(w http.ResponseWriter, r *http.Request, err error)
 	ResponseErrorHandlerFunc func(w http.ResponseWriter, r *http.Request, err error)
+	// ResponseAbortedHandlerFunc is called when a response fails after its
+	// status line and headers have been sent: Visit*Response returned an
+	// error that wraps http.ErrAbortHandler. That is a response body that
+	// could not be read or written to the end, usually because the client
+	// went away. It is too late to send an error response, so this must not
+	// write to the response. The default panics with http.ErrAbortHandler,
+	// which makes net/http abort the response, so that the client sees a
+	// truncated one instead of one that looks complete. Set it to log or
+	// count the error; a handler that returns instead of panicking ends the
+	// response as it stands.
+	ResponseAbortedHandlerFunc func(w http.ResponseWriter, r *http.Request, err error)
 }
 
 func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareFunc) ServerInterface {
@@ -846,6 +1135,9 @@ func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareF
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
+		},
+		ResponseAbortedHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			panic(http.ErrAbortHandler)
 		},
 	}}
 }
@@ -861,6 +1153,11 @@ func NewStrictHandlerWithOptions(ssi StrictServerInterface, middlewares []Strict
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 	}
+	if options.ResponseAbortedHandlerFunc == nil {
+		options.ResponseAbortedHandlerFunc = func(w http.ResponseWriter, r *http.Request, err error) {
+			panic(http.ErrAbortHandler)
+		}
+	}
 	return &strictHandler{ssi: ssi, middlewares: middlewares, options: options}
 }
 
@@ -868,6 +1165,42 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// visitError passes an error that a Visit*Response method returned to the
+// handler for it. An error that wraps http.ErrAbortHandler happened after the
+// status line and headers were sent, when an error response can no longer be
+// sent.
+func (sh *strictHandler) visitError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, http.ErrAbortHandler) {
+		sh.options.ResponseAbortedHandlerFunc(w, r, err)
+		return
+	}
+	sh.options.ResponseErrorHandlerFunc(w, r, err)
+}
+
+// GetRenamed operation middleware
+func (sh *strictHandler) GetRenamed(w http.ResponseWriter, r *http.Request) {
+	var request GetRenamedRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRenamed(ctx, request.(GetRenamedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRenamed")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRenamedResponseObject); ok {
+		if err := validResponse.VisitGetRenamedResponse(w); err != nil {
+			sh.visitError(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListThings operation middleware
@@ -887,7 +1220,7 @@ func (sh *strictHandler) ListThings(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListThingsResponseObject); ok {
 		if err := validResponse.VisitListThingsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
+			sh.visitError(w, r, err)
 		}
 	} else if response != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))

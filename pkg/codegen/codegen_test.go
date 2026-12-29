@@ -1568,3 +1568,161 @@ webhooks:
 		assert.Contains(t, code, `fmt.Errorf("header parameter X-Signature is required, but not found")`)
 	})
 }
+
+func TestClientComponentResponseAliasUsesDeclaredType(t *testing.T) {
+	specYAML := `openapi: 3.0.3
+info:
+  title: repro
+  version: 1.0.0
+paths:
+  /things:
+    get:
+      operationId: listThings
+      responses:
+        '400':
+          $ref: '#/components/responses/Alias'
+components:
+  responses:
+    Alias:
+      $ref: '#/components/responses/BadRequest'
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+`
+	loader := openapi3.NewLoader()
+	spec, err := loader.LoadFromData([]byte(specYAML))
+	require.NoError(t, err)
+	code, err := Generate(spec, Configuration{
+		PackageName: "repro",
+		Generate:    GenerateOptions{Models: true, Client: true},
+	})
+	require.NoError(t, err)
+	assert.Contains(t, code, "JSON400 *BadRequest")
+	assert.NotContains(t, code, "*Alias")
+}
+
+// An enum nested in a response gets constants and a Valid method whenever the
+// client types the response, so its type has to be declared too, once. The
+// servers type JSON only, and name HAL+JSON differently from the client, so
+// nothing declared the client's types for XML, YAML and HAL+JSON (issue #2750).
+func TestResponseNestedEnumTypesAreDeclaredOnce(t *testing.T) {
+	const enumSchema = `{type: object, properties: {reason: {type: string, enum: [queue_full, job_locked]}}}`
+	// conflict is a 409 response with enumSchema under each given media type.
+	conflict := func(mediaTypes ...string) string {
+		var content []string
+		for _, mediaType := range mediaTypes {
+			content = append(content, strconv.Quote(mediaType)+": {schema: "+enumSchema+"}")
+		}
+		return "{description: Conflict, content: {" + strings.Join(content, ", ") + "}}"
+	}
+	// listJobs is a document whose one operation, listJobs, has the given 409
+	// response.
+	listJobs := func(response string) string {
+		return `
+openapi: 3.0.3
+info: {title: Job API, version: "1"}
+paths:
+  /jobs:
+    get:
+      operationId: listJobs
+      responses:
+        '409': ` + response
+	}
+
+	for _, tc := range []struct {
+		name         string
+		spec         string
+		contentTypes map[string][]string
+		wantType     string
+	}{
+		{name: "xml", spec: listJobs(conflict("application/xml")), wantType: "ListJobs409XMLResponseBodyReason"},
+		{name: "text xml", spec: listJobs(conflict("text/xml")), wantType: "ListJobs409XMLResponseBodyReason"},
+		{name: "yaml", spec: listJobs(conflict("application/yaml")), wantType: "ListJobs409YAMLResponseBodyReason"},
+		{name: "text yaml", spec: listJobs(conflict("text/x-yaml")), wantType: "ListJobs409YAMLResponseBodyReason"},
+		{name: "hal json", spec: listJobs(conflict("application/hal+json")), wantType: "ListJobs409HALJSONResponseBodyReason"},
+		// The servers declare this one; it must not be declared a second time.
+		{name: "json", spec: listJobs(conflict("application/json")), wantType: "ListJobs409JSONResponseBodyReason"},
+		{name: "json and xml", spec: listJobs(conflict("application/json", "application/xml")), wantType: "ListJobs409XMLResponseBodyReason"},
+		// Both media types are XML to the client, so they share one type name.
+		{name: "two xml media types", spec: listJobs(conflict("application/xml", "text/xml")), wantType: "ListJobs409XMLResponseBodyReason"},
+		// With a short name of its own the servers name XML as the client does.
+		{
+			name:         "xml with a short name",
+			spec:         listJobs(conflict("application/xml")),
+			contentTypes: map[string][]string{"XML": {`^application/xml$`}},
+			wantType:     "ListJobs409XMLResponseBodyReason",
+		},
+		{
+			name: "component response",
+			spec: listJobs(`{$ref: '#/components/responses/Conflict'}
+components:
+  responses:
+    Conflict: ` + conflict("application/xml")),
+			wantType: "ListJobs409XMLResponseBodyReason",
+		},
+		{
+			name: "webhook",
+			spec: `
+openapi: 3.1.0
+info: {title: Job API, version: "1"}
+paths: {}
+webhooks:
+  jobDone:
+    post:
+      operationId: jobDone
+      responses:
+        '409': ` + conflict("application/xml"),
+			wantType: "JobDone409XMLResponseBodyReason",
+		},
+		{
+			name: "callback",
+			spec: `
+openapi: 3.0.3
+info: {title: Job API, version: "1"}
+paths:
+  /jobs:
+    post:
+      operationId: createJob
+      responses:
+        '202': {description: Accepted}
+      callbacks:
+        jobDone:
+          '{$request.query.callbackUrl}':
+            post:
+              operationId: jobDone
+              responses:
+                '409': ` + conflict("application/xml"),
+			wantType: "JobDone409XMLResponseBodyReason",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			swagger, err := openapi3.NewLoader().LoadFromData([]byte(tc.spec))
+			require.NoError(t, err)
+
+			code, err := Generate(swagger, Configuration{
+				PackageName:   "api",
+				Generate:      GenerateOptions{Models: true},
+				OutputOptions: OutputOptions{ContentTypes: tc.contentTypes},
+			})
+			require.NoError(t, err)
+
+			declarations := func(typeName string) int {
+				return len(regexp.MustCompile(`(?m)^type `+typeName+` `).FindAllString(code, -1))
+			}
+			assert.Equal(t, 1, declarations(tc.wantType), "declarations of %s in:\n%s", tc.wantType, code)
+
+			// Whatever else has enum constants must be declared once as well.
+			enums := regexp.MustCompile(`(?m)^// Defines values for (\w+)\.$`).FindAllStringSubmatch(code, -1)
+			require.NotEmpty(t, enums)
+			for _, enum := range enums {
+				assert.Equal(t, 1, declarations(enum[1]), "declarations of %s in:\n%s", enum[1], code)
+			}
+		})
+	}
+}

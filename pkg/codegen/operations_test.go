@@ -1628,6 +1628,11 @@ func TestResponseContentCanUseDirectResponseType(t *testing.T) {
 			expected: true,
 		},
 		{
+			name:     "multipart wildcard needs ContentType",
+			content:  ResponseContentDefinition{ContentType: "multipart/*"},
+			expected: false,
+		},
+		{
 			name:     "unsupported reader",
 			content:  ResponseContentDefinition{ContentType: "application/octet-stream"},
 			expected: false,
@@ -2225,6 +2230,59 @@ components:
 			assertField(t, code, "Plain", "*Thing")
 			assertField(t, code, "Vendor", "*Vendor")
 			assert.Contains(t, code, "\ntype Vendor string\n")
+		})
+	}
+}
+
+// Echo's binder decodes application/json and no other JSON media type. The
+// strict Echo server uses this to explain a request the binder refused
+// (issue #2744).
+func TestRequestBodyDefinition_DecodedByEchoBinder(t *testing.T) {
+	tests := []struct {
+		contentType string
+		want        bool
+	}{
+		{"application/json", true},
+		{"application/json; charset=utf-8", true},
+		{"Application/JSON", true},
+		{"application/vnd.api+json", false},
+		{"application/merge-patch+json", false},
+		{"application/*+json", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.contentType, func(t *testing.T) {
+			body := RequestBodyDefinition{ContentType: tt.contentType}
+			require.True(t, body.IsJSON())
+			assert.Equal(t, tt.want, body.DecodedByEchoBinder())
+		})
+	}
+}
+
+// Fiber's binders decode application/json and the application media types
+// with a +json suffix. A media type which is JSON because the configuration
+// declares it so is not among them, and the strict Fiber server uses this to
+// explain a request the binder refused (issue #2744).
+func TestRequestBodyDefinition_DecodedByFiberBinder(t *testing.T) {
+	resetGlobalState(t)
+	tags, err := compileContentTypeNameTags(map[string][]string{"Thing+json": {`^application/x-thing$`}})
+	require.NoError(t, err)
+	globalState.contentTypeNameTags = tags
+
+	tests := []struct {
+		contentType string
+		want        bool
+	}{
+		{"application/json", true},
+		{"application/json; charset=utf-8", true},
+		{"application/vnd.example+json", true},
+		{"application/*+json", true},
+		{"application/x-thing", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.contentType, func(t *testing.T) {
+			body := RequestBodyDefinition{ContentType: tt.contentType}
+			require.True(t, body.IsJSON())
+			assert.Equal(t, tt.want, body.DecodedByFiberBinder())
 		})
 	}
 }
