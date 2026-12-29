@@ -2831,27 +2831,40 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 			rd.Description = *response.Description
 		}
 		if IsGoTypeReference(responseOrRef.Ref) {
+			// The strict-server templates embed the reusable envelope of a
+			// $ref'd response as <Ref><Tag>Response. strict-responses.tmpl
+			// declares that envelope under the component's own name, in whichever
+			// package generates the document the component is in. So a ref which
+			// is relative to the operation's own document is named after its
+			// component, and not by RefPathToGoType: that returns the name of the
+			// response's model type, which follows x-go-name and the collision
+			// resolver of the root spec, and is a name no envelope is declared
+			// under (issues #2746 and #2747).
+			refParts := strings.Split(responseOrRef.Ref, "/")
+			componentName := SchemaNameToTypeName(refParts[len(refParts)-1])
+
 			var refType string
-			if externalPkg != "" && strings.HasPrefix(responseOrRef.Ref, "#") {
-				// The operation came from an externally-ref'd path item and this
-				// response ref is relative to that external file, so the
-				// referenced response actually lives in the imported package
-				// (issue #2308). Resolve the name in the context of the external
-				// document: derive it straight from the ref's component name
-				// rather than via RefPathToGoType, which resolves "#" refs
-				// against the *root* spec and would apply the root spec's
-				// collision resolution / x-go-name -- a name the imported
-				// package never generated. Refs that already target another file
-				// (handled below) are qualified by RefPathToGoType itself.
-				refParts := strings.Split(responseOrRef.Ref, "/")
-				refType = fmt.Sprintf("%s.%s", externalPkg, SchemaNameToTypeName(refParts[len(refParts)-1]))
-			} else {
-				// Convert the reference path to Go type
+			switch {
+			case !strings.HasPrefix(responseOrRef.Ref, "#"):
+				// The ref names another file, and RefPathToGoType qualifies the
+				// name with that file's package.
 				var err error
 				refType, err = RefPathToGoType(responseOrRef.Ref)
 				if err != nil {
 					return nil, fmt.Errorf("error turning reference (%s) into a Go type: %w", responseOrRef.Ref, err)
 				}
+			case externalPkg != "":
+				// The operation came from an externally-ref'd path item, so its
+				// own document is the external file, and the response lives in
+				// the imported package (issue #2308).
+				refType = fmt.Sprintf("%s.%s", externalPkg, componentName)
+			default:
+				// Only a whole component has an envelope. RefPathToGoType is
+				// called for its check of that, not for the name it returns.
+				if _, err := RefPathToGoType(responseOrRef.Ref); err != nil {
+					return nil, fmt.Errorf("error turning reference (%s) into a Go type: %w", responseOrRef.Ref, err)
+				}
+				refType = componentName
 			}
 			// Check if this ref is already used by another response definition. If not use the ref
 			// If we let multiple response definitions alias to same response it will break the type switch
