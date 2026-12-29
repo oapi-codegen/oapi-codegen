@@ -48,6 +48,18 @@ the already-dereferenced Go expression holding the header value.
 {{- end -}}
 
 {{/*
+"strict.abortErr" wraps an error that a Visit*Response method returns after it
+has called WriteHeader, when it is too late to send an error response. The
+strict handler tells such an error from one it can still answer by
+errors.Is(err, http.ErrAbortHandler), and passes it to
+ResponseAbortedHandlerFunc instead of the response error handler. Its argument
+is the Go expression of the error.
+*/}}
+{{define "strict.abortErr" -}}
+errors.Join(http.ErrAbortHandler, {{.}})
+{{- end -}}
+
+{{/*
 "strict.multipartContentType" builds the Content-Type value for a multipart
 response whose spec media type is not fixed, such as multipart/*. The handler
 supplies response.ContentType, which may be empty, invalid, or include

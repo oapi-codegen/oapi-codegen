@@ -79,65 +79,57 @@
                 }
             {{end}}
 
-            func (response {{$receiverTypeName}}) Visit{{$opid}}Response(w http.ResponseWriter) error {
-                {{if .IsMultipart -}}
-                    writer := multipart.NewWriter(w)
+            {{if not .IsSupported -}}
+            {{/* A body the strict server doesn't encode can be given in two ways. The
+            response type above has a reader, which is copied to the client. The one
+            below has a function that writes the body itself, and is what sends the
+            response: the visitor of the reader type hands it a function that copies
+            the reader. */ -}}
+            {{$writerTypeName := printf "%s%s%s%s" $opid $statusCode .NameTagOrContentType "WriterResponse" -}}
+            // {{$writerTypeName}} is the response of
+            // {{$receiverTypeName}} with a body that a function writes, instead
+            // of one that is copied from a reader.
+            type {{$writerTypeName}} struct {
+                // Body writes the response body. It is called once the status and the
+                // headers have been sent, so an error it returns can't become an error
+                // response: it is passed to ResponseAbortedHandlerFunc, which by default
+                // aborts the response. A nil Body is an empty body.
+                Body func(w http.ResponseWriter) error
+                {{if $hasHeaders -}}
+                    Headers {{if $isRef}}{{$ref}}{{else}}{{$opid}}{{$statusCode}}{{end}}ResponseHeaders
                 {{end -}}
-                {{$hasBodyVar := or ($hasHeaders) (not $fixedStatusCode) (not .CanUseDirectResponseType)}}
-                {{if .IsJSON -}}
-                    var buf bytes.Buffer
-                    {{/* A $ref response without headers embeds the component's envelope, and a
-                    non-struct envelope (an array, map or primitive body) embedded in a struct
-                    encodes as a field named after its type, so encode the envelope itself. */ -}}
-                    {{$envelope := "response" -}}
-                    {{if $isRef}}{{$envelope = printf "response.%s%sResponse" ($ref | withoutPkgName) .NameTagOrContentType}}{{end -}}
-                    {{if and (not $hasBodyVar) (.ConvertsJSONEnvelope $isRef $isExternalRef) -}}
-                        {{template "strict.jsonBody" (dict "Expr" $envelope "TypeDecl" .Schema.TypeDecl)}}
-                        if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
-                            return err
-                        }
-                    {{else -}}
-                        if err := runtime.JSONMarshalWrite(&buf, {{if $hasBodyVar}}response.Body{{else}}{{$envelope}}{{end}}); err != nil {
-                            return err
-                        }
-                    {{end -}}
-                    w.Header().Set("Content-Type", {{if .HasFixedContentType }}{{.ContentType | toGoString}}{{else}}response.ContentType{{end}})
-                    {{template "strict.responseHeaders" (dict "Headers" $headers "Setter" "w.Header().Set") -}}
-                    w.WriteHeader({{if $fixedStatusCode}}{{$statusCode}}{{else}}response.StatusCode{{end}})
-                    _, err := buf.WriteTo(w)
-                    return err
-                {{else if .IsFormdata -}}
-                    {{/* As for JSON, marshal a $ref response's embedded envelope itself: MarshalForm would
-                    encode it as an untagged field of the wrapper, under an empty name. */ -}}
-                    form, err := runtime.MarshalForm({{if $hasBodyVar}}response.Body{{else if $isRef}}response.{{$ref | withoutPkgName}}{{.NameTagOrContentType}}Response{{else}}response{{end}}, nil)
-                    if err != nil {
-                        return err
-                    }
-                    w.Header().Set("Content-Type", {{if .HasFixedContentType }}{{.ContentType | toGoString}}{{else}}response.ContentType{{end}})
-                    {{template "strict.responseHeaders" (dict "Headers" $headers "Setter" "w.Header().Set") -}}
-                    w.WriteHeader({{if $fixedStatusCode}}{{$statusCode}}{{else}}response.StatusCode{{end}})
-                    _, err = w.Write([]byte(form.Encode()))
-                    return err
-                {{else -}}
-                    {{if and .IsMultipart (not .HasFixedContentType) -}}
-                    {{template "strict.multipartContentType" .}}
-                    {{end -}}
-                    w.Header().Set("Content-Type", {{if .IsMultipart}}{{if not .HasFixedContentType}}multipartContentType{{else if eq .ContentType "multipart/form-data"}}writer.FormDataContentType(){{else}}mime.FormatMediaType({{.ContentType | toGoString}}, map[string]string{"boundary": writer.Boundary()}){{end}}{{else if .HasFixedContentType }}{{.ContentType | toGoString}}{{else}}response.ContentType{{end}})
-                    {{if not .IsSupported -}}
-                        if response.ContentLength != 0 {
-                            w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
-                        }
-                    {{end -}}
-                    {{template "strict.responseHeaders" (dict "Headers" $headers "Setter" "w.Header().Set") -}}
-                    w.WriteHeader({{if $fixedStatusCode}}{{$statusCode}}{{else}}response.StatusCode{{end}})
 
-                    {{if .IsText -}}
-                        _, err := w.Write([]byte(fmt.Sprint({{if $hasBodyVar}}response.Body{{else}}response{{end}})))
-                        return err
-                    {{else if .IsMultipart -}}
-                        defer writer.Close()
-                        return {{if $hasBodyVar}}response.Body{{else}}response{{end}}(writer);
-                    {{else -}}
+                {{if not $fixedStatusCode -}}
+                    StatusCode int
+                {{end -}}
+
+                {{if not .HasFixedContentType -}}
+                    ContentType string
+                {{end -}}
+
+                ContentLength int64
+            }
+
+            func (response {{$writerTypeName}}) Visit{{$opid}}Response(w http.ResponseWriter) error {
+                w.Header().Set("Content-Type", {{if .HasFixedContentType }}{{.ContentType | toGoString}}{{else}}response.ContentType{{end}})
+                if response.ContentLength != 0 {
+                    w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+                }
+                {{template "strict.responseHeaders" (dict "Headers" $headers "Setter" "w.Header().Set") -}}
+                w.WriteHeader({{if $fixedStatusCode}}{{$statusCode}}{{else}}response.StatusCode{{end}})
+
+                if response.Body == nil {
+                    return nil
+                }
+                if err := response.Body(w); err != nil {
+                    return {{template "strict.abortErr" "err"}}
+                }
+                return nil
+            }
+
+            func (response {{$receiverTypeName}}) Visit{{$opid}}Response(w http.ResponseWriter) error {
+                return {{$writerTypeName}}{
+                    Body: func(w http.ResponseWriter) error {
                         if closer, ok := response.Body.(io.ReadCloser); ok {
                             defer closer.Close()
                         }
@@ -171,9 +163,89 @@
                             _, err := io.Copy(w, response.Body)
                             return err
                         {{end}}{{/* if .IsStreamingContentType */ -}}
+                    },
+                    {{if $hasHeaders -}}
+                        Headers: response.Headers,
+                    {{end -}}
+                    {{if not $fixedStatusCode -}}
+                        StatusCode: response.StatusCode,
+                    {{end -}}
+                    {{if not .HasFixedContentType -}}
+                        ContentType: response.ContentType,
+                    {{end -}}
+                    ContentLength: response.ContentLength,
+                }.Visit{{$opid}}Response(w)
+            }
+            {{else -}}
+            func (response {{$receiverTypeName}}) Visit{{$opid}}Response(w http.ResponseWriter) error {
+                {{if .IsMultipart -}}
+                    writer := multipart.NewWriter(w)
+                {{end -}}
+                {{$hasBodyVar := or ($hasHeaders) (not $fixedStatusCode) (not .CanUseDirectResponseType)}}
+                {{if .IsJSON -}}
+                    var buf bytes.Buffer
+                    {{/* A $ref response without headers embeds the component's envelope, and a
+                    non-struct envelope (an array, map or primitive body) embedded in a struct
+                    encodes as a field named after its type, so encode the envelope itself. */ -}}
+                    {{$envelope := "response" -}}
+                    {{if $isRef}}{{$envelope = printf "response.%s%sResponse" ($ref | withoutPkgName) .NameTagOrContentType}}{{end -}}
+                    {{if and (not $hasBodyVar) (.ConvertsJSONEnvelope $isRef $isExternalRef) -}}
+                        {{template "strict.jsonBody" (dict "Expr" $envelope "TypeDecl" .Schema.TypeDecl)}}
+                        if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+                            return err
+                        }
+                    {{else -}}
+                        if err := runtime.JSONMarshalWrite(&buf, {{if $hasBodyVar}}response.Body{{else}}{{$envelope}}{{end}}); err != nil {
+                            return err
+                        }
+                    {{end -}}
+                    w.Header().Set("Content-Type", {{if .HasFixedContentType }}{{.ContentType | toGoString}}{{else}}response.ContentType{{end}})
+                    {{template "strict.responseHeaders" (dict "Headers" $headers "Setter" "w.Header().Set") -}}
+                    w.WriteHeader({{if $fixedStatusCode}}{{$statusCode}}{{else}}response.StatusCode{{end}})
+                    if _, err := buf.WriteTo(w); err != nil {
+                        return {{template "strict.abortErr" "err"}}
+                    }
+                    return nil
+                {{else if .IsFormdata -}}
+                    {{/* As for JSON, marshal a $ref response's embedded envelope itself: MarshalForm would
+                    encode it as an untagged field of the wrapper, under an empty name. */ -}}
+                    form, err := runtime.MarshalForm({{if $hasBodyVar}}response.Body{{else if $isRef}}response.{{$ref | withoutPkgName}}{{.NameTagOrContentType}}Response{{else}}response{{end}}, nil)
+                    if err != nil {
+                        return err
+                    }
+                    w.Header().Set("Content-Type", {{if .HasFixedContentType }}{{.ContentType | toGoString}}{{else}}response.ContentType{{end}})
+                    {{template "strict.responseHeaders" (dict "Headers" $headers "Setter" "w.Header().Set") -}}
+                    w.WriteHeader({{if $fixedStatusCode}}{{$statusCode}}{{else}}response.StatusCode{{end}})
+                    if _, err := w.Write([]byte(form.Encode())); err != nil {
+                        return {{template "strict.abortErr" "err"}}
+                    }
+                    return nil
+                {{else -}}
+                    {{if and .IsMultipart (not .HasFixedContentType) -}}
+                    {{template "strict.multipartContentType" .}}
+                    {{end -}}
+                    w.Header().Set("Content-Type", {{if .IsMultipart}}{{if not .HasFixedContentType}}multipartContentType{{else if eq .ContentType "multipart/form-data"}}writer.FormDataContentType(){{else}}mime.FormatMediaType({{.ContentType | toGoString}}, map[string]string{"boundary": writer.Boundary()}){{end}}{{else if .HasFixedContentType }}{{.ContentType | toGoString}}{{else}}response.ContentType{{end}})
+                    {{template "strict.responseHeaders" (dict "Headers" $headers "Setter" "w.Header().Set") -}}
+                    w.WriteHeader({{if $fixedStatusCode}}{{$statusCode}}{{else}}response.StatusCode{{end}})
+
+                    {{if .IsText -}}
+                        if _, err := w.Write([]byte(fmt.Sprint({{if $hasBodyVar}}response.Body{{else}}response{{end}}))); err != nil {
+                            return {{template "strict.abortErr" "err"}}
+                        }
+                        return nil
+                    {{else -}}
+                        if err := {{if $hasBodyVar}}response.Body{{else}}response{{end}}(writer); err != nil {
+                            // The closing boundary is left out, so that the body doesn't look complete.
+                            return {{template "strict.abortErr" "err"}}
+                        }
+                        if err := writer.Close(); err != nil {
+                            return {{template "strict.abortErr" "err"}}
+                        }
+                        return nil
                     {{end}}{{/* if .IsText */ -}}
                 {{end}}{{/* if .IsJSON */ -}}
             }
+            {{end}}{{/* if not .IsSupported */ -}}
         {{end}}
 
         {{if eq 0 (len .Contents) -}}

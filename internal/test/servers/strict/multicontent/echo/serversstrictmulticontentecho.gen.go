@@ -10,6 +10,7 @@ import (
 	"encoding"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -530,8 +531,10 @@ func (response Test200JSONResponse) VisitTestResponse(w http.ResponseWriter) err
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type Test200ApplicationJSONProfileBarResponse Test
@@ -558,8 +561,10 @@ func (response Test200ApplicationJSONProfileBarResponse) VisitTestResponse(w htt
 	}
 	w.Header().Set("Content-Type", "application/json; profile=\"Bar\"")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type Test200ApplicationJSONProfileFooResponse Test
@@ -586,8 +591,10 @@ func (response Test200ApplicationJSONProfileFooResponse) VisitTestResponse(w htt
 	}
 	w.Header().Set("Content-Type", "application/json; profile=\"Foo\"")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type UploadRequestObject struct {
@@ -623,13 +630,49 @@ type StrictServerInterface interface {
 type StrictHandlerFunc = func(ctx echo.Context, request any) (any, error)
 type StrictMiddlewareFunc = func(f StrictHandlerFunc, operationID string) StrictHandlerFunc
 
+type StrictEchoServerOptions struct {
+	// ResponseAbortedHandlerFunc is called when a response fails after its
+	// status line and headers have been sent: Visit*Response returned an
+	// error that wraps http.ErrAbortHandler. That is a response body that
+	// could not be read or written to the end, usually because the client
+	// went away. It is too late to send an error response, so this must not
+	// write to the response. The default panics with http.ErrAbortHandler,
+	// which makes net/http abort the response, so that the client sees a
+	// truncated one instead of one that looks complete. Set it to log or
+	// count the error; a handler that returns instead of panicking ends the
+	// response as it stands.
+	ResponseAbortedHandlerFunc func(ctx echo.Context, err error)
+}
+
 func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareFunc) ServerInterface {
-	return &strictHandler{ssi: ssi, middlewares: middlewares}
+	return NewStrictHandlerWithOptions(ssi, middlewares, StrictEchoServerOptions{})
+}
+
+func NewStrictHandlerWithOptions(ssi StrictServerInterface, middlewares []StrictMiddlewareFunc, options StrictEchoServerOptions) ServerInterface {
+	if options.ResponseAbortedHandlerFunc == nil {
+		options.ResponseAbortedHandlerFunc = func(ctx echo.Context, err error) {
+			panic(http.ErrAbortHandler)
+		}
+	}
+	return &strictHandler{ssi: ssi, middlewares: middlewares, options: options}
 }
 
 type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
+	options     StrictEchoServerOptions
+}
+
+// visitError takes the result of a Visit*Response method. An error that wraps
+// http.ErrAbortHandler happened after the status line and headers were sent,
+// when Echo's error handler can no longer answer with it, so it is passed to
+// ResponseAbortedHandlerFunc. Any other is returned for Echo to handle.
+func (sh *strictHandler) visitError(ctx echo.Context, err error) error {
+	if errors.Is(err, http.ErrAbortHandler) {
+		sh.options.ResponseAbortedHandlerFunc(ctx, err)
+		return nil
+	}
+	return err
 }
 
 // Test operation middleware
@@ -648,7 +691,7 @@ func (sh *strictHandler) Test(ctx echo.Context) error {
 	if err != nil {
 		return err
 	} else if validResponse, ok := response.(TestResponseObject); ok {
-		return validResponse.VisitTestResponse(ctx.Response())
+		return sh.visitError(ctx, validResponse.VisitTestResponse(ctx.Response()))
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}
@@ -679,7 +722,7 @@ func (sh *strictHandler) Upload(ctx echo.Context) error {
 	if err != nil {
 		return err
 	} else if validResponse, ok := response.(UploadResponseObject); ok {
-		return validResponse.VisitUploadResponse(ctx.Response())
+		return sh.visitError(ctx, validResponse.VisitUploadResponse(ctx.Response()))
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}
