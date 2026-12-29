@@ -135,7 +135,8 @@ make lint
 
 - CI tests on Go 1.26 and 1.27, lints on Go 1.26, and checks generated files with the latest stable Go release. Generate with the latest stable release. If `make generate` changes only the embedded base64 spec in dozens of `*.gen.go` files, your Go version differs from the one CI uses. Do not commit that diff.
 - After you edit `README.md`, run `make readme-toc`. CI fails when the table of contents is out of date.
-- Open PRs from a branch other than `main`, as drafts until CI passes. Do not @-mention the maintainers.
+- Open PRs from a branch other than `main`. Do not @-mention the maintainers.
+- Open a regular PR when you think the change can be merged as it is, and run the commands above first so that it passes CI. Open a draft PR only when you want feedback or a design discussion before the change is finished, and say in its description what you are asking.
 
 ## What the pull request must say
 
