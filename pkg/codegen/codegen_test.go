@@ -1749,7 +1749,7 @@ paths:
 		want      int
 	}{
 		{"client hoists the root", true, true, 1},
-		{"models alone do not need the root", false, true, 0},
+		{"separate models file declares the root", false, true, 1},
 		{"inline by default", true, false, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1764,4 +1764,42 @@ paths:
 			assert.Equal(t, tc.want, strings.Count(code, "type ListJobs200XMLResponseBody "))
 		})
 	}
+}
+
+// A separate models pass must declare the type and its methods even though
+// only the client pass emits the field that refers to it.
+func TestClientResponseRootInSeparateFiles(t *testing.T) {
+	const spec = `
+openapi: 3.0.3
+info: {title: Job API, version: "1"}
+paths:
+  /jobs:
+    get:
+      operationId: listJobs
+      responses:
+        '425':
+          description: Job counts
+          content:
+            application/yaml:
+              schema:
+                type: object
+                properties:
+                  id: {type: string}
+                additionalProperties: {type: integer}
+`
+	generate := func(options GenerateOptions) string {
+		t.Helper()
+		swagger, err := openapi3.NewLoader().LoadFromData([]byte(spec))
+		require.NoError(t, err)
+		code, err := Generate(swagger, Configuration{PackageName: "api", Generate: options})
+		require.NoError(t, err)
+		return code
+	}
+
+	models := generate(GenerateOptions{Models: true})
+	client := generate(GenerateOptions{Client: true})
+	assert.Contains(t, client, "YAML425 *ListJobs425YAMLResponseBody")
+	assert.Contains(t, models, "type ListJobs425YAMLResponseBody struct")
+	assert.Contains(t, models, "ListJobs425YAMLResponseBody) Get(")
+	assert.NotContains(t, client, "type ListJobs425YAMLResponseBody ")
 }

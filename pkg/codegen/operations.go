@@ -1115,15 +1115,14 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 						if externalPkg := externalPackageFor(o.PathItemRef); externalPkg != "" {
 							responseSchema.RefType = fmt.Sprintf("%s.%s", externalPkg, responseBodyTypeName)
 						} else {
-							// operationTypeDefs keeps the server's declaration
-							// when it already exists under this name.
-							if globalState.options.Generate.Client {
-								responseSchema.AdditionalTypes = append(responseSchema.AdditionalTypes, TypeDefinition{
-									TypeName: responseBodyTypeName,
-									JsonName: responseBodyTypeName,
-									Schema:   responseSchema,
-								})
-							}
+							// Models and client may be generated in separate passes.
+							// Register the root even when this pass only emits models.
+							// operationTypeDefs skips names already declared by the server.
+							responseSchema.AdditionalTypes = append(responseSchema.AdditionalTypes, TypeDefinition{
+								TypeName: responseBodyTypeName,
+								JsonName: responseBodyTypeName,
+								Schema:   responseSchema,
+							})
 							responseSchema.RefType = responseBodyTypeName
 						}
 					}
