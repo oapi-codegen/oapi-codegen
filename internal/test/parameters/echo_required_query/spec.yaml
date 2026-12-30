@@ -1,0 +1,26 @@
+openapi: "3.0.0"
+info:
+  version: 1.0.0
+  title: Required query parameters on echo servers with redacted bind errors
+paths:
+  /items:
+    get:
+      operationId: listItems
+      parameters:
+        - {name: limit, in: query, required: true, schema: {type: integer}}
+        - {name: ids, in: query, required: true, schema: {type: array, items: {type: integer}}}
+      responses:
+        '200':
+          description: ok
+  # Path parameters named after packages the redacted error paths use.
+  /shadow/{errors}/{strings}/{pErrors}:
+    get:
+      operationId: shadowImports
+      parameters:
+        - {name: errors, in: path, required: true, schema: {type: string}}
+        - {name: strings, in: path, required: true, schema: {type: string}}
+        - {name: pErrors, in: path, required: true, schema: {type: string}}
+        - {name: limit, in: query, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: ok
