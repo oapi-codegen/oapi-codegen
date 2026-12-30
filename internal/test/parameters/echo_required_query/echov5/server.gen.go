@@ -19,11 +19,19 @@ type ListItemsParams struct {
 	Ids   []int `form:"ids" json:"ids"`
 }
 
+// ShadowImportsParams defines parameters for ShadowImports.
+type ShadowImportsParams struct {
+	Limit int `form:"limit" json:"limit"`
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
 	// (GET /items)
 	ListItems(ctx *echo.Context, params ListItemsParams) error
+
+	// (GET /shadow/{errors}/{strings})
+	ShadowImports(ctx *echo.Context, pErrors string, pStrings string, params ShadowImportsParams) error
 }
 
 // ServerInterfaceWrapper converts echo contexts to parameters.
@@ -61,6 +69,43 @@ func (w *ServerInterfaceWrapper) ListItems(ctx *echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.ListItems(ctx, params)
+	return err
+}
+
+// ShadowImports converts echo context to params.
+func (w *ServerInterfaceWrapper) ShadowImports(ctx *echo.Context) error {
+	var err error
+	// ------------- Path parameter "errors" -------------
+	var pErrors string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "errors", ctx.Param("errors"), &pErrors, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter errors: '%s'", ctx.Param("errors"))).Wrap(err)
+	}
+
+	// ------------- Path parameter "strings" -------------
+	var pStrings string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "strings", ctx.Param("strings"), &pStrings, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter strings: '%s'", ctx.Param("strings"))).Wrap(err)
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ShadowImportsParams
+	// ------------- Required query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "limit", ctx.QueryParams(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			return echo.NewHTTPError(http.StatusBadRequest, "Query argument limit is required, but not found").Wrap(err)
+		}
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter limit: '%s'", strings.Join(ctx.QueryParams()["limit"], ","))).Wrap(err)
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ShadowImports(ctx, pErrors, pStrings, params)
 	return err
 }
 
@@ -112,5 +157,6 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	}
 
 	router.GET(options.BaseURL+"/items", wrapper.ListItems, options.OperationMiddlewares["listItems"]...)
+	router.GET(options.BaseURL+"/shadow/:errors/:strings", wrapper.ShadowImports, options.OperationMiddlewares["shadowImports"]...)
 
 }

@@ -12,3 +12,14 @@ paths:
       responses:
         '200':
           description: ok
+  # Path parameters named after packages the redacted error paths use.
+  /shadow/{errors}/{strings}:
+    get:
+      operationId: shadowImports
+      parameters:
+        - {name: errors, in: path, required: true, schema: {type: string}}
+        - {name: strings, in: path, required: true, schema: {type: string}}
+        - {name: limit, in: query, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: ok
