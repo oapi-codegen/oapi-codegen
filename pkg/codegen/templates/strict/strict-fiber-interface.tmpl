@@ -99,12 +99,13 @@
                     {{/* See strict-interface.tmpl: encode a $ref response's embedded envelope, not the wrapper. */ -}}
                     {{$envelope := "response" -}}
                     {{if $isRef}}{{$envelope = printf "response.%s%sResponse" ($ref | withoutPkgName) .NameTagOrContentType}}{{end -}}
+                    {{$value := printf "&%s" $envelope -}}
+                    {{if $hasBodyVar}}{{$value = "&response.Body"}}{{end -}}
                     {{if and (not $hasBodyVar) (.ConvertsJSONEnvelope $isRef $isExternalRef) -}}
                         {{template "strict.jsonBody" (dict "Expr" $envelope "TypeDecl" .Schema.TypeDecl)}}
-                        return ctx.JSON(body)
-                    {{else -}}
-                        return ctx.JSON(&{{if $hasBodyVar}}response.Body{{else}}{{$envelope}}{{end}})
+                        {{$value = "body" -}}
                     {{end -}}
+                    {{template "strict.frameworkJSON" (dict "Content" . "Value" $value "Setter" "ctx.Response().Header.Set" "Before" "")}}
                 {{else if .IsText -}}
                     _, err := ctx.WriteString(fmt.Sprint({{if $hasBodyVar}}response.Body{{else}}response{{end}}))
                     return err

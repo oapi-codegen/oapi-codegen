@@ -39,3 +39,15 @@ paths:
       responses:
         204:
           description: Stored
+  # From issue-2764: a response declared with a media type range takes its
+  # Content-Type from the handler, and the server must send that one.
+  /document:
+    get:
+      operationId: getDocument
+      responses:
+        default:
+          description: A document in a JSON media type that the handler chooses
+          content:
+            application/*+json:
+              schema:
+                $ref: "#/components/schemas/Test"

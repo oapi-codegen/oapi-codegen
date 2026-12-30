@@ -92,9 +92,12 @@ func TestClientReadsJSONResponse(t *testing.T) {
 			read:  read(client.ParseGetRefDayResponse, client.GetRefDayResponse.GetJSON200),
 			want:  &day,
 		},
-		// The application/problem+json response of /problem is only read back
-		// in the std-http test: ctx.JSON sends every JSON media type as
-		// application/json, so the client can't tell which one it received.
+		{
+			name:  "second JSON media type",
+			visit: GetProblem200ApplicationProblemPlusJSONResponse(day).VisitGetProblemResponse,
+			read:  read(client.ParseGetProblemResponse, client.GetProblemResponse.GetApplicationproblemJSON200),
+			want:  &day,
+		},
 		{
 			name:  "response with headers",
 			visit: GetHeadersTime200JSONResponse{Body: ts}.VisitGetHeadersTimeResponse,

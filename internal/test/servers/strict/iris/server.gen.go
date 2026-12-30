@@ -1153,7 +1153,13 @@ func (response UnionExample200ApplicationAlternativePlusJSONResponse) VisitUnion
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/alternative+json")
 	ctx.StatusCode(200)
 
-	return ctx.JSON(&response.Body)
+	ctx.Record()
+	if err := ctx.JSON(&response.Body); err != nil {
+		return err
+	}
+	// ctx.JSON has set Content-Type to application/json.
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/alternative+json")
+	return nil
 }
 
 type UnionExample200JSONResponse struct {

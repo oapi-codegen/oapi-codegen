@@ -1370,7 +1370,12 @@ func (response UnionExample200ApplicationAlternativePlusJSONResponse) VisitUnion
 	ctx.Response().Header.Set("Content-Type", "application/alternative+json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response.Body)
+	if err := ctx.JSON(&response.Body); err != nil {
+		return err
+	}
+	// ctx.JSON has set Content-Type to application/json.
+	ctx.Response().Header.Set("Content-Type", "application/alternative+json")
+	return nil
 }
 
 type UnionExample200JSONResponse struct {

@@ -182,7 +182,13 @@ func (response PostThing200JSONResponse) VisitPostThingResponse(ctx iris.Context
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	ctx.Record()
+	if err := ctx.JSON(body); err != nil {
+		return err
+	}
+	// ctx.JSON has set Content-Type to application/json.
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/x-thing")
+	return nil
 }
 
 type PutWidgetRequestObject struct {
@@ -237,7 +243,13 @@ func (response PutWidget200WidgetResponse) VisitPutWidgetResponse(ctx iris.Conte
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	ctx.Record()
+	if err := ctx.JSON(body); err != nil {
+		return err
+	}
+	// ctx.JSON has set Content-Type to application/json.
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/x-widget")
+	return nil
 }
 
 // StrictServerInterface represents all server handlers.
