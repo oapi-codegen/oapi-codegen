@@ -177,6 +177,11 @@
           "type": "boolean",
           "description": "Whether to skip generation of the Valid() method on enum types"
         },
+        "enum-values-function": {
+          "type": "boolean",
+          "description": "Whether to generate a Values() method on each enum type returning a new slice of all defined enum constants in deterministic (sorted constant name) order",
+          "default": false
+        },
         "skip-enum-via-oneof": {
           "type": "boolean",
           "description": "Disables detection of the OpenAPI 3.1 enum-via-oneOf idiom: a schema with `type: string|integer` and `oneOf:` members that each carry `const` + `title` will normally be emitted as a Go enum with named constants. Set this to true to fall through to the standard union generator instead."

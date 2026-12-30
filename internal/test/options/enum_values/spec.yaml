@@ -1,0 +1,61 @@
+# From issue-1721: generate a slice of valid values for an enum.
+openapi: "3.0.3"
+info:
+  title: Enum Values Fixture
+  version: "1.0.0"
+servers:
+  - url: https://{env}.example.com
+    x-go-name: Api
+    variables:
+      env:
+        default: prod
+        enum:
+          - dev
+          - staging
+          - prod
+components:
+  schemas:
+    Status:
+      type: string
+      enum:
+        - pending
+        - active
+        - closed
+    StatusValues:
+      type: array
+      items:
+        $ref: '#/components/schemas/Status'
+    Priority:
+      type: integer
+      enum:
+        - 1
+        - 2
+        - 3
+    ColorA:
+      type: string
+      enum:
+        - red
+        - green
+    ColorB:
+      type: string
+      enum:
+        - red
+        - blue
+    FieldKind:
+      type: string
+      enum:
+        - keys
+        - values
+    MapPart:
+      type: string
+      enum:
+        - keys
+        - entries
+    Item:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - book
+            - movie

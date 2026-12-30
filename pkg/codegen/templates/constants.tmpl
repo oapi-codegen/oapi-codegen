@@ -26,5 +26,13 @@ func (e {{$Enum.TypeName}}) Valid() bool {
         return false
     }
 }
+{{end -}}
+{{if $.EnumValuesFunction}}
+// Values returns a new slice containing all defined values of the {{$Enum.TypeName}} enum.
+func ({{$Enum.TypeName}}) Values() []{{$Enum.TypeName}} {
+    return []{{$Enum.TypeName}}{
+{{range $name, $value := $Enum.GetValues}}        {{$name}},
+{{end}}    }
+}
 {{end}}
 {{end}}

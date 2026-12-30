@@ -1910,8 +1910,9 @@ func GenerateEnums(t *template.Template, types []TypeDefinition) (string, error)
 	}
 
 	return GenerateTemplates([]string{"constants.tmpl"}, t, Constants{
-		EnumDefinitions:  enums,
-		SkipEnumValidate: globalState.options.OutputOptions.SkipEnumValidate,
+		EnumDefinitions:    enums,
+		SkipEnumValidate:   globalState.options.OutputOptions.SkipEnumValidate,
+		EnumValuesFunction: globalState.options.OutputOptions.EnumValuesFunction,
 	})
 }
 

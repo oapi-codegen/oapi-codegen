@@ -480,6 +480,9 @@ type Constants struct {
 	// SkipEnumValidate suppresses generation of the `Valid()` method on
 	// enum types. Mirrors OutputOptions.SkipEnumValidate.
 	SkipEnumValidate bool
+	// EnumValuesFunction enables generation of the `Values()` method on
+	// enum types. Mirrors OutputOptions.EnumValuesFunction.
+	EnumValuesFunction bool
 }
 
 // TypeDefinition describes a Go type definition in generated code.
