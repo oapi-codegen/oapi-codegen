@@ -162,8 +162,10 @@ func (response GetGetMultibody200ApplicationLdPlusJSONProfilehttpswwwW3Orgnsacti
 	}
 	w.Header().Set("Content-Type", "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type GetGetMultibody200ApplicationLdPlusJSONProfilehttpswwwW3Orgnsactivitystreams2Response string
@@ -176,8 +178,10 @@ func (response GetGetMultibody200ApplicationLdPlusJSONProfilehttpswwwW3Orgnsacti
 	}
 	w.Header().Set("Content-Type", "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams2\"")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type GetObjectRequestObject struct {
@@ -197,8 +201,10 @@ func (response GetObject200ApplicationLdPlusJSONProfilehttpswwwW3Orgnsactivityst
 	}
 	w.Header().Set("Content-Type", "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type PostPostMultibodyRequestObject struct {
@@ -240,13 +246,49 @@ type StrictServerInterface interface {
 type StrictHandlerFunc = func(ctx echo.Context, request any) (any, error)
 type StrictMiddlewareFunc = func(f StrictHandlerFunc, operationID string) StrictHandlerFunc
 
+type StrictEchoServerOptions struct {
+	// ResponseAbortedHandlerFunc is called when a response fails after its
+	// status line and headers have been sent: Visit*Response returned an
+	// error that wraps http.ErrAbortHandler. That is a response body that
+	// could not be read or written to the end, usually because the client
+	// went away. It is too late to send an error response, so this must not
+	// write to the response. The default panics with http.ErrAbortHandler,
+	// which makes net/http abort the response, so that the client sees a
+	// truncated one instead of one that looks complete. Set it to log or
+	// count the error; a handler that returns instead of panicking ends the
+	// response as it stands.
+	ResponseAbortedHandlerFunc func(ctx echo.Context, err error)
+}
+
 func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareFunc) ServerInterface {
-	return &strictHandler{ssi: ssi, middlewares: middlewares}
+	return NewStrictHandlerWithOptions(ssi, middlewares, StrictEchoServerOptions{})
+}
+
+func NewStrictHandlerWithOptions(ssi StrictServerInterface, middlewares []StrictMiddlewareFunc, options StrictEchoServerOptions) ServerInterface {
+	if options.ResponseAbortedHandlerFunc == nil {
+		options.ResponseAbortedHandlerFunc = func(ctx echo.Context, err error) {
+			panic(http.ErrAbortHandler)
+		}
+	}
+	return &strictHandler{ssi: ssi, middlewares: middlewares, options: options}
 }
 
 type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
+	options     StrictEchoServerOptions
+}
+
+// visitError takes the result of a Visit*Response method. An error that wraps
+// http.ErrAbortHandler happened after the status line and headers were sent,
+// when Echo's error handler can no longer answer with it, so it is passed to
+// ResponseAbortedHandlerFunc. Any other is returned for Echo to handle.
+func (sh *strictHandler) visitError(ctx echo.Context, err error) error {
+	if errors.Is(err, http.ErrAbortHandler) {
+		sh.options.ResponseAbortedHandlerFunc(ctx, err)
+		return nil
+	}
+	return err
 }
 
 // GetGetMultibody operation middleware
@@ -265,7 +307,7 @@ func (sh *strictHandler) GetGetMultibody(ctx echo.Context) error {
 	if err != nil {
 		return err
 	} else if validResponse, ok := response.(GetGetMultibodyResponseObject); ok {
-		return validResponse.VisitGetGetMultibodyResponse(ctx.Response())
+		return sh.visitError(ctx, validResponse.VisitGetGetMultibodyResponse(ctx.Response()))
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}
@@ -288,7 +330,7 @@ func (sh *strictHandler) GetObject(ctx echo.Context) error {
 	if err != nil {
 		return err
 	} else if validResponse, ok := response.(GetObjectResponseObject); ok {
-		return validResponse.VisitGetObjectResponse(ctx.Response())
+		return sh.visitError(ctx, validResponse.VisitGetObjectResponse(ctx.Response()))
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}
@@ -378,7 +420,7 @@ func (sh *strictHandler) PostPostMultibody(ctx echo.Context) error {
 	if err != nil {
 		return err
 	} else if validResponse, ok := response.(PostPostMultibodyResponseObject); ok {
-		return validResponse.VisitPostPostMultibodyResponse(ctx.Response())
+		return sh.visitError(ctx, validResponse.VisitPostPostMultibodyResponse(ctx.Response()))
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}
@@ -433,7 +475,7 @@ func (sh *strictHandler) PostPostObject(ctx echo.Context) error {
 	if err != nil {
 		return err
 	} else if validResponse, ok := response.(PostPostObjectResponseObject); ok {
-		return validResponse.VisitPostPostObjectResponse(ctx.Response())
+		return sh.visitError(ctx, validResponse.VisitPostPostObjectResponse(ctx.Response()))
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}

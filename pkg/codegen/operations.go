@@ -368,7 +368,14 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 		// all the same, for those who generate only the models.
 		keepString := isPassThroughParameter(param) && !globalState.options.Compatibility.OldParamTypeMapping
 		if IsGoTypeReference(paramOrRef.Ref) && !keepString {
-			goType, err := RefPathToGoType(paramOrRef.Ref)
+			// A parameter of this spec's components is named as the model
+			// pass declared it, which is not always the name in the `$ref`:
+			// an entry that is itself a `$ref` to another entry is declared
+			// as that entry (issue #2772).
+			goType, err := componentParameterRefTypeName(paramOrRef)
+			if err == nil && goType == "" {
+				goType, err = RefPathToGoType(paramOrRef.Ref)
+			}
 			if err != nil {
 				return nil, fmt.Errorf("error dereferencing (%s) for param (%s): %s",
 					paramOrRef.Ref, param.Name, err)
@@ -1086,10 +1093,7 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 					// Use the same body-type name as the server-side
 					// GenerateResponseDefinitions ("Body" suffixed so it
 					// doesn't collide with the strict envelope's struct
-					// wrapper) as the schema-path root. The canonical
-					// declaration happens server-side; here we just point
-					// RefType at the same name so the JSON<status> field
-					// renders as a pointer to it.
+					// wrapper) as the schema-path root.
 					responseBodyTypeName := o.OperationId + responseName + tag + "ResponseBody"
 					schemaPath := []string{responseBodyTypeName}
 					responseSchema, err := GenerateGoSchema(contentType.Schema, schemaPath)
@@ -1109,6 +1113,18 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 						if externalPkg := externalPackageFor(o.PathItemRef); externalPkg != "" {
 							responseSchema.RefType = fmt.Sprintf("%s.%s", externalPkg, responseBodyTypeName)
 						} else {
+							// The server side declares the root of a JSON
+							// response under this same name. For XML, YAML
+							// and HAL+JSON its name is another one, or it
+							// declares nothing, so the root is handed on
+							// with the types nested in it, and
+							// operationTypeDefs declares whichever of them
+							// the operation doesn't have yet (issue #2774).
+							responseSchema.AdditionalTypes = append(responseSchema.AdditionalTypes, TypeDefinition{
+								TypeName: responseBodyTypeName,
+								JsonName: responseBodyTypeName,
+								Schema:   responseSchema,
+							})
 							responseSchema.RefType = responseBodyTypeName
 						}
 					}
@@ -1167,18 +1183,28 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 							refType += responseMediaTypeSuffix(responseRef.Value.Content, contentTypeName)
 							td.Schema.RefType = fmt.Sprintf("%s.%s", externalPkg, refType)
 						} else {
-							refType, err := RefPathToGoType(responseRef.Ref)
-							if err != nil {
-								return nil, fmt.Errorf("error dereferencing response Ref: %w", err)
-							}
-							if suffix := responseMediaTypeSuffix(responseRef.Value.Content, contentTypeName); suffix != "" {
-								if resolved := resolvedNameForRefPath(responseRef.Ref, contentTypeName); resolved != "" {
-									refType = resolved + suffix
-								} else {
-									refType += suffix
+							// Resolve a local components/responses entry through
+							// `$ref` aliases the same way the model pass named
+							// the declared type; otherwise an alias points at a
+							// type nothing declares.
+							if componentTypeName, err := componentResponseRefTypeName(responseRef.Ref, contentTypeName); err != nil {
+								return nil, err
+							} else if componentTypeName != "" {
+								td.Schema.RefType = componentTypeName
+							} else {
+								refType, err := RefPathToGoType(responseRef.Ref)
+								if err != nil {
+									return nil, fmt.Errorf("error dereferencing response Ref: %w", err)
 								}
+								if suffix := responseMediaTypeSuffix(responseRef.Value.Content, contentTypeName); suffix != "" {
+									if resolved := resolvedNameForRefPath(responseRef.Ref, contentTypeName); resolved != "" {
+										refType = resolved + suffix
+									} else {
+										refType += suffix
+									}
+								}
+								td.Schema.RefType = refType
 							}
-							td.Schema.RefType = refType
 						}
 					}
 					tds = append(tds, td)
@@ -2070,7 +2096,11 @@ func OperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, error) {
 			}
 
 			// Generate all the type definitions needed for this operation
-			opDef.TypeDefinitions = append(opDef.TypeDefinitions, GenerateTypeDefsForOperation(opDef)...)
+			opTypeDefs, err := operationTypeDefs(&opDef)
+			if err != nil {
+				return nil, fmt.Errorf("error generating type definitions for %s: %w", opDef.OperationId, err)
+			}
+			opDef.TypeDefinitions = append(opDef.TypeDefinitions, opTypeDefs...)
 
 			// Declare the shared (path-item-level) parameter helper types once,
 			// on the first operation of the path item (issue #2090).
@@ -2190,7 +2220,11 @@ func WebhookOperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, er
 				opDef.BodyRequired = op.RequestBody.Value.Required
 			}
 
-			opDef.TypeDefinitions = append(opDef.TypeDefinitions, GenerateTypeDefsForOperation(opDef)...)
+			opTypeDefs, err := operationTypeDefs(&opDef)
+			if err != nil {
+				return nil, fmt.Errorf("error generating type definitions for %s: %w", opDef.OperationId, err)
+			}
+			opDef.TypeDefinitions = append(opDef.TypeDefinitions, opTypeDefs...)
 			if !sharedTypeDefsEmitted {
 				opDef.TypeDefinitions = append(opDef.TypeDefinitions, sharedParamTypeDefs...)
 				sharedTypeDefsEmitted = true
@@ -2341,7 +2375,11 @@ func CallbackOperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, e
 							opDef.BodyRequired = op.RequestBody.Value.Required
 						}
 
-						opDef.TypeDefinitions = append(opDef.TypeDefinitions, GenerateTypeDefsForOperation(opDef)...)
+						opTypeDefs, err := operationTypeDefs(&opDef)
+						if err != nil {
+							return nil, fmt.Errorf("error generating type definitions for %s: %w", opDef.OperationId, err)
+						}
+						opDef.TypeDefinitions = append(opDef.TypeDefinitions, opTypeDefs...)
 						if !sharedTypeDefsEmitted {
 							opDef.TypeDefinitions = append(opDef.TypeDefinitions, sharedParamTypeDefs...)
 							sharedTypeDefsEmitted = true
@@ -2802,27 +2840,40 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 			rd.Description = *response.Description
 		}
 		if IsGoTypeReference(responseOrRef.Ref) {
+			// The strict-server templates embed the reusable envelope of a
+			// $ref'd response as <Ref><Tag>Response. strict-responses.tmpl
+			// declares that envelope under the component's own name, in whichever
+			// package generates the document the component is in. So a ref which
+			// is relative to the operation's own document is named after its
+			// component, and not by RefPathToGoType: that returns the name of the
+			// response's model type, which follows x-go-name and the collision
+			// resolver of the root spec, and is a name no envelope is declared
+			// under (issues #2746 and #2747).
+			refParts := strings.Split(responseOrRef.Ref, "/")
+			componentName := SchemaNameToTypeName(refParts[len(refParts)-1])
+
 			var refType string
-			if externalPkg != "" && strings.HasPrefix(responseOrRef.Ref, "#") {
-				// The operation came from an externally-ref'd path item and this
-				// response ref is relative to that external file, so the
-				// referenced response actually lives in the imported package
-				// (issue #2308). Resolve the name in the context of the external
-				// document: derive it straight from the ref's component name
-				// rather than via RefPathToGoType, which resolves "#" refs
-				// against the *root* spec and would apply the root spec's
-				// collision resolution / x-go-name -- a name the imported
-				// package never generated. Refs that already target another file
-				// (handled below) are qualified by RefPathToGoType itself.
-				refParts := strings.Split(responseOrRef.Ref, "/")
-				refType = fmt.Sprintf("%s.%s", externalPkg, SchemaNameToTypeName(refParts[len(refParts)-1]))
-			} else {
-				// Convert the reference path to Go type
+			switch {
+			case !strings.HasPrefix(responseOrRef.Ref, "#"):
+				// The ref names another file, and RefPathToGoType qualifies the
+				// name with that file's package.
 				var err error
 				refType, err = RefPathToGoType(responseOrRef.Ref)
 				if err != nil {
 					return nil, fmt.Errorf("error turning reference (%s) into a Go type: %w", responseOrRef.Ref, err)
 				}
+			case externalPkg != "":
+				// The operation came from an externally-ref'd path item, so its
+				// own document is the external file, and the response lives in
+				// the imported package (issue #2308).
+				refType = fmt.Sprintf("%s.%s", externalPkg, componentName)
+			default:
+				// Only a whole component has an envelope. RefPathToGoType is
+				// called for its check of that, not for the name it returns.
+				if _, err := RefPathToGoType(responseOrRef.Ref); err != nil {
+					return nil, fmt.Errorf("error turning reference (%s) into a Go type: %w", responseOrRef.Ref, err)
+				}
+				refType = componentName
 			}
 			// Check if this ref is already used by another response definition. If not use the ref
 			// If we let multiple response definitions alias to same response it will break the type switch
@@ -2875,6 +2926,40 @@ func GenerateTypeDefsForOperation(op OperationDefinition) []TypeDefinition {
 		}
 	}
 	return typeDefs
+}
+
+// operationTypeDefs returns the types to declare for op: those which
+// GenerateTypeDefsForOperation finds, and the types nested in the schema of a
+// response which the client decodes into its own type, such as an inline enum
+// in an XML, YAML or HAL+JSON response. No server names those the way the
+// client does, yet their enum constants and methods are generated, so they have
+// to be declared as well (issue #2750). A type which is declared already under
+// the same name is not repeated.
+func operationTypeDefs(op *OperationDefinition) ([]TypeDefinition, error) {
+	typeDefs := GenerateTypeDefsForOperation(*op)
+
+	declared := make(map[string]bool, len(op.TypeDefinitions)+len(typeDefs))
+	for _, td := range op.TypeDefinitions {
+		declared[td.TypeName] = true
+	}
+	for _, td := range typeDefs {
+		declared[td.TypeName] = true
+	}
+
+	responseTypes, err := op.GetResponseTypeDefinitions()
+	if err != nil {
+		return nil, err
+	}
+	for _, rd := range responseTypes {
+		for _, td := range withModelComments(rd.AdditionalTypeDefinitions) {
+			if declared[td.TypeName] {
+				continue
+			}
+			declared[td.TypeName] = true
+			typeDefs = append(typeDefs, td)
+		}
+	}
+	return typeDefs, nil
 }
 
 // withModelComments returns copies of typeDefs in which every type without a

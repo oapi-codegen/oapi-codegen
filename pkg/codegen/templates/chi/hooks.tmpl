@@ -8,6 +8,18 @@ the skeletons' {{block}} defaults.
 {{/* --- server-middleware.tmpl --- */}}
 {{define "middleware.pathParamValue"}}chi.URLParam(r, "{{.ParamName}}"){{end}}
 {{define "middleware.valueIsUnescaped"}}r.URL.RawPath == ""{{end}}
+{{define "middleware.pathParamHelpers"}}{{template "middleware.unescapePathParam" .}}{{end}}
+{{define "middleware.contentPathValue"}}{{.GoVariableName}}Value{{end}}
+{{define "middleware.contentPathParam"}}
+  {
+    {{template "middleware.contentPathValue" .}}, err := siw.unescapePathParam(r, {{template "middleware.pathParamValue" .}})
+    if err != nil {
+      siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "{{.ParamName}}", Err: err})
+      return
+    }
+    {{template "middleware.bindContentPathParam" . -}}
+  }
+{{end}}
 
 {{/* --- server-handler.tmpl --- */}}
 {{/* The {{""}} action makes this override non-empty: text/template ignores a

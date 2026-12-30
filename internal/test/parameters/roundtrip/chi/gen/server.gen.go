@@ -299,6 +299,13 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
+func (*ServerInterfaceWrapper) unescapePathParam(r *http.Request, value string) (string, error) {
+	if r.URL.RawPath != "" {
+		return url.PathUnescape(value)
+	}
+	return value, nil
+}
+
 // GetContentObject operation middleware
 func (siw *ServerInterfaceWrapper) GetContentObject(w http.ResponseWriter, r *http.Request) {
 
@@ -308,10 +315,18 @@ func (siw *ServerInterfaceWrapper) GetContentObject(w http.ResponseWriter, r *ht
 	// ------------- Path parameter "param" -------------
 	var param ComplexObject
 
-	err = runtime.JSONUnmarshal([]byte(chi.URLParam(r, "param")), &param)
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &UnmarshalingParamError{ParamName: "param", Err: err})
-		return
+	{
+		paramValue, err := siw.unescapePathParam(r, chi.URLParam(r, "param"))
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "param", Err: err})
+			return
+		}
+
+		err = runtime.JSONUnmarshal([]byte(paramValue), &param)
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &UnmarshalingParamError{ParamName: "param", Err: err})
+			return
+		}
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1017,7 +1032,15 @@ func (siw *ServerInterfaceWrapper) GetPassThrough(w http.ResponseWriter, r *http
 	// ------------- Path parameter "param" -------------
 	var param string
 
-	param = chi.URLParam(r, "param")
+	{
+		paramValue, err := siw.unescapePathParam(r, chi.URLParam(r, "param"))
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "param", Err: err})
+			return
+		}
+
+		param = paramValue
+	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPassThrough(w, r, param)
@@ -1376,7 +1399,15 @@ func (siw *ServerInterfaceWrapper) GetRefPassThroughPath(w http.ResponseWriter, 
 	// ------------- Path parameter "param" -------------
 	var param string
 
-	param = chi.URLParam(r, "param")
+	{
+		paramValue, err := siw.unescapePathParam(r, chi.URLParam(r, "param"))
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "param", Err: err})
+			return
+		}
+
+		param = paramValue
+	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetRefPassThroughPath(w, r, param)
@@ -1580,7 +1611,15 @@ func (siw *ServerInterfaceWrapper) GetStartingWithNumber(w http.ResponseWriter, 
 	// ------------- Path parameter "1param" -------------
 	var n1param string
 
-	n1param = chi.URLParam(r, "1param")
+	{
+		n1paramValue, err := siw.unescapePathParam(r, chi.URLParam(r, "1param"))
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "1param", Err: err})
+			return
+		}
+
+		n1param = n1paramValue
+	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetStartingWithNumber(w, r, n1param)
@@ -1700,10 +1739,18 @@ func (siw *ServerInterfaceWrapper) GetVendorJsonPath(w http.ResponseWriter, r *h
 	// ------------- Path parameter "param" -------------
 	var param ComplexObject
 
-	err = runtime.JSONUnmarshal([]byte(chi.URLParam(r, "param")), &param)
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &UnmarshalingParamError{ParamName: "param", Err: err})
-		return
+	{
+		paramValue, err := siw.unescapePathParam(r, chi.URLParam(r, "param"))
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "param", Err: err})
+			return
+		}
+
+		err = runtime.JSONUnmarshal([]byte(paramValue), &param)
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &UnmarshalingParamError{ParamName: "param", Err: err})
+			return
+		}
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

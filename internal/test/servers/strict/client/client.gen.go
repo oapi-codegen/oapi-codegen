@@ -3257,6 +3257,8 @@ func ParseReusableResponsesResponse(rsp *http.Response) (*ReusableResponsesRespo
 			headers.Header2 = value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		break // No declared headers
 	}
 
 	return response, nil
@@ -3452,6 +3454,8 @@ func ParseHeadersExampleResponse(rsp *http.Response) (*HeadersExampleResponse, e
 			headers.OptionalHeader = &value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		break // No declared headers
 	}
 
 	return response, nil
@@ -3508,6 +3512,8 @@ func ParseUnionExampleResponse(rsp *http.Response) (*UnionExampleResponse, error
 			headers.Header2 = value
 		}
 		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		break // No declared headers
 	}
 
 	return response, nil

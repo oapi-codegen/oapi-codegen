@@ -2210,3 +2210,122 @@ func TestRequestBodyDefinition_DecodedByFiberBinder(t *testing.T) {
 		})
 	}
 }
+
+// TestMergeEquivalentOperationTypes: a type which a component, or an operation
+// before it, declares under the same name from an equivalent schema is dropped
+// from the operation. One with another schema stays, for the name check to
+// report.
+func TestMergeEquivalentOperationTypes(t *testing.T) {
+	named := func(name, schemaType string) TypeDefinition {
+		return TypeDefinition{
+			TypeName: name,
+			Schema:   Schema{OAPISchema: &openapi3.Schema{Type: &openapi3.Types{schemaType}}},
+		}
+	}
+	names := func(typeDefs []TypeDefinition) []string {
+		out := make([]string, len(typeDefs))
+		for i, td := range typeDefs {
+			out[i] = td.TypeName + ":" + td.Schema.OAPISchema.Type.Slice()[0]
+		}
+		return out
+	}
+
+	components := []TypeDefinition{named("Shared", "string")}
+	first := []TypeDefinition{named("Shared", "string"), named("PerOperation", "integer"), named("First", "string")}
+	second := []TypeDefinition{named("PerOperation", "integer"), named("Shared", "integer"), named("Second", "string")}
+	ops := []OperationDefinition{
+		{OperationId: "First", TypeDefinitions: first},
+		{OperationId: "Second", TypeDefinitions: second},
+	}
+
+	mergeEquivalentOperationTypes(components, ops)
+
+	assert.Equal(t, []string{"PerOperation:integer", "First:string"}, names(ops[0].TypeDefinitions),
+		"the component's type is dropped from the first operation")
+	assert.Equal(t, []string{"Shared:integer", "Second:string"}, names(ops[1].TypeDefinitions),
+		"the first operation's type is dropped from the second, and a type with another schema stays")
+
+	assert.Len(t, first, 3, "the slices the operations were built with are left alone")
+	assert.Equal(t, "Shared", first[0].TypeName)
+	assert.Equal(t, "PerOperation", second[0].TypeName)
+}
+
+// TestTypeNameWithDifferentSchemas: one x-go-type-name on two schemas which
+// differ is still a generation error, whichever two places they are in.
+func TestTypeNameWithDifferentSchemas(t *testing.T) {
+	t.Run("a component and an operation", func(t *testing.T) {
+		const spec = `openapi: 3.0.3
+info: {title: repro, version: "1.0.0"}
+paths:
+  /things:
+    get:
+      operationId: listThings
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    enum: [other, values]
+                    x-go-type-name: ErrorCode
+        '400':
+          $ref: '#/components/responses/BadRequest'
+components:
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              code:
+                type: string
+                enum: [invalid_id, missing_id]
+                x-go-type-name: ErrorCode
+`
+		_, err := generateSpecErr(spec)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "duplicate typename 'ErrorCode'")
+		assert.Contains(t, err.Error(), "operation ListThings")
+	})
+
+	t.Run("a shared form response and a model", func(t *testing.T) {
+		const spec = `openapi: 3.0.3
+info: {title: repro, version: "1.0.0"}
+paths:
+  /things:
+    get:
+      operationId: listThings
+      responses:
+        '204': {description: ok}
+components:
+  schemas:
+    ErrorCode:
+      type: integer
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/x-www-form-urlencoded:
+          schema:
+            type: object
+            properties:
+              code:
+                type: string
+                enum: [invalid_id, missing_id]
+                x-go-type-name: ErrorCode
+`
+		_, err := generateSpecErr(spec, func(c *Configuration) {
+			c.Generate.StdHTTPServer = true
+			c.Generate.Strict = true
+		})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "duplicate typename 'ErrorCode'")
+		assert.Contains(t, err.Error(), "components/responses")
+	})
+}

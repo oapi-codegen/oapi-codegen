@@ -84,7 +84,7 @@ Echo and Fiber v3 can be given a binder for the media type: see the [Echo](echo-
 
 ## Media types which are not JSON
 
-Listing any other media type under a short name, such as `CSV: ['^text/csv$']`, generates models and named request bodies for it. It is still passed along as it is: servers receive and return an `io.Reader`, and client responses expose only the raw body.
+Listing any other media type under a short name, such as `CSV: ['^text/csv$']`, generates models and named request bodies for it. It is still passed along as it is: servers receive and return an `io.Reader`, and client responses expose only the raw body. A strict server can also return a function that writes the body: see [Streamed responses and errors in a strict server](strict-server-responses.md).
 
 Renaming a built-in short name keeps how its media type is handled. To rename `Formdata` to `Form`, add the new name and empty the old one:
 

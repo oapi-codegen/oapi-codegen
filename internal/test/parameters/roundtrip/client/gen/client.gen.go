@@ -821,7 +821,7 @@ func NewGetContentObjectRequest(server string, param ComplexObject) (*http.Reque
 	if err != nil {
 		return nil, err
 	}
-	pathParam0 = string(pathParamBuf0)
+	pathParam0 = runtime.EscapePathContent(string(pathParamBuf0))
 
 	serverURL, err := url.Parse(server)
 	if err != nil {
@@ -2400,7 +2400,7 @@ func NewGetVendorJsonPathRequest(server string, param ComplexObject) (*http.Requ
 	if err != nil {
 		return nil, err
 	}
-	pathParam0 = string(pathParamBuf0)
+	pathParam0 = runtime.EscapePathContent(string(pathParamBuf0))
 
 	serverURL, err := url.Parse(server)
 	if err != nil {
