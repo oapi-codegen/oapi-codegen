@@ -99,12 +99,28 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// GetDocument performs a GET /document (the `GetDocument` operationId) request.
+	GetDocument(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// Test performs a GET /test (the `Test` operationId) request.
 	Test(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UploadWithBody performs a POST /upload (the `Upload` operationId) request,
 	// with any type of body and a specified content type.
 	UploadWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// GetDocument performs a GET /document (the `GetDocument` operationId) request.
+func (c *Client) GetDocument(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDocumentRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // Test performs a GET /test (the `Test` operationId) request.
@@ -132,6 +148,33 @@ func (c *Client) UploadWithBody(ctx context.Context, contentType string, body io
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewGetDocumentRequest constructs an http.Request for the GetDocument method
+func NewGetDocumentRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/document"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewTestRequest constructs an http.Request for the Test method
@@ -234,6 +277,11 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// GetDocumentWithResponse performs a GET /document (the `GetDocument` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetDocumentWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDocumentResponse, error)
+
 	// TestWithResponse performs a GET /test (the `Test` operationId) request.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -244,6 +292,47 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	UploadWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadResponse, error)
+}
+
+type GetDocumentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationJSONDefault the response for an HTTP default `application/*+json` response
+	ApplicationJSONDefault *Test
+}
+
+// GetApplicationJSONDefault returns the response for an HTTP default `application/*+json` response
+func (r GetDocumentResponse) GetApplicationJSONDefault() *Test {
+	return r.ApplicationJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDocumentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDocumentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDocumentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDocumentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type TestResponse struct {
@@ -335,6 +424,17 @@ func (r UploadResponse) ContentType() string {
 	return ""
 }
 
+// GetDocumentWithResponse performs a GET /document (the `GetDocument` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetDocumentWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDocumentResponse, error) {
+	rsp, err := c.GetDocument(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDocumentResponse(rsp)
+}
+
 // TestWithResponse performs a GET /test (the `Test` operationId) request.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -356,6 +456,32 @@ func (c *ClientWithResponses) UploadWithBodyWithResponse(ctx context.Context, co
 		return nil, err
 	}
 	return ParseUploadResponse(rsp)
+}
+
+// ParseGetDocumentResponse parses an HTTP response from a GetDocumentWithResponse call
+func ParseGetDocumentResponse(rsp *http.Response) (*GetDocumentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDocumentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Test
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationJSONDefault = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseTestResponse parses an HTTP response from a TestWithResponse call
@@ -417,6 +543,9 @@ func ParseUploadResponse(rsp *http.Response) (*UploadResponse, error) {
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
+	// (GET /document)
+	GetDocument(ctx iris.Context)
+
 	// (GET /test)
 	Test(ctx iris.Context)
 
@@ -430,6 +559,13 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc iris.Handler
+
+// GetDocument converts iris context to params.
+func (w *ServerInterfaceWrapper) GetDocument(ctx iris.Context) {
+
+	// Invoke the callback with all the unmarshaled arguments
+	w.Handler.GetDocument(ctx)
+}
 
 // Test converts iris context to params.
 func (w *ServerInterfaceWrapper) Test(ctx iris.Context) {
@@ -468,8 +604,37 @@ func RegisterHandlersWithOptions(router *iris.Application, si ServerInterface, o
 
 	router.Get(options.BaseURL+"/test", wrapper.Test)
 	router.Post(options.BaseURL+"/upload", wrapper.Upload)
+	router.Get(options.BaseURL+"/document", wrapper.GetDocument)
 
 	router.Build()
+}
+
+type GetDocumentRequestObject struct {
+}
+
+type GetDocumentResponseObject interface {
+	VisitGetDocumentResponse(ctx iris.Context) error
+}
+
+type GetDocumentdefaultApplicationWildcardPlusJSONResponse struct {
+	Body        Test
+	StatusCode  int
+	ContentType string
+}
+
+func (response GetDocumentdefaultApplicationWildcardPlusJSONResponse) VisitGetDocumentResponse(ctx iris.Context) error {
+	ctx.ResponseWriter().Header().Set("Content-Type", response.ContentType)
+	ctx.StatusCode(response.StatusCode)
+
+	ctx.Record()
+	if err := ctx.JSON(&response.Body); err != nil {
+		return err
+	}
+	// ctx.JSON has set Content-Type to application/json.
+	if response.ContentType != "" {
+		ctx.ResponseWriter().Header().Set("Content-Type", response.ContentType)
+	}
+	return nil
 }
 
 type TestRequestObject struct {
@@ -482,7 +647,9 @@ type TestResponseObject interface {
 type Test200JSONResponse Test
 
 func (response Test200JSONResponse) VisitTestResponse(ctx iris.Context) error {
-	var buf bytes.Buffer
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+
 	// The response type doesn't have the methods of Test, so marshal it as Test,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Test
@@ -497,19 +664,15 @@ func (response Test200JSONResponse) VisitTestResponse(ctx iris.Context) error {
 			body = &response
 		}
 	}
-	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
-		return err
-	}
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-	_, err := buf.WriteTo(ctx.ResponseWriter())
-	return err
+	return ctx.JSON(body)
 }
 
 type Test200ApplicationJSONProfileBarResponse Test
 
 func (response Test200ApplicationJSONProfileBarResponse) VisitTestResponse(ctx iris.Context) error {
-	var buf bytes.Buffer
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json; profile=\"Bar\"")
+	ctx.StatusCode(200)
+
 	// The response type doesn't have the methods of Test, so marshal it as Test,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Test
@@ -524,19 +687,21 @@ func (response Test200ApplicationJSONProfileBarResponse) VisitTestResponse(ctx i
 			body = &response
 		}
 	}
-	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+	ctx.Record()
+	if err := ctx.JSON(body); err != nil {
 		return err
 	}
+	// ctx.JSON has set Content-Type to application/json.
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json; profile=\"Bar\"")
-	ctx.StatusCode(200)
-	_, err := buf.WriteTo(ctx.ResponseWriter())
-	return err
+	return nil
 }
 
 type Test200ApplicationJSONProfileFooResponse Test
 
 func (response Test200ApplicationJSONProfileFooResponse) VisitTestResponse(ctx iris.Context) error {
-	var buf bytes.Buffer
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json; profile=\"Foo\"")
+	ctx.StatusCode(200)
+
 	// The response type doesn't have the methods of Test, so marshal it as Test,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Test
@@ -551,13 +716,13 @@ func (response Test200ApplicationJSONProfileFooResponse) VisitTestResponse(ctx i
 			body = &response
 		}
 	}
-	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
+	ctx.Record()
+	if err := ctx.JSON(body); err != nil {
 		return err
 	}
+	// ctx.JSON has set Content-Type to application/json.
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json; profile=\"Foo\"")
-	ctx.StatusCode(200)
-	_, err := buf.WriteTo(ctx.ResponseWriter())
-	return err
+	return nil
 }
 
 type UploadRequestObject struct {
@@ -580,6 +745,9 @@ func (response Upload204Response) VisitUploadResponse(ctx iris.Context) error {
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
+	// (GET /document)
+	GetDocument(ctx context.Context, request GetDocumentRequestObject) (GetDocumentResponseObject, error)
+
 	// (GET /test)
 	Test(ctx context.Context, request TestRequestObject) (TestResponseObject, error)
 
@@ -600,6 +768,33 @@ func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareF
 type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
+}
+
+// GetDocument operation middleware
+func (sh *strictHandler) GetDocument(ctx iris.Context) {
+	var request GetDocumentRequestObject
+
+	handler := func(ctx iris.Context, request any) (any, error) {
+		return sh.ssi.GetDocument(ctx, request.(GetDocumentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDocument")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		ctx.StopWithError(http.StatusInternalServerError, err)
+		return
+	} else if validResponse, ok := response.(GetDocumentResponseObject); ok {
+		if err := validResponse.VisitGetDocumentResponse(ctx); err != nil {
+			ctx.StopWithError(http.StatusInternalServerError, err)
+			return
+		}
+	} else if response != nil {
+		ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
+		return
+	}
 }
 
 // Test operation middleware
@@ -669,11 +864,12 @@ func (sh *strictHandler) Upload(ctx iris.Context) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"rJG/TjMxEMRf5dN8lKc4/KmMaFIgUQNdGse3d3F0t7vYThFF9+7IzqGIQAPCzaxkzU8zu0d4GVWYOCfY",
-	"I5Lf0ujq+EIpF80HJVjIZkc+Y5qmBoE7geX9MDQQJXYaYHG7WC6u0UBd3laCyTOipyqiFF0Owk8t7Inf",
-	"IFJS4UTVcbNcFvHCmbh6nOoQfHWZXRI+hyzTVaQOFv/NuYWZK5jKL2kvEff/NEoXBnpYY+XiGn/MfBT5",
-	"BbO+Bmavg7i2mFTSN2t7Pf2Xxb3tKeWVtIeLnYXR9WR2Sv3nFJ3E0WVYbAK7eEDzcduUY+C+Fjt5lX9s",
-	"naYvt7wr0lLyMWjJD4vnLJHaue77AA==",
+	"rJI9b9swEIb/CnHt1AqW+zGx6FCjaJEMyeBk80KTJ4mGxLuQp8Ew9N8D0TKc2EmAGJlIQHofvc/pdmCp",
+	"YwoYJIHeQbINdiZf7zDJeMqWETTQeoNWYBiGAnyoCHTo27YAYgyGPWj4MZvPvkEBbKTJhNKR7TsMGVNj",
+	"PogxGvEUrhxo+I/y9/BOARETU0iYww4r07c5YynIRDHMrbcZUH75ukkUjq3H2+eIFWj4VB61ysmpzEK5",
+	"v8Nko+eRAhr+qENP5YMy6np5e6M6dN6o0V1JY0RJg6oxwbUYlW2IxpZDhpWC6XXD/NETte/z+RtaF0kV",
+	"Z4hfiiNVvsXfK1iYuIIPZv4juoA5TDPruSXjxhBTemFs9/vn4+AeekyyILc9mZnvTI3lhrF+3qKi2BkB",
+	"DWsfTNxCcdjgJNGHOovtsxzeHR2Gs3/5c7+tTzdqKRTRTbqPAwA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

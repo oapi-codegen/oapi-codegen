@@ -125,25 +125,28 @@ func (response GetOtherExample200Response) VisitGetOtherExampleResponse(ctx *fib
 type GetOtherExample400JSONResponse struct{ externalRef0.N400JSONResponse }
 
 func (response GetOtherExample400JSONResponse) VisitGetOtherExampleResponse(ctx *fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(400)
 
-	return ctx.JSON(&response.N400JSONResponse, "application/json")
+	return ctx.JSON(&response.N400JSONResponse)
 }
 
 type GetOtherExample401JSONResponse struct{ externalRef0.N401JSONResponse }
 
 func (response GetOtherExample401JSONResponse) VisitGetOtherExampleResponse(ctx *fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(401)
 
-	return ctx.JSON(&response.N401JSONResponse, "application/json")
+	return ctx.JSON(&response.N401JSONResponse)
 }
 
 type GetOtherExample402JSONResponse struct{ externalRef0.N402JSONResponse }
 
 func (response GetOtherExample402JSONResponse) VisitGetOtherExampleResponse(ctx *fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(402)
 
-	return ctx.JSON(&response.Body, "application/json")
+	return ctx.JSON(&response.Body)
 }
 
 type GetOtherExample403JSONResponse struct{ externalRef0.N403JSONResponse }
@@ -156,9 +159,10 @@ func (response GetOtherExample403JSONResponse) VisitGetOtherExampleResponse(ctx 
 		}
 		ctx.Response().Header.Set("X-Request-ID", v)
 	}
+	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(403)
 
-	return ctx.JSON(&response.Body, "application/json")
+	return ctx.JSON(&response.Body)
 }
 
 type GetOtherExample404JSONResponse struct {
@@ -166,9 +170,10 @@ type GetOtherExample404JSONResponse struct {
 }
 
 func (response GetOtherExample404JSONResponse) VisitGetOtherExampleResponse(ctx *fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(404)
 
-	return ctx.JSON(&response.Body, "application/json")
+	return ctx.JSON(&response.Body)
 }
 
 type GetOtherExample405JSONResponse struct {
@@ -176,9 +181,10 @@ type GetOtherExample405JSONResponse struct {
 }
 
 func (response GetOtherExample405JSONResponse) VisitGetOtherExampleResponse(ctx *fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(405)
 
-	return ctx.JSON(&response.Body, "application/json")
+	return ctx.JSON(&response.Body)
 }
 
 type GetOtherExample406JSONResponse struct {
@@ -186,14 +192,16 @@ type GetOtherExample406JSONResponse struct {
 }
 
 func (response GetOtherExample406JSONResponse) VisitGetOtherExampleResponse(ctx *fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(406)
 
-	return ctx.JSON(&response.Body, "application/json")
+	return ctx.JSON(&response.Body)
 }
 
 type GetOtherExample407JSONResponse uuid.UUID
 
 func (response GetOtherExample407JSONResponse) VisitGetOtherExampleResponse(ctx *fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(407)
 
 	// The response type doesn't have the methods of uuid.UUID, so marshal it as uuid.UUID,
@@ -210,12 +218,13 @@ func (response GetOtherExample407JSONResponse) VisitGetOtherExampleResponse(ctx 
 			body = &response
 		}
 	}
-	return ctx.JSON(body, "application/json")
+	return ctx.JSON(body)
 }
 
 type GetOtherExample408JSONResponse support.GenericResponse[string]
 
 func (response GetOtherExample408JSONResponse) VisitGetOtherExampleResponse(ctx *fiber.Ctx) error {
+	ctx.Response().Header.Set("Content-Type", "application/json")
 	ctx.Status(408)
 
 	// The response type doesn't have the methods of support.GenericResponse[string], so marshal it as support.GenericResponse[string],
@@ -232,7 +241,7 @@ func (response GetOtherExample408JSONResponse) VisitGetOtherExampleResponse(ctx 
 			body = &response
 		}
 	}
-	return ctx.JSON(body, "application/json")
+	return ctx.JSON(body)
 }
 
 type GetOtherExample409ApplicationoctetStreamResponse struct {

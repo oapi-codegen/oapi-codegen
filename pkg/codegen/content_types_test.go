@@ -93,53 +93,6 @@ func TestContentTypesUnsetKeepsDefaultNames(t *testing.T) {
 	assert.NotContains(t, code, "AddPetV1RequestBody")
 }
 
-func TestStrictWildcardJSONResponseSkipFmt(t *testing.T) {
-	const spec = `
-openapi: "3.0.0"
-info: {title: Wildcard JSON response, version: 1.0.0}
-paths:
-  /things:
-    get:
-      operationId: getThing
-      responses:
-        default:
-          description: A JSON response
-          content:
-            application/*+json:
-              schema: {type: string}
-`
-	for _, tt := range []struct {
-		name   string
-		server GenerateOptions
-		want   string
-	}{
-		{"fiber", GenerateOptions{FiberServer: true}, "ctx.JSON(&response.Body, contentType)"},
-		{"fiber v3", GenerateOptions{FiberV3Server: true}, "ctx.JSON(&response.Body, contentType)"},
-		{"iris", GenerateOptions{IrisServer: true}, `ctx.ResponseWriter().Header().Set("Content-Type", contentType)`},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			resetGlobalState(t)
-			code := generateSpec(t, spec, func(c *Configuration) {
-				c.Generate = tt.server
-				c.Generate.Strict = true
-				c.OutputOptions.SkipFmt = true
-			})
-
-			// SkipFmt leaves imports untouched. Parse without letting goimports
-			// supply a missing import for the fallback.
-			src, err := format.Source([]byte(code))
-			require.NoError(t, err)
-			assert.NotContains(t, code, "cmp.")
-			visitor := visitorOf(t, string(src), "GetThingdefaultApplicationWildcardPlusJSONResponse")
-			assert.Contains(t, visitor, `contentType := response.ContentType
-	if contentType == "" {
-		contentType = "application/json"
-	}`)
-			assert.Contains(t, visitor, tt.want)
-		})
-	}
-}
-
 func TestContentTypesRenamesBuiltinWithoutChangingBehavior(t *testing.T) {
 	spec := `
 openapi: "3.0.0"

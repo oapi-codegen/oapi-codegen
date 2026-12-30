@@ -4,7 +4,6 @@
 package iris
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"net/http"
@@ -135,14 +134,10 @@ type ListItemsResponseObject interface {
 type ListItems200JSONResponse []Item
 
 func (response ListItems200JSONResponse) VisitListItemsResponse(ctx iris.Context) error {
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, &response); err != nil {
-		return err
-	}
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-	_, err := buf.WriteTo(ctx.ResponseWriter())
-	return err
+
+	return ctx.JSON(&response)
 }
 
 type QueryItemsRequestObject struct {
@@ -156,14 +151,10 @@ type QueryItemsResponseObject interface {
 type QueryItems200JSONResponse []Item
 
 func (response QueryItems200JSONResponse) VisitQueryItemsResponse(ctx iris.Context) error {
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, &response); err != nil {
-		return err
-	}
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-	_, err := buf.WriteTo(ctx.ResponseWriter())
-	return err
+
+	return ctx.JSON(&response)
 }
 
 type PurgeItemRequestObject struct {

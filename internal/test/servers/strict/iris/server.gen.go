@@ -374,7 +374,9 @@ type JSONExampleResponseObject interface {
 type JSONExample200JSONResponse Example
 
 func (response JSONExample200JSONResponse) VisitJSONExampleResponse(ctx iris.Context) error {
-	var buf bytes.Buffer
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+
 	// The response type doesn't have the methods of Example, so marshal it as Example,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Example
@@ -389,13 +391,7 @@ func (response JSONExample200JSONResponse) VisitJSONExampleResponse(ctx iris.Con
 			body = &response
 		}
 	}
-	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
-		return err
-	}
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-	_, err := buf.WriteTo(ctx.ResponseWriter())
-	return err
+	return ctx.JSON(body)
 }
 
 type JSONExample400Response = BadrequestResponse
@@ -499,7 +495,9 @@ type MultipleRequestAndResponseTypesResponseObject interface {
 type MultipleRequestAndResponseTypes200JSONResponse Example
 
 func (response MultipleRequestAndResponseTypes200JSONResponse) VisitMultipleRequestAndResponseTypesResponse(ctx iris.Context) error {
-	var buf bytes.Buffer
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+
 	// The response type doesn't have the methods of Example, so marshal it as Example,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Example
@@ -514,13 +512,7 @@ func (response MultipleRequestAndResponseTypes200JSONResponse) VisitMultipleRequ
 			body = &response
 		}
 	}
-	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
-		return err
-	}
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-	_, err := buf.WriteTo(ctx.ResponseWriter())
-	return err
+	return ctx.JSON(body)
 }
 
 type MultipleRequestAndResponseTypes200FormdataResponse Example
@@ -634,7 +626,9 @@ type RequiredJSONBodyResponseObject interface {
 type RequiredJSONBody200JSONResponse Example
 
 func (response RequiredJSONBody200JSONResponse) VisitRequiredJSONBodyResponse(ctx iris.Context) error {
-	var buf bytes.Buffer
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+
 	// The response type doesn't have the methods of Example, so marshal it as Example,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted Example
@@ -649,13 +643,7 @@ func (response RequiredJSONBody200JSONResponse) VisitRequiredJSONBodyResponse(ct
 			body = &response
 		}
 	}
-	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
-		return err
-	}
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-	_, err := buf.WriteTo(ctx.ResponseWriter())
-	return err
+	return ctx.JSON(body)
 }
 
 type RequiredJSONBody400Response = BadrequestResponse
@@ -737,10 +725,6 @@ type ReusableResponsesResponseObject interface {
 type ReusableResponses200JSONResponse struct{ ReusableresponseJSONResponse }
 
 func (response ReusableResponses200JSONResponse) VisitReusableResponsesResponse(ctx iris.Context) error {
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, &response.Body); err != nil {
-		return err
-	}
 	{
 		v, err := runtime.StyleParamWithOptions("simple", false, "header1", response.Headers.Header1, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 		if err != nil {
@@ -757,8 +741,8 @@ func (response ReusableResponses200JSONResponse) VisitReusableResponsesResponse(
 	}
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-	_, err := buf.WriteTo(ctx.ResponseWriter())
-	return err
+
+	return ctx.JSON(&response.Body)
 }
 
 type ReusableResponses400Response = BadrequestResponse
@@ -829,7 +813,9 @@ type SameNameParamAndBodyPropertyResponseObject interface {
 type SameNameParamAndBodyProperty200JSONResponse SameName
 
 func (response SameNameParamAndBodyProperty200JSONResponse) VisitSameNameParamAndBodyPropertyResponse(ctx iris.Context) error {
-	var buf bytes.Buffer
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+
 	// The response type doesn't have the methods of SameName, so marshal it as SameName,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted SameName
@@ -844,13 +830,7 @@ func (response SameNameParamAndBodyProperty200JSONResponse) VisitSameNameParamAn
 			body = &response
 		}
 	}
-	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
-		return err
-	}
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-	_, err := buf.WriteTo(ctx.ResponseWriter())
-	return err
+	return ctx.JSON(body)
 }
 
 type TextExampleRequestObject struct {
@@ -1041,7 +1021,9 @@ type VendorJSONExampleResponseObject interface {
 type VendorJSONExample200JSONResponse SameName
 
 func (response VendorJSONExample200JSONResponse) VisitVendorJSONExampleResponse(ctx iris.Context) error {
-	var buf bytes.Buffer
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
+	ctx.StatusCode(200)
+
 	// The response type doesn't have the methods of SameName, so marshal it as SameName,
 	// unless it declares a JSON or text marshaler of its own.
 	type promoted SameName
@@ -1056,13 +1038,7 @@ func (response VendorJSONExample200JSONResponse) VisitVendorJSONExampleResponse(
 			body = &response
 		}
 	}
-	if err := runtime.JSONMarshalWrite(&buf, body); err != nil {
-		return err
-	}
-	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
-	ctx.StatusCode(200)
-	_, err := buf.WriteTo(ctx.ResponseWriter())
-	return err
+	return ctx.JSON(body)
 }
 
 type HeadersExampleRequestObject struct {
@@ -1087,10 +1063,6 @@ type HeadersExample200JSONResponse struct {
 }
 
 func (response HeadersExample200JSONResponse) VisitHeadersExampleResponse(ctx iris.Context) error {
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, &response.Body); err != nil {
-		return err
-	}
 	{
 		v, err := runtime.StyleParamWithOptions("simple", false, "header1", response.Headers.Header1, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 		if err != nil {
@@ -1125,8 +1097,8 @@ func (response HeadersExample200JSONResponse) VisitHeadersExampleResponse(ctx ir
 	}
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-	_, err := buf.WriteTo(ctx.ResponseWriter())
-	return err
+
+	return ctx.JSON(&response.Body)
 }
 
 type HeadersExample400Response = BadrequestResponse
@@ -1164,10 +1136,6 @@ type UnionExample200ApplicationAlternativePlusJSONResponse struct {
 }
 
 func (response UnionExample200ApplicationAlternativePlusJSONResponse) VisitUnionExampleResponse(ctx iris.Context) error {
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, &response.Body); err != nil {
-		return err
-	}
 	{
 		v, err := runtime.StyleParamWithOptions("simple", false, "header1", response.Headers.Header1, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 		if err != nil {
@@ -1184,8 +1152,14 @@ func (response UnionExample200ApplicationAlternativePlusJSONResponse) VisitUnion
 	}
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/alternative+json")
 	ctx.StatusCode(200)
-	_, err := buf.WriteTo(ctx.ResponseWriter())
-	return err
+
+	ctx.Record()
+	if err := ctx.JSON(&response.Body); err != nil {
+		return err
+	}
+	// ctx.JSON has set Content-Type to application/json.
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/alternative+json")
+	return nil
 }
 
 type UnionExample200JSONResponse struct {
@@ -1194,10 +1168,6 @@ type UnionExample200JSONResponse struct {
 }
 
 func (response UnionExample200JSONResponse) VisitUnionExampleResponse(ctx iris.Context) error {
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, &response.Body); err != nil {
-		return err
-	}
 	{
 		v, err := runtime.StyleParamWithOptions("simple", false, "header1", response.Headers.Header1, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
 		if err != nil {
@@ -1214,8 +1184,8 @@ func (response UnionExample200JSONResponse) VisitUnionExampleResponse(ctx iris.C
 	}
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(200)
-	_, err := buf.WriteTo(ctx.ResponseWriter())
-	return err
+
+	return ctx.JSON(&response.Body)
 }
 
 type UnionExample400Response = BadrequestResponse

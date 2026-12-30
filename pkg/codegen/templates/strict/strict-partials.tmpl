@@ -84,13 +84,41 @@ params["boundary"] = writer.Boundary()
 multipartContentType := mime.FormatMediaType(mediaType, params)
 {{- end -}}
 
-{{/* A wildcard JSON response needs a concrete media type even when the
-handler leaves ContentType empty. */}}
-{{define "strict.jsonContentType" -}}
-contentType := response.ContentType
-if contentType == "" {
-    contentType = "application/json"
+{{/*
+"strict.frameworkJSON" writes a JSON response with the framework's own
+ctx.JSON, for the Fiber and Iris servers. ctx.JSON sets Content-Type to
+application/json, so for any other JSON media type the declared one is set
+again once ctx.JSON has returned. A response declared as application/json is
+left to the framework alone, and is sent exactly as the framework sends it.
+
+Takes a dict:
+  - Content: the response content definition.
+  - Value:   the expression to encode.
+  - Setter:  the call which sets a response header, such as
+             "ctx.Response().Header.Set".
+  - Before:  a statement to run before ctx.JSON, or "". Iris writes the
+             response as ctx.JSON runs unless it is recording, so the Iris
+             server passes "ctx.Record()".
+*/}}
+{{define "strict.frameworkJSON" -}}
+{{if .Content.IsApplicationJSON -}}
+return ctx.JSON({{.Value}})
+{{- else -}}
+{{with .Before}}{{.}}
+{{end -}}
+if err := ctx.JSON({{.Value}}); err != nil {
+    return err
 }
+// ctx.JSON has set Content-Type to application/json.
+{{if .Content.HasFixedContentType -}}
+{{.Setter}}("Content-Type", {{.Content.ContentType | toGoString}})
+{{- else -}}
+if response.ContentType != "" {
+    {{.Setter}}("Content-Type", response.ContentType)
+}
+{{- end}}
+return nil
+{{- end}}
 {{- end -}}
 
 {{/*

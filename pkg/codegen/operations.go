@@ -1721,6 +1721,13 @@ func (r ResponseContentDefinition) HasFixedContentType() bool {
 	return !strings.Contains(r.ContentType, "*")
 }
 
+// IsApplicationJSON reports whether the content type is application/json
+// itself. That is the type a framework's own JSON writer sends, so a response
+// declared with it needs nothing from the generated code to arrive as declared.
+func (r ResponseContentDefinition) IsApplicationJSON() bool {
+	return r.ContentType == "application/json"
+}
+
 func (r ResponseContentDefinition) NameTagOrContentType() string {
 	if r.NameTag != "" {
 		return r.NameTag

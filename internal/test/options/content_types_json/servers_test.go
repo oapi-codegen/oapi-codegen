@@ -121,7 +121,14 @@ func TestRequestBodyOnEveryServer(t *testing.T) {
 				handler.ServeHTTP(rec, req)
 				require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 				assert.JSONEq(t, `{"name":"widget"}`, rec.Body.String())
-				assert.Equal(t, mediaType, rec.Header().Get("Content-Type"))
+				wantType := mediaType
+				if name == "iris" && mediaType == "application/json" {
+					// Iris adds the application's charset to
+					// application/json itself. Sending the other JSON media
+					// types as declared leaves that as it was.
+					wantType = "application/json; charset=utf-8"
+				}
+				assert.Equal(t, wantType, rec.Header().Get("Content-Type"))
 			}
 		})
 	}

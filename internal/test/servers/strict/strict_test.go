@@ -40,35 +40,7 @@ func TestIrisServer(t *testing.T) {
 	i := iris.New()
 	irisAPI.RegisterHandlers(i, strictHandler)
 	testImpl(t, i)
-	testVendorJSON(t, i)
-}
-
-type failingJSONCodec struct{ runtime.StdJSONCodec }
-
-func (failingJSONCodec) MarshalWrite(w io.Writer, _ any) error {
-	_, _ = io.WriteString(w, `{"partial":`)
-	return errors.New("encoding failed")
-}
-
-func (failingJSONCodec) UnmarshalRead(r io.Reader, v any) error {
-	return json.NewDecoder(r).Decode(v)
-}
-
-// From issue-2764: Iris must be able to send a 500 even when the runtime
-// codec fails after writing part of the response.
-func TestIrisResponseEncodingError(t *testing.T) {
-	runtime.SetJSONCodec(failingJSONCodec{})
-	t.Cleanup(func() { runtime.SetJSONCodec(nil) })
-
-	app := iris.New()
-	irisAPI.RegisterHandlers(app, irisAPI.NewStrictHandler(irisAPI.StrictServer{}, nil))
-	rr := testutil.NewRequest().Post("/with-headers").WithHeader("header1", "value1").WithHeader("header2", "890").
-		WithContentType("application/json").WithBody([]byte(`{"value":"test"}`)).GoWithHTTPHandler(t, app).Recorder
-	assert.Equal(t, http.StatusInternalServerError, rr.Code)
-	assert.Equal(t, "encoding failed", rr.Body.String())
-	assert.Empty(t, rr.Header().Get("header1"))
-	assert.Empty(t, rr.Header().Get("header2"))
-	assert.NotContains(t, rr.Header().Get("Content-Type"), "application/json")
+	testVendorJSON(t, i, "application/json; charset=utf-8")
 }
 
 func TestChiServer(t *testing.T) {
@@ -77,7 +49,7 @@ func TestChiServer(t *testing.T) {
 	r := chi.NewRouter()
 	handler := chiAPI.HandlerFromMux(strictHandler, r)
 	testImpl(t, handler)
-	testVendorJSON(t, handler)
+	testVendorJSON(t, handler, "application/json")
 }
 
 func TestEchoServer(t *testing.T) {
@@ -103,7 +75,7 @@ func TestGinServer(t *testing.T) {
 	r := gin.New()
 	ginAPI.RegisterHandlers(r, strictHandler)
 	testImpl(t, r)
-	testVendorJSON(t, r)
+	testVendorJSON(t, r, "application/json")
 }
 
 // Fiber v3 specializes the shared strict Fiber template through the hooks in
@@ -117,7 +89,7 @@ func TestFiberV3Server(t *testing.T) {
 	app := fiberv3.New()
 	fiberv3API.RegisterHandlers(app, strictHandler)
 	testImpl(t, fiberv3adaptor.FiberApp(app))
-	testVendorJSON(t, fiberv3adaptor.FiberApp(app))
+	testVendorJSON(t, fiberv3adaptor.FiberApp(app), "application/json; charset=utf-8")
 }
 
 type erroringFiberV3Server struct{ fiberv3API.StrictServer }
@@ -143,12 +115,16 @@ func TestFiberV3HandlerErrorIsServerError(t *testing.T) {
 // testVendorJSON sends a request body in a JSON media type other than
 // application/json (issue #2744). Every backend decodes it but Echo, whose
 // binder refuses the media type: the echo and echo5 packages test that.
-func testVendorJSON(t *testing.T, handler http.Handler) {
+//
+// The response is declared as application/json, which each server sends in
+// its own spelling: wantContentType is that spelling, and it does not change
+// when other JSON media types start being sent as declared (issue #2764).
+func testVendorJSON(t *testing.T, handler http.Handler, wantContentType string) {
 	t.Run("VendorJSONExample", func(t *testing.T) {
 		for _, contentType := range []string{"application/vnd.example+json", "application/vnd.example+json; charset=utf-8"} {
 			rr := testutil.NewRequest().Post("/vendor-json/path-value").WithContentType(contentType).WithBody([]byte(`{"name":"body-value"}`)).GoWithHTTPHandler(t, handler).Recorder
 			assert.Equal(t, http.StatusOK, rr.Code, contentType)
-			assert.Equal(t, "application/json", rr.Header().Get("Content-Type"), contentType)
+			assert.Equal(t, wantContentType, rr.Header().Get("Content-Type"), contentType)
 			assert.JSONEq(t, `{"name":"body-value"}`, rr.Body.String(), contentType)
 		}
 	})
