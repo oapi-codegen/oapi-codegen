@@ -2292,12 +2292,14 @@ func OperationImports(ops []OperationDefinition) (map[string]goImport, error) {
 				}
 				maps.Copy(res, imprts)
 			}
-			for _, h := range b.Headers {
-				imprts, err := OperationSchemaImports(&h.Schema)
-				if err != nil {
-					return nil, err
+			if !op.IsWebhook && !op.IsCallback {
+				for _, h := range b.Headers {
+					imprts, err := OperationSchemaImports(&h.Schema)
+					if err != nil {
+						return nil, err
+					}
+					maps.Copy(res, imprts)
 				}
-				maps.Copy(res, imprts)
 			}
 		}
 

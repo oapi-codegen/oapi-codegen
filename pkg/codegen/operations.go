@@ -3016,9 +3016,14 @@ func GenerateTypeDefsForOperation(op OperationDefinition) []TypeDefinition {
 		for _, content := range resp.Contents {
 			typeDefs = append(typeDefs, withModelComments(content.Schema.AdditionalTypes)...)
 		}
-		for _, header := range resp.Headers {
-			if header.IsJson() {
-				typeDefs = append(typeDefs, withModelComments(header.Schema.AdditionalTypes)...)
+		// Webhooks and callbacks do not emit client response structs or strict
+		// response envelopes, so nothing references their response headers;
+		// skip declaring unused hoisted response-header types for them.
+		if !op.IsWebhook && !op.IsCallback {
+			for _, header := range resp.Headers {
+				if header.IsJson() {
+					typeDefs = append(typeDefs, withModelComments(header.Schema.AdditionalTypes)...)
+				}
 			}
 		}
 	}

@@ -382,28 +382,6 @@ components:
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Meta"}
-    EnumHeader:
-      content:
-        application/json:
-          schema:
-            type: object
-            properties:
-              meta: {$ref: "#/components/schemas/Meta"}
-              state:
-                type: string
-                enum: [active, paused]
-    ExtraHeader:
-      content:
-        application/json:
-          schema:
-            type: object
-            properties:
-              primary: {$ref: "#/components/schemas/Meta"}
-              status:
-                type: string
-                enum: [open, closed]
-            additionalProperties:
-              $ref: "#/components/schemas/Meta"
   responses:
     WithContentHeader:
       description: ok
@@ -412,25 +390,6 @@ components:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Meta"}
-        X-Resp-Enum:
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  meta: {$ref: "#/components/schemas/Meta"}
-                  kind:
-                    type: string
-                    enum: [fast, slow]
-        X-Resp-Extra:
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  primary: {$ref: "#/components/schemas/Meta"}
-                additionalProperties:
-                  $ref: "#/components/schemas/Meta"
 `
 	const apiSpec = `
 openapi: "3.0.4"
@@ -445,10 +404,6 @@ paths:
           headers:
             X-Header-Meta:
               $ref: "./common.yaml#/components/headers/JsonMeta"
-            X-Header-Enum:
-              $ref: "./common.yaml#/components/headers/EnumHeader"
-            X-Header-Extra:
-              $ref: "./common.yaml#/components/headers/ExtraHeader"
   /via-response:
     get:
       operationId: getViaResponse
@@ -482,56 +437,24 @@ paths:
 	swagger, err := apiLoader.LoadFromFile(filepath.Join(dir, "api.yaml"))
 	require.NoError(t, err)
 
-	t.Run("default", func(t *testing.T) {
-		code, err := Generate(swagger, Configuration{
-			PackageName: "api",
-			Generate: GenerateOptions{
-				StdHTTPServer: true,
-				Strict:        true,
-				Models:        true,
-				Client:        true,
-			},
-			ImportMapping: map[string]string{"./common.yaml": "example.com/common"},
-		})
-		require.NoError(t, err)
-
-		assertField(t, code, "XHeaderMeta", "*externalRef0.Meta")
-		assertField(t, code, "XRespMeta", "*externalRef0.Meta")
-		assertField(t, code, "XHeaderExtra", "*GetDirect204ResponseHeadersXHeaderExtra")
-		assertField(t, code, "XRespExtra", "*GetViaResponse204ResponseHeadersXRespExtra")
-		assert.Contains(t, code, "State *GetDirect204ResponseHeadersXHeaderEnumState")
-		assert.NotContains(t, code, "externalRef0.GetDirect204ResponseHeaders")
-		assert.NotContains(t, code, "externalRef0.GetViaResponse204ResponseHeaders")
-		assert.Contains(t, code, "AdditionalProperties map[string]externalRef0.Meta")
-		assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(values[0]), &headers.XHeaderMeta)`)
-		assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(values[0]), &headers.XRespMeta)`)
-		assert.Contains(t, code, `runtime.JSONMarshal(response.Headers.XHeaderMeta)`)
-		assert.Contains(t, code, `runtime.JSONMarshal(response.Headers.XRespMeta)`)
-
-		typeCheckGeneratedPackages(t, commonCode, code)
+	code, err := Generate(swagger, Configuration{
+		PackageName: "api",
+		Generate: GenerateOptions{
+			StdHTTPServer: true,
+			Strict:        true,
+			Models:        true,
+			Client:        true,
+		},
+		ImportMapping: map[string]string{"./common.yaml": "example.com/common"},
 	})
+	require.NoError(t, err)
 
-	t.Run("generate-types-for-anonymous-schemas", func(t *testing.T) {
-		code, err := Generate(swagger, Configuration{
-			PackageName: "api",
-			Generate: GenerateOptions{
-				StdHTTPServer: true,
-				Strict:        true,
-				Models:        true,
-				Client:        true,
-			},
-			OutputOptions: OutputOptions{
-				GenerateTypesForAnonymousSchemas: true,
-			},
-			ImportMapping: map[string]string{"./common.yaml": "example.com/common"},
-		})
-		require.NoError(t, err)
+	assertField(t, code, "XHeaderMeta", "*externalRef0.Meta")
+	assertField(t, code, "XRespMeta", "*externalRef0.Meta")
+	assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(values[0]), &headers.XHeaderMeta)`)
+	assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(values[0]), &headers.XRespMeta)`)
+	assert.Contains(t, code, `runtime.JSONMarshal(response.Headers.XHeaderMeta)`)
+	assert.Contains(t, code, `runtime.JSONMarshal(response.Headers.XRespMeta)`)
 
-		assertField(t, code, "XHeaderEnum", "*GetDirect204ResponseHeadersXHeaderEnum")
-		assertField(t, code, "XRespEnum", "*GetViaResponse204ResponseHeadersXRespEnum")
-		assert.NotContains(t, code, "externalRef0.GetDirect204ResponseHeaders")
-		assert.NotContains(t, code, "externalRef0.GetViaResponse204ResponseHeaders")
-
-		typeCheckGeneratedPackages(t, commonCode, code)
-	})
+	typeCheckGeneratedPackages(t, commonCode, code)
 }

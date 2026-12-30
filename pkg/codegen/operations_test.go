@@ -2776,3 +2776,87 @@ paths:
 		assert.NotContains(t, code, "GetItems204ResponseHeadersXStyledObjStatus")
 	})
 }
+
+func TestResponseHeaderContent_WebhooksAndCallbacksSkipUnusedHoistedTypes(t *testing.T) {
+	const spec = `openapi: 3.1.0
+info: {title: webhook-callback-headers, version: "1.0.0"}
+paths:
+  /subscribe:
+    post:
+      operationId: subscribe
+      responses:
+        '204':
+          description: ok
+          headers:
+            X-Path-Header:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      state:
+                        type: string
+                        enum: [active, paused]
+                    additionalProperties:
+                      type: string
+      callbacks:
+        onEvent:
+          '{$request.body#/url}':
+            post:
+              operationId: onEvent
+              responses:
+                '204':
+                  description: ok
+                  headers:
+                    X-Callback-Header:
+                      content:
+                        application/json:
+                          schema:
+                            type: object
+                            properties:
+                              status:
+                                type: string
+                                enum: [active, failed]
+                            additionalProperties:
+                              type: string
+webhooks:
+  itemChanged:
+    post:
+      operationId: itemChanged
+      responses:
+        '204':
+          description: ok
+          headers:
+            X-Webhook-Header:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      mode:
+                        type: string
+                        enum: [active, idle]
+                    additionalProperties:
+                      type: string
+`
+	code, err := generateSpecErr(spec, func(c *Configuration) {
+		c.Generate.Models = true
+		c.Generate.Client = true
+		c.Generate.StdHTTPServer = true
+		c.Generate.Strict = true
+		c.OutputOptions.GenerateTypesForAnonymousSchemas = true
+	})
+	require.NoError(t, err)
+
+	// Normal path operations still hoist and declare JSON content response header types.
+	assert.Contains(t, code, "type Subscribe204ResponseHeadersXPathHeader struct {")
+	assert.Contains(t, code, "type Subscribe204ResponseHeadersXPathHeaderState string")
+	// Because webhook/callback enums are not declared, the path enum's "active"
+	// constant stays unprefixed (no false conflict with webhook/callback header enums).
+	assert.Contains(t, code, `Active Subscribe204ResponseHeadersXPathHeaderState = "active"`)
+
+	// Webhook and callback operations do not generate response structs or response
+	// header structs, so they must not declare unused hoisted response-header types.
+	assert.NotContains(t, code, "OnEvent204ResponseHeaders")
+	assert.NotContains(t, code, "ItemChanged204ResponseHeaders")
+}
