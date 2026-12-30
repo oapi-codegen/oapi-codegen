@@ -175,7 +175,7 @@ func New{{$opid}}Request{{$generic.Suffix}}(server string{{$generic.ArgsDecl}}) 
     if err != nil {
         return nil, err
     }
-    pathParam{{$paramIdx}} = string(pathParamBuf{{$paramIdx}})
+    pathParam{{$paramIdx}} = runtime.EscapePathContent(string(pathParamBuf{{$paramIdx}}))
     {{end}}
     {{if .IsStyled}}
     pathParam{{$paramIdx}}, err = runtime.StyleParamWithOptions("{{.Style}}", {{.Explode}}, "{{.ParamName}}", {{.GoVariableName}}, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "{{.SchemaType}}", Format: "{{.SchemaFormat}}"})
