@@ -1615,6 +1615,21 @@ func TestResponseContentCanUseDirectResponseType(t *testing.T) {
 			expected: true,
 		},
 		{
+			name:     "concrete JSON suffix",
+			content:  ResponseContentDefinition{ContentType: "application/problem+json"},
+			expected: true,
+		},
+		{
+			name:     "JSON wildcard needs ContentType",
+			content:  ResponseContentDefinition{ContentType: "application/*+json"},
+			expected: false,
+		},
+		{
+			name:     "vendor JSON wildcard needs ContentType",
+			content:  ResponseContentDefinition{ContentType: "application/vnd.*+json"},
+			expected: false,
+		},
+		{
 			name: "wrapped schema receiver",
 			content: ResponseContentDefinition{
 				ContentType:      "application/json",
@@ -1640,6 +1655,115 @@ func TestResponseContentCanUseDirectResponseType(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.expected, tt.content.CanUseDirectResponseType())
+		})
+	}
+}
+
+// From issue-2785: even without headers or a variable status, a JSON media
+// type range needs a place for the handler to supply the concrete type.
+func TestStrictServerWildcardJSONResponse(t *testing.T) {
+	const spec = `
+openapi: "3.1.0"
+info: {title: t, version: "1"}
+paths:
+  /document:
+    get:
+      operationId: getDocument
+      responses:
+        "200":
+          description: Inline object
+          content:
+            application/*+json:
+              schema:
+                type: object
+                properties:
+                  name: {type: string}
+            application/vnd.acme.*:
+              schema: {type: string}
+        "201":
+          description: Schema reference
+          content:
+            application/*+json:
+              schema: {$ref: "#/components/schemas/Document"}
+        "202":
+          $ref: "#/components/responses/Shared"
+        "203":
+          description: Generated marshaler
+          content:
+            application/*+json:
+              schema:
+                type: object
+                properties:
+                  name: {type: string}
+                additionalProperties: true
+        "206":
+          description: Named type
+          content:
+            application/*+json:
+              schema: {type: string, format: date-time}
+components:
+  schemas:
+    Document:
+      type: object
+      properties:
+        name: {type: string}
+  responses:
+    Shared:
+      description: A reusable document
+      content:
+        application/*+json:
+          schema: {$ref: "#/components/schemas/Document"}
+`
+	for _, server := range []struct {
+		name     string
+		generate GenerateOptions
+	}{
+		{"stdhttp", GenerateOptions{StdHTTPServer: true}},
+		{"fiber", GenerateOptions{FiberServer: true}},
+		{"iris", GenerateOptions{IrisServer: true}},
+	} {
+		t.Run(server.name, func(t *testing.T) {
+			code := generateSpec(t, spec, func(c *Configuration) {
+				c.Generate = server.generate
+				c.Generate.Models = true
+				c.Generate.Strict = true
+				c.OutputOptions.ContentTypes = map[string][]string{"Vendor+json": {`^application/vnd\.acme\..*$`}}
+			})
+			const wildcard = "ApplicationWildcardPlusJSONResponse"
+			for _, tt := range []struct {
+				receiver string
+				body     string
+				embedded string
+			}{
+				{"GetDocument200" + wildcard, "struct {", ""},
+				{"GetDocument200VendorResponse", "string", ""},
+				{"GetDocument201" + wildcard, "Document", ""},
+				{"GetDocument202" + wildcard, "Document", "Shared" + wildcard},
+				{"GetDocument203" + wildcard, "GetDocument203" + wildcard + "Body", ""},
+				{"GetDocument206" + wildcard, "time.Time", ""},
+			} {
+				t.Run(tt.receiver, func(t *testing.T) {
+					envelope := tt.receiver
+					if tt.embedded != "" {
+						envelope = tt.embedded
+						assert.Regexp(t, `type `+tt.receiver+` struct\s*\{\s*`+envelope+`\s*\}`, code)
+					}
+					_, rest, found := strings.Cut(code, "type "+envelope+" struct {")
+					require.True(t, found, "missing response struct %s", envelope)
+					end := strings.Index(rest, "\n}")
+					require.GreaterOrEqual(t, end, 0, "unterminated response struct %s", envelope)
+					assertField(t, rest[:end+1], "Body", tt.body)
+					assertField(t, rest[:end+1], "ContentType", "string")
+
+					visit := visitorOf(t, code, tt.receiver)
+					assert.Contains(t, visit, `Set("Content-Type", response.ContentType)`)
+					if server.generate.StdHTTPServer {
+						assert.Contains(t, visit, "runtime.JSONMarshalWrite(&buf, response.Body)")
+					} else {
+						assert.Contains(t, visit, "ctx.JSON(&response.Body)")
+					}
+				})
+			}
 		})
 	}
 }
