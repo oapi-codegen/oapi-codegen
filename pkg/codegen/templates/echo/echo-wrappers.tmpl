@@ -8,18 +8,28 @@ func (w *ServerInterfaceWrapper) joinQueryValues(values []string) string {
     return strings.Join(values, ",")
 }
 {{end}}
+
+{{template "middleware.unescapePathParam" .}}
 {{range .}}{{$opid := .OperationId}}{{if not .IsAlias}}// {{$opid}} converts echo context to params.
 func (w *ServerInterfaceWrapper) {{.OperationId}} (ctx {{block "echo.ctxType" .}}echo.Context{{end}}) error {
     var err error
 {{range .PathParams}}// ------------- Path parameter "{{.ParamName}}" -------------
     var {{$varName := .GoVariableName}}{{$varName}} {{.TypeDef}}
-{{if .IsPassThrough}}
-    {{$varName}} = ctx.Param("{{.ParamName}}")
-{{end}}
-{{if .IsJson}}
-    err = runtime.JSONUnmarshal([]byte(ctx.Param("{{.ParamName}}")), &{{$varName}})
-    if err != nil {
-        return echo.NewHTTPError(http.StatusBadRequest, "Error unmarshaling parameter '{{.ParamName}}' as JSON")
+{{if or .IsPassThrough .IsJson}}
+    {
+        {{$value := print $varName "Value" -}}
+        {{$value}}, err := w.unescapePathParam(ctx.Request(), ctx.Param("{{.ParamName}}"))
+        if err != nil {
+            return echo.NewHTTPError(http.StatusBadRequest, "Error unescaping path parameter '{{.ParamName}}'")
+        }
+        {{if .IsPassThrough}}
+        {{$varName}} = {{$value}}
+        {{else}}
+        err = runtime.JSONUnmarshal([]byte({{$value}}), &{{$varName}})
+        if err != nil {
+            return echo.NewHTTPError(http.StatusBadRequest, "Error unmarshaling parameter '{{.ParamName}}' as JSON")
+        }
+        {{end -}}
     }
 {{end}}
 {{if .IsStyled}}

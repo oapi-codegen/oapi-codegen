@@ -92,6 +92,22 @@ func genParamNames(params []ParameterDefinition) string {
 	return ", " + strings.Join(parts, ", ")
 }
 
+// hasContentPathParams lets routers that use RawPath emit their unescaping
+// helper only when a wrapper needs it.
+func hasContentPathParams(ops []OperationDefinition) bool {
+	for _, op := range ops {
+		if op.IsAlias {
+			continue
+		}
+		for _, p := range op.PathParams {
+			if p.IsJson() || p.IsPassThrough() {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // genResponsePayload generates the payload returned at the end of each client request function
 func genResponsePayload(operationID string) string {
 	var buffer = bytes.NewBufferString("")
@@ -589,6 +605,7 @@ var TemplateFunctions = template.FuncMap{
 	"genParamArgs":               genParamArgs,
 	"genParamTypes":              genParamTypes,
 	"genParamNames":              genParamNames,
+	"hasContentPathParams":       hasContentPathParams,
 	"genPathString":              GenPathString,
 	"swaggerUriToIrisUri":        SwaggerUriToIrisUri,
 	"swaggerUriToEchoUri":        SwaggerUriToEchoUri,

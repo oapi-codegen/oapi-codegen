@@ -131,15 +131,29 @@ func (w *ServerInterfaceWrapper) joinQueryValues(values []string) string {
 	return strings.Join(values, ",")
 }
 
+func (*ServerInterfaceWrapper) unescapePathParam(r *http.Request, value string) (string, error) {
+	if r.URL.RawPath != "" {
+		return url.PathUnescape(value)
+	}
+	return value, nil
+}
+
 // GetContentObject converts echo context to params.
 func (w *ServerInterfaceWrapper) GetContentObject(ctx echo.Context) error {
 	var err error
 	// ------------- Path parameter "param" -------------
 	var param ComplexObject
 
-	err = runtime.JSONUnmarshal([]byte(ctx.Param("param")), &param)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "Error unmarshaling parameter 'param' as JSON")
+	{
+		paramValue, err := w.unescapePathParam(ctx.Request(), ctx.Param("param"))
+		if err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, "Error unescaping path parameter 'param'")
+		}
+
+		err = runtime.JSONUnmarshal([]byte(paramValue), &param)
+		if err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, "Error unmarshaling parameter 'param' as JSON")
+		}
 	}
 
 	// Invoke the callback with all the unmarshaled arguments
@@ -618,7 +632,14 @@ func (w *ServerInterfaceWrapper) GetPassThrough(ctx echo.Context) error {
 	// ------------- Path parameter "param" -------------
 	var param string
 
-	param = ctx.Param("param")
+	{
+		paramValue, err := w.unescapePathParam(ctx.Request(), ctx.Param("param"))
+		if err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, "Error unescaping path parameter 'param'")
+		}
+
+		param = paramValue
+	}
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.GetPassThrough(ctx, param)
@@ -889,7 +910,14 @@ func (w *ServerInterfaceWrapper) GetRefPassThroughPath(ctx echo.Context) error {
 	// ------------- Path parameter "param" -------------
 	var param string
 
-	param = ctx.Param("param")
+	{
+		paramValue, err := w.unescapePathParam(ctx.Request(), ctx.Param("param"))
+		if err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, "Error unescaping path parameter 'param'")
+		}
+
+		param = paramValue
+	}
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.GetRefPassThroughPath(ctx, param)
@@ -1014,7 +1042,14 @@ func (w *ServerInterfaceWrapper) GetStartingWithNumber(ctx echo.Context) error {
 	// ------------- Path parameter "1param" -------------
 	var n1param string
 
-	n1param = ctx.Param("1param")
+	{
+		n1paramValue, err := w.unescapePathParam(ctx.Request(), ctx.Param("1param"))
+		if err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, "Error unescaping path parameter '1param'")
+		}
+
+		n1param = n1paramValue
+	}
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.GetStartingWithNumber(ctx, n1param)
@@ -1099,9 +1134,16 @@ func (w *ServerInterfaceWrapper) GetVendorJsonPath(ctx echo.Context) error {
 	// ------------- Path parameter "param" -------------
 	var param ComplexObject
 
-	err = runtime.JSONUnmarshal([]byte(ctx.Param("param")), &param)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "Error unmarshaling parameter 'param' as JSON")
+	{
+		paramValue, err := w.unescapePathParam(ctx.Request(), ctx.Param("param"))
+		if err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, "Error unescaping path parameter 'param'")
+		}
+
+		err = runtime.JSONUnmarshal([]byte(paramValue), &param)
+		if err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, "Error unmarshaling parameter 'param' as JSON")
+		}
 	}
 
 	// Invoke the callback with all the unmarshaled arguments
