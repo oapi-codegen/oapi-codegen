@@ -44,6 +44,9 @@ type ValidationError struct {
 	Message string   `json:"message"`
 }
 
+// ArrayHeader defines model for ArrayHeader.
+type ArrayHeader = Error
+
 // BadRequest defines model for BadRequest.
 type BadRequest struct {
 	union json.RawMessage
@@ -61,6 +64,96 @@ type NotFound = Error
 // ServiceError defines model for ServiceError.
 type ServiceError struct {
 	union json.RawMessage
+}
+
+// ListThings418TestHeader_Item defines model for ListThings418TestHeader.Item.
+type ListThings418TestHeader_Item struct {
+	Field1               *string        `json:"field1,omitempty"`
+	Field2               *string        `json:"field2,omitempty"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// Getter for additional properties for ListThings418TestHeader_Item. Returns the specified
+// element and whether it was found
+func (a ListThings418TestHeader_Item) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ListThings418TestHeader_Item
+func (a *ListThings418TestHeader_Item) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ListThings418TestHeader_Item to handle AdditionalProperties
+func (a *ListThings418TestHeader_Item) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["field1"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Field1)
+		if err != nil {
+			return fmt.Errorf("error reading 'field1': %w", err)
+		}
+		delete(object, "field1")
+	}
+
+	if raw, found := object["field2"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Field2)
+		if err != nil {
+			return fmt.Errorf("error reading 'field2': %w", err)
+		}
+		delete(object, "field2")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ListThings418TestHeader_Item to handle AdditionalProperties
+func (a ListThings418TestHeader_Item) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Field1 != nil {
+		object["field1"], err = runtime.JSONMarshal(a.Field1)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'field1': %w", err)
+		}
+	}
+
+	if a.Field2 != nil {
+		object["field2"], err = runtime.JSONMarshal(a.Field2)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'field2': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
 }
 
 // AsError returns the union data inside the BadRequest as a Error
@@ -489,6 +582,11 @@ type ClientWithResponsesInterface interface {
 	ListThingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListThingsResponse, error)
 }
 
+// ListThingsResponse418Headers the declared response headers of an HTTP 418 response for ListThings
+type ListThingsResponse418Headers struct {
+	Test *[]ListThings418TestHeader_Item
+}
+
 // ListThingsResponse422Headers the declared response headers of an HTTP 422 response for ListThings
 type ListThingsResponse422Headers struct {
 	XRequestId string
@@ -505,10 +603,14 @@ type ListThingsResponse struct {
 	JSON404 *NotFound
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *Conflict
+	// JSON418 the response for an HTTP 418 `application/json` response
+	JSON418 *ArrayHeader
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *ServiceError
 	// JSONDefault the response for an HTTP default `application/json` response
 	JSONDefault *BadRequest
+	// Headers418 the parsed response headers for an HTTP 418 response
+	Headers418 *ListThingsResponse418Headers
 	// Headers422 the parsed response headers for an HTTP 422 response
 	Headers422 *ListThingsResponse422Headers
 }
@@ -531,6 +633,11 @@ func (r ListThingsResponse) GetJSON404() *NotFound {
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r ListThingsResponse) GetJSON409() *Conflict {
 	return r.JSON409
+}
+
+// GetJSON418 returns the response for an HTTP 418 `application/json` response
+func (r ListThingsResponse) GetJSON418() *ArrayHeader {
+	return r.JSON418
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -625,6 +732,13 @@ func ParseListThingsResponse(rsp *http.Response) (*ListThingsResponse, error) {
 		}
 		response.JSON409 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 418:
+		var dest ArrayHeader
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON418 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest ServiceError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -650,6 +764,16 @@ func ParseListThingsResponse(rsp *http.Response) (*ListThingsResponse, error) {
 		break // No declared headers
 	case rsp.StatusCode == 409:
 		break // No declared headers
+	case rsp.StatusCode == 418:
+		var headers ListThingsResponse418Headers
+		if values := rsp.Header.Values("Test"); len(values) > 0 {
+			var value []ListThings418TestHeader_Item
+			if err := runtime.BindStyledParameterWithOptions("simple", "Test", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Test = &value
+		}
+		response.Headers418 = &headers
 	case rsp.StatusCode == 422:
 		var headers ListThingsResponse422Headers
 		if values := rsp.Header.Values("X-Request-Id"); len(values) > 0 {
@@ -820,6 +944,105 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	return m
 }
 
+// ArrayHeaderTestHeader_Item defines model for ArrayHeaderTestHeader.Item.
+type ArrayHeaderTestHeader_Item struct {
+	Field1               *string        `json:"field1,omitempty"`
+	Field2               *string        `json:"field2,omitempty"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// Getter for additional properties for ArrayHeaderTestHeader_Item. Returns the specified
+// element and whether it was found
+func (a ArrayHeaderTestHeader_Item) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ArrayHeaderTestHeader_Item
+func (a *ArrayHeaderTestHeader_Item) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ArrayHeaderTestHeader_Item to handle AdditionalProperties
+func (a *ArrayHeaderTestHeader_Item) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["field1"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Field1)
+		if err != nil {
+			return fmt.Errorf("error reading 'field1': %w", err)
+		}
+		delete(object, "field1")
+	}
+
+	if raw, found := object["field2"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Field2)
+		if err != nil {
+			return fmt.Errorf("error reading 'field2': %w", err)
+		}
+		delete(object, "field2")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ArrayHeaderTestHeader_Item to handle AdditionalProperties
+func (a ArrayHeaderTestHeader_Item) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Field1 != nil {
+		object["field1"], err = runtime.JSONMarshal(a.Field1)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'field1': %w", err)
+		}
+	}
+
+	if a.Field2 != nil {
+		object["field2"], err = runtime.JSONMarshal(a.Field2)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'field2': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+type ArrayHeaderResponseHeaders struct {
+	Test *[]ArrayHeaderTestHeader_Item
+}
+type ArrayHeaderJSONResponse struct {
+	Body Error
+
+	Headers ArrayHeaderResponseHeaders
+}
+
 type BadRequestJSONResponse = BadRequest
 
 type ConflictJSONResponse = Conflict
@@ -914,6 +1137,31 @@ func (response ListThings409JSONResponse) VisitListThingsResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(409)
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
+}
+
+type ListThings418JSONResponse struct{ ArrayHeaderJSONResponse }
+
+func (response ListThings418JSONResponse) VisitListThingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Test != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Test", *response.Headers.Test, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "array", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Test: %w", err)
+			}
+			w.Header().Set("Test", v)
+		}
+	}
+	w.WriteHeader(418)
 	if _, err := buf.WriteTo(w); err != nil {
 		return errors.Join(http.ErrAbortHandler, err)
 	}

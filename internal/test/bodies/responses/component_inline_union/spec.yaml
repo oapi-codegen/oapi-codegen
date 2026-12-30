@@ -23,6 +23,8 @@ paths:
           $ref: '#/components/responses/ServiceError'
         '409':
           $ref: '#/components/responses/Conflict'
+        '418':
+          $ref: '#/components/responses/ArrayHeader'
         default:
           $ref: '#/components/responses/BadRequest'
 components:
@@ -72,6 +74,25 @@ components:
     # Control: a plain $ref schema, which has always generated fine.
     NotFound:
       description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    # From issue-1276: a component response whose header is an array of objects with additionalProperties must declare the hoisted item type for the strict envelope
+    ArrayHeader:
+      description: Response with an array header of objects
+      headers:
+        Test:
+          schema:
+            type: array
+            items:
+              type: object
+              properties:
+                field1:
+                  type: string
+                field2:
+                  type: string
+              additionalProperties: true
       content:
         application/json:
           schema:

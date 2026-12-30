@@ -1145,14 +1145,17 @@ func mergeEquivalentOperationTypes(componentTypes []TypeDefinition, ops []Operat
 }
 
 // strictResponseBodyTypes returns the types nested in the bodies of the strict
-// server's components/responses envelopes that are form or text.
+// server's components/responses envelopes that are form or text, plus the
+// types nested in those envelopes' response headers.
 //
 // Such an envelope is typed by its schema, as a JSON one is, and the types
 // nested in the schema are named after the component:
 // <Component><Tag>ResponseBody<Property>. For JSON the model pass declares the
 // component's types and the envelope uses those. For form and text nothing
 // does, since no client decodes them, and the copies that each operation
-// declares are named after the operation.
+// declares are named after the operation. Header types are named after the
+// component as well, so the model pass does not declare them either
+// (issue #1276).
 func strictResponseBodyTypes(responses []ResponseDefinition) []TypeDefinition {
 	var types []TypeDefinition
 	for _, response := range responses {
@@ -1161,6 +1164,9 @@ func strictResponseBodyTypes(responses []ResponseDefinition) []TypeDefinition {
 				continue
 			}
 			types = append(types, content.Schema.AdditionalTypes...)
+		}
+		for _, header := range response.Headers {
+			types = append(types, header.Schema.AdditionalTypes...)
 		}
 	}
 	return types
@@ -1197,6 +1203,7 @@ func generateStrictResponseBodyTypes(t *template.Template, responses []ResponseD
 		}
 		td.ForceEnumPrefix = true
 		types = append(types, td)
+		declared[td.TypeName] = td
 	}
 	if len(types) == 0 {
 		return "", nil

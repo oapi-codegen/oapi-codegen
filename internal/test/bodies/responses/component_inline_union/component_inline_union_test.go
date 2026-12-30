@@ -53,6 +53,13 @@ func (strictServer) ListThings(ctx context.Context, request ListThingsRequestObj
 			return nil, err
 		}
 		return ListThings409JSONResponse{ConflictJSONResponse: body}, nil
+	case "418":
+		// Issue #1276: the component envelope names the hoisted array item
+		// after the component response, not after the operation. The header
+		// stays unset here because simple-style binding cannot carry objects.
+		return ListThings418JSONResponse{ArrayHeaderJSONResponse{
+			Body: Error{Error: "teapot", Message: "short and stout"},
+		}}, nil
 	case "404":
 		return ListThings404JSONResponse{NotFoundJSONResponse{Error: "not_found", Message: "no such thing"}}, nil
 	case "default":
@@ -194,4 +201,48 @@ func TestComponentInlineUnionDefaultResponseIsSerialized(t *testing.T) {
 	var got json.RawMessage
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
 	assert.JSONEq(t, wantValidationError, string(got))
+}
+
+// A component response whose header is an array of objects with
+// additionalProperties must compile the strict envelope and the client
+// parser, both of which name the hoisted item type.
+func TestComponentArrayHeaderResponseIsSerialized(t *testing.T) {
+	field1 := "a"
+	items := []ArrayHeaderTestHeader_Item{{Field1: &field1}}
+	envelope := ListThings418JSONResponse{ArrayHeaderJSONResponse{
+		Body:    Error{Error: "teapot", Message: "short and stout"},
+		Headers: ArrayHeaderResponseHeaders{Test: &items},
+	}}
+	require.NotNil(t, envelope.Headers.Test)
+	require.Len(t, *envelope.Headers.Test, 1)
+
+	srv := newTestServer(t)
+	resp := get(t, srv, "418")
+	assert.Equal(t, http.StatusTeapot, resp.StatusCode)
+
+	var got Error
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
+	assert.Equal(t, Error{Error: "teapot", Message: "short and stout"}, got)
+}
+
+func TestClientParsesComponentArrayHeaderResponse(t *testing.T) {
+	srv := newTestServer(t)
+
+	client, err := NewClientWithResponses(srv.URL, WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
+		req.Header.Set("X-Status", "418")
+		return nil
+	}))
+	require.NoError(t, err)
+
+	resp, err := client.ListThingsWithResponse(context.Background())
+	require.NoError(t, err)
+	require.NotNil(t, resp.JSON418)
+	assert.Equal(t, "teapot", resp.JSON418.Error)
+	require.NotNil(t, resp.Headers418)
+	assert.Nil(t, resp.Headers418.Test)
+
+	field1 := "a"
+	items := []ListThings418TestHeader_Item{{Field1: &field1}}
+	resp.Headers418.Test = &items
+	require.Len(t, *resp.Headers418.Test, 1)
 }
