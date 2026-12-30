@@ -2785,7 +2785,15 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 		var responseHeaderDefinitions []ResponseHeaderDefinition
 		for _, headerName := range SortedMapKeys(response.Headers) {
 			header := response.Headers[headerName]
-			contentSchema, err := GenerateGoSchema(header.Value.Schema, []string{})
+			// A length-1 path names hoisted types such as array items after
+			// the operation, status and header, so two headers cannot both
+			// emit a bare "Item" (issue #1276). Length 1 also keeps top-level
+			// header schemas on the same enum/anonymous-hoist rules as before.
+			headerPath := []string{operationID + statusCode + SchemaNameToTypeName(headerName) + "Header"}
+			if operationID == "" {
+				headerPath = []string{statusCode + SchemaNameToTypeName(headerName) + "Header"}
+			}
+			contentSchema, err := GenerateGoSchema(header.Value.Schema, headerPath)
 			if err != nil {
 				return nil, fmt.Errorf("error generating response header definition for %s header %q: %w", responseLabel, headerName, err)
 			}
@@ -2930,6 +2938,15 @@ func GenerateTypeDefsForOperation(op OperationDefinition) []TypeDefinition {
 	for _, resp := range op.Responses {
 		for _, content := range resp.Contents {
 			typeDefs = append(typeDefs, withModelComments(content.Schema.AdditionalTypes)...)
+		}
+		// Header schemas can hoist nested types (array items, additional
+		// properties, ...). Skip them when the path item is imported: the
+		// external package already declares those types, and the local
+		// schema is qualified with that package (issue #1276).
+		if externalPackageFor(op.PathItemRef) == "" {
+			for _, header := range resp.Headers {
+				typeDefs = append(typeDefs, withModelComments(header.Schema.AdditionalTypes)...)
+			}
 		}
 	}
 	return typeDefs

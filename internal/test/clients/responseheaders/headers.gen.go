@@ -5,6 +5,8 @@ package responseheaders
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -21,6 +23,276 @@ type Data struct {
 
 // NotFound defines model for NotFound.
 type NotFound = Data
+
+// ListItems200TestHeader_Item defines model for ListItems200TestHeader.Item.
+type ListItems200TestHeader_Item struct {
+	Field1               *string        `json:"field1,omitempty"`
+	Field2               *string        `json:"field2,omitempty"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// ListOtherItems200TestHeader_Item defines model for ListOtherItems200TestHeader.Item.
+type ListOtherItems200TestHeader_Item struct {
+	Field1               *string        `json:"field1,omitempty"`
+	Field2               *string        `json:"field2,omitempty"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// ListRefItems200TestHeader_Item defines model for ListRefItems200TestHeader.Item.
+type ListRefItems200TestHeader_Item struct {
+	Field1               *string        `json:"field1,omitempty"`
+	Field2               *string        `json:"field2,omitempty"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// Getter for additional properties for ListItems200TestHeader_Item. Returns the specified
+// element and whether it was found
+func (a ListItems200TestHeader_Item) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ListItems200TestHeader_Item
+func (a *ListItems200TestHeader_Item) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ListItems200TestHeader_Item to handle AdditionalProperties
+func (a *ListItems200TestHeader_Item) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["field1"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Field1)
+		if err != nil {
+			return fmt.Errorf("error reading 'field1': %w", err)
+		}
+		delete(object, "field1")
+	}
+
+	if raw, found := object["field2"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Field2)
+		if err != nil {
+			return fmt.Errorf("error reading 'field2': %w", err)
+		}
+		delete(object, "field2")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ListItems200TestHeader_Item to handle AdditionalProperties
+func (a ListItems200TestHeader_Item) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Field1 != nil {
+		object["field1"], err = runtime.JSONMarshal(a.Field1)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'field1': %w", err)
+		}
+	}
+
+	if a.Field2 != nil {
+		object["field2"], err = runtime.JSONMarshal(a.Field2)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'field2': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for ListOtherItems200TestHeader_Item. Returns the specified
+// element and whether it was found
+func (a ListOtherItems200TestHeader_Item) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ListOtherItems200TestHeader_Item
+func (a *ListOtherItems200TestHeader_Item) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ListOtherItems200TestHeader_Item to handle AdditionalProperties
+func (a *ListOtherItems200TestHeader_Item) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["field1"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Field1)
+		if err != nil {
+			return fmt.Errorf("error reading 'field1': %w", err)
+		}
+		delete(object, "field1")
+	}
+
+	if raw, found := object["field2"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Field2)
+		if err != nil {
+			return fmt.Errorf("error reading 'field2': %w", err)
+		}
+		delete(object, "field2")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ListOtherItems200TestHeader_Item to handle AdditionalProperties
+func (a ListOtherItems200TestHeader_Item) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Field1 != nil {
+		object["field1"], err = runtime.JSONMarshal(a.Field1)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'field1': %w", err)
+		}
+	}
+
+	if a.Field2 != nil {
+		object["field2"], err = runtime.JSONMarshal(a.Field2)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'field2': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for ListRefItems200TestHeader_Item. Returns the specified
+// element and whether it was found
+func (a ListRefItems200TestHeader_Item) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ListRefItems200TestHeader_Item
+func (a *ListRefItems200TestHeader_Item) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ListRefItems200TestHeader_Item to handle AdditionalProperties
+func (a *ListRefItems200TestHeader_Item) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["field1"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Field1)
+		if err != nil {
+			return fmt.Errorf("error reading 'field1': %w", err)
+		}
+		delete(object, "field1")
+	}
+
+	if raw, found := object["field2"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Field2)
+		if err != nil {
+			return fmt.Errorf("error reading 'field2': %w", err)
+		}
+		delete(object, "field2")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ListRefItems200TestHeader_Item to handle AdditionalProperties
+func (a ListRefItems200TestHeader_Item) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Field1 != nil {
+		object["field1"], err = runtime.JSONMarshal(a.Field1)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'field1': %w", err)
+		}
+	}
+
+	if a.Field2 != nil {
+		object["field2"], err = runtime.JSONMarshal(a.Field2)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'field2': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -99,6 +371,15 @@ type ClientInterface interface {
 	// GetFoo performs a GET /foo (the `GetFoo` operationId) request.
 	GetFoo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListItems performs a GET /items (the `ListItems` operationId) request.
+	ListItems(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListOtherItems performs a GET /items-other (the `ListOtherItems` operationId) request.
+	ListOtherItems(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListRefItems performs a GET /items-ref (the `ListRefItems` operationId) request.
+	ListRefItems(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// StartJob performs a POST /jobs (the `StartJob` operationId) request.
 	StartJob(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -115,6 +396,45 @@ type ClientInterface interface {
 // GetFoo performs a GET /foo (the `GetFoo` operationId) request.
 func (c *Client) GetFoo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetFooRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListItems performs a GET /items (the `ListItems` operationId) request.
+func (c *Client) ListItems(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListItemsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListOtherItems performs a GET /items-other (the `ListOtherItems` operationId) request.
+func (c *Client) ListOtherItems(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListOtherItemsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListRefItems performs a GET /items-ref (the `ListRefItems` operationId) request.
+func (c *Client) ListRefItems(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRefItemsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -187,6 +507,87 @@ func NewGetFooRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/foo"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListItemsRequest constructs an http.Request for the ListItems method
+func NewListItemsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/items"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListOtherItemsRequest constructs an http.Request for the ListOtherItems method
+func NewListOtherItemsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/items-other"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListRefItemsRequest constructs an http.Request for the ListRefItems method
+func NewListRefItemsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/items-ref"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -361,6 +762,21 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	GetFooWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFooResponse, error)
 
+	// ListItemsWithResponse performs a GET /items (the `ListItems` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListItemsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListItemsResponse, error)
+
+	// ListOtherItemsWithResponse performs a GET /items-other (the `ListOtherItems` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListOtherItemsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListOtherItemsResponse, error)
+
+	// ListRefItemsWithResponse performs a GET /items-ref (the `ListRefItems` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListRefItemsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListRefItemsResponse, error)
+
 	// StartJobWithResponse performs a POST /jobs (the `StartJob` operationId) request.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -447,6 +863,129 @@ func (r GetFooResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetFooResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListItemsResponse200Headers the declared response headers of an HTTP 200 response for ListItems
+type ListItemsResponse200Headers struct {
+	Test *[]ListItems200TestHeader_Item
+}
+
+type ListItemsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListItemsResponse200Headers
+}
+
+// GetBody returns the raw response body bytes
+func (r ListItemsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListItemsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListItemsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListItemsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListOtherItemsResponse200Headers the declared response headers of an HTTP 200 response for ListOtherItems
+type ListOtherItemsResponse200Headers struct {
+	Test *[]ListOtherItems200TestHeader_Item
+}
+
+type ListOtherItemsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListOtherItemsResponse200Headers
+}
+
+// GetBody returns the raw response body bytes
+func (r ListOtherItemsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListOtherItemsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListOtherItemsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListOtherItemsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListRefItemsResponse200Headers the declared response headers of an HTTP 200 response for ListRefItems
+type ListRefItemsResponse200Headers struct {
+	Test *[]ListRefItems200TestHeader_Item
+}
+
+type ListRefItemsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListRefItemsResponse200Headers
+}
+
+// GetBody returns the raw response body bytes
+func (r ListRefItemsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListRefItemsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListRefItemsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListRefItemsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -642,6 +1181,39 @@ func (c *ClientWithResponses) GetFooWithResponse(ctx context.Context, reqEditors
 	return ParseGetFooResponse(rsp)
 }
 
+// ListItemsWithResponse performs a GET /items (the `ListItems` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListItemsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListItemsResponse, error) {
+	rsp, err := c.ListItems(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListItemsResponse(rsp)
+}
+
+// ListOtherItemsWithResponse performs a GET /items-other (the `ListOtherItems` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListOtherItemsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListOtherItemsResponse, error) {
+	rsp, err := c.ListOtherItems(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListOtherItemsResponse(rsp)
+}
+
+// ListRefItemsWithResponse performs a GET /items-ref (the `ListRefItems` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListRefItemsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListRefItemsResponse, error) {
+	rsp, err := c.ListRefItems(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRefItemsResponse(rsp)
+}
+
 // StartJobWithResponse performs a POST /jobs (the `StartJob` operationId) request.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -761,6 +1333,93 @@ func ParseGetFooResponse(rsp *http.Response) (*GetFooResponse, error) {
 			headers.RetryAfter = &value
 		}
 		response.HeadersDefault = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListItemsResponse parses an HTTP response from a ListItemsWithResponse call
+func ParseListItemsResponse(rsp *http.Response) (*ListItemsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListItemsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListItemsResponse200Headers
+		if values := rsp.Header.Values("Test"); len(values) > 0 {
+			var value []ListItems200TestHeader_Item
+			if err := runtime.BindStyledParameterWithOptions("simple", "Test", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Test = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListOtherItemsResponse parses an HTTP response from a ListOtherItemsWithResponse call
+func ParseListOtherItemsResponse(rsp *http.Response) (*ListOtherItemsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListOtherItemsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListOtherItemsResponse200Headers
+		if values := rsp.Header.Values("Test"); len(values) > 0 {
+			var value []ListOtherItems200TestHeader_Item
+			if err := runtime.BindStyledParameterWithOptions("simple", "Test", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Test = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListRefItemsResponse parses an HTTP response from a ListRefItemsWithResponse call
+func ParseListRefItemsResponse(rsp *http.Response) (*ListRefItemsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListRefItemsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListRefItemsResponse200Headers
+		if values := rsp.Header.Values("Test"); len(values) > 0 {
+			var value []ListRefItems200TestHeader_Item
+			if err := runtime.BindStyledParameterWithOptions("simple", "Test", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Test = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

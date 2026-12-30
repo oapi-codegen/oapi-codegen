@@ -95,6 +95,54 @@ paths:
             "retry-after":
               schema:
                 type: integer
+  /items:
+    get:
+      # From issue-1276: response header array of objects with additionalProperties must declare the hoisted item type
+      operationId: listItems
+      responses:
+        200:
+          description: "items"
+          headers:
+            Test:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    field1:
+                      type: string
+                    field2:
+                      type: string
+                  additionalProperties: true
+  /items-other:
+    get:
+      # From issue-1276: a second operation with the same response header name must get a unique hoisted item type
+      operationId: listOtherItems
+      responses:
+        200:
+          description: "other items"
+          headers:
+            Test:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    field1:
+                      type: string
+                    field2:
+                      type: string
+                  additionalProperties: true
+  /items-ref:
+    get:
+      # From issue-1276: a response header $ref to components.headers with an array of objects must declare the hoisted item type
+      operationId: listRefItems
+      responses:
+        200:
+          description: "referenced items"
+          headers:
+            Test:
+              $ref: "#/components/headers/TestItems"
 components:
   responses:
     NotFound:
@@ -108,6 +156,18 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/data"
+  headers:
+    TestItems:
+      schema:
+        type: array
+        items:
+          type: object
+          properties:
+            field1:
+              type: string
+            field2:
+              type: string
+          additionalProperties: true
   schemas:
     data:
       type: object

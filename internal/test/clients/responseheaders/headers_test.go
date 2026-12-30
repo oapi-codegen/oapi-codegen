@@ -207,3 +207,46 @@ func TestStartJobBareRangeStillBindsDefaultHeadersOn500(t *testing.T) {
 	require.NotNil(t, rsp.HeadersDefault.RetryAfter)
 	assert.Equal(t, 3, *rsp.HeadersDefault.RetryAfter)
 }
+
+func TestParsesArrayOfObjectsResponseHeader(t *testing.T) {
+	// The generated package must compile with a named item type, and
+	// Parse*Response must allocate the typed Headers200 field.
+	rsp, err := ParseListItemsResponse(makeResponse(200, nil, ``))
+	require.NoError(t, err)
+
+	require.NotNil(t, rsp.Headers200)
+	assert.Nil(t, rsp.Headers200.Test)
+
+	field1 := "a"
+	items := []ListItems200TestHeader_Item{{Field1: &field1}}
+	rsp.Headers200.Test = &items
+	require.Len(t, *rsp.Headers200.Test, 1)
+	require.NotNil(t, (*rsp.Headers200.Test)[0].Field1)
+	assert.Equal(t, "a", *(*rsp.Headers200.Test)[0].Field1)
+}
+
+func TestParsesArrayOfObjectsResponseHeaderOnSecondOperation(t *testing.T) {
+	rsp, err := ParseListOtherItemsResponse(makeResponse(200, nil, ``))
+	require.NoError(t, err)
+
+	require.NotNil(t, rsp.Headers200)
+	assert.Nil(t, rsp.Headers200.Test)
+
+	field1 := "a"
+	items := []ListOtherItems200TestHeader_Item{{Field1: &field1}}
+	rsp.Headers200.Test = &items
+	require.Len(t, *rsp.Headers200.Test, 1)
+}
+
+func TestParsesReferencedArrayOfObjectsResponseHeader(t *testing.T) {
+	rsp, err := ParseListRefItemsResponse(makeResponse(200, nil, ``))
+	require.NoError(t, err)
+
+	require.NotNil(t, rsp.Headers200)
+	assert.Nil(t, rsp.Headers200.Test)
+
+	field2 := "b"
+	items := []ListRefItems200TestHeader_Item{{Field2: &field2}}
+	rsp.Headers200.Test = &items
+	require.Len(t, *rsp.Headers200.Test, 1)
+}
