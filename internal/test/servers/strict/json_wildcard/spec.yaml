@@ -1,0 +1,43 @@
+# From issue-2785: the handler chooses the JSON media type even for a 200
+# without response headers.
+openapi: "3.0.3"
+info: {title: Strict JSON media type ranges, version: "1"}
+paths:
+  /document:
+    get:
+      operationId: getDocument
+      responses:
+        "200":
+          description: An inline object, a referenced schema or a timestamp
+          content:
+            application/*+json:
+              schema:
+                type: object
+                required: [name]
+                properties:
+                  name: {type: string}
+            application/vnd.*+json:
+              schema:
+                $ref: "./common.yaml#/components/schemas/Document"
+            application/vnd.acme.*:
+              schema: {type: string, format: date-time}
+  /local:
+    get:
+      operationId: getLocal
+      responses:
+        "200":
+          $ref: "#/components/responses/DocumentResult"
+  /external:
+    get:
+      operationId: getExternal
+      responses:
+        "200":
+          $ref: "./common.yaml#/components/responses/DocumentResult"
+components:
+  responses:
+    DocumentResult:
+      description: A document with extra fields
+      content:
+        application/*+json:
+          schema:
+            $ref: "./common.yaml#/components/schemas/Document"

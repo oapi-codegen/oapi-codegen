@@ -1,0 +1,18 @@
+openapi: "3.0.3"
+info: {title: Shared documents, version: "1"}
+paths: {}
+components:
+  schemas:
+    Document:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+      additionalProperties: true
+  responses:
+    DocumentResult:
+      description: A document with extra fields
+      content:
+        application/*+json:
+          schema:
+            $ref: "#/components/schemas/Document"

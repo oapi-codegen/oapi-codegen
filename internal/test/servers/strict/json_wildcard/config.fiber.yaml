@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../../../../configuration-schema.json
+package: fiber
+generate:
+  fiber-server: true
+  strict-server: true
+  models: true
+output-options:
+  content-types:
+    Vendor+json: ['^application/vnd\.acme\..*$']
+import-mapping:
+  ./common.yaml: github.com/oapi-codegen/oapi-codegen/v2/internal/test/servers/strict/json_wildcard/common
+output: fiber/server.gen.go

@@ -1660,16 +1660,10 @@ func (r ResponseContentDefinition) usesSchemaReceiver() bool {
 
 // CanUseDirectResponseType reports whether the strict response can use its
 // wire type directly instead of exposing a Body field.
-// Multipart wildcards such as multipart/* need a ContentType field, so they
-// cannot use the callback type directly.
+// Media type ranges such as application/*+json and multipart/* need a
+// ContentType field for the concrete media type chosen by the handler.
 func (r ResponseContentDefinition) CanUseDirectResponseType() bool {
-	if !r.IsSupported() || r.NeedsBodyWrapper {
-		return false
-	}
-	if r.IsMultipart() && !r.HasFixedContentType() {
-		return false
-	}
-	return true
+	return r.IsSupported() && !r.NeedsBodyWrapper && r.HasFixedContentType()
 }
 
 // ConvertsJSONEnvelope reports whether a strict-server visitor that encodes
