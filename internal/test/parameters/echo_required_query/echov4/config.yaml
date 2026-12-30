@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../../../../configuration-schema.json
+package: echov4
+generate:
+  echo-server: true
+  models: true
+output: server.gen.go
+output-options:
+  echo-redact-bind-errors: true

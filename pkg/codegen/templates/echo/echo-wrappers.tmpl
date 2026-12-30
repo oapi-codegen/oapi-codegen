@@ -41,6 +41,12 @@ func (w *ServerInterfaceWrapper) {{.OperationId}} (ctx {{block "echo.ctxType" .}
     {{if .IsStyled}}
     err = runtime.BindQueryParameterWithOptions("{{.Style}}", {{.Explode}}, {{.Required}}, "{{.ParamName}}", ctx.QueryParams(), &params.{{.GoName}}, runtime.BindQueryParameterOptions{Type: "{{.SchemaType}}", Format: "{{.SchemaFormat}}"{{unionTypes .SchemaTypes}}})
     if err != nil {
+    {{- if opts.OutputOptions.EchoRedactBindErrors}}
+        var requiredError *runtime.RequiredParameterError
+        if errors.As(err, &requiredError) {
+            return echo.NewHTTPError(http.StatusBadRequest, "Query argument {{.ParamName}} is required, but not found"){{template "echo.attachErr"}}
+        }
+    {{- end}}
         return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter {{.ParamName}}{{if opts.OutputOptions.EchoRedactBindErrors}}{{if .QueryKeysDiffer}}"{{else}}: '%s'", strings.Join(ctx.QueryParams()["{{.ParamName}}"], ","){{end}}{{else}}: %s", err{{end}})){{template "echo.attachErr"}}
     }
     {{else}}

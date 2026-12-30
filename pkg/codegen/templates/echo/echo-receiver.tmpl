@@ -32,6 +32,12 @@ func {{$opid}}{{$.Prefix}}Handler(si {{$.Prefix}}ReceiverInterface, middlewares 
         {{if .IsStyled}}
         err = runtime.BindQueryParameterWithOptions("{{.Style}}", {{.Explode}}, {{.Required}}, "{{.ParamName}}", ctx.QueryParams(), &params.{{.GoName}}, runtime.BindQueryParameterOptions{Type: "{{.SchemaType}}", Format: "{{.SchemaFormat}}"{{unionTypes .SchemaTypes}}})
         if err != nil {
+        {{- if opts.OutputOptions.EchoRedactBindErrors}}
+            var requiredError *runtime.RequiredParameterError
+            if errors.As(err, &requiredError) {
+                return echo.NewHTTPError(http.StatusBadRequest, "Query argument {{.ParamName}} is required, but not found"){{$.AttachErr}}
+            }
+        {{- end}}
             return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter {{.ParamName}}{{if opts.OutputOptions.EchoRedactBindErrors}}{{if .QueryKeysDiffer}}"{{else}}: '%s'", strings.Join(ctx.QueryParams()["{{.ParamName}}"], ","){{end}}{{else}}: %s", err{{end}})){{if opts.OutputOptions.EchoRedactBindErrors}}{{$.AttachErr}}{{end}}
         }
         {{else}}

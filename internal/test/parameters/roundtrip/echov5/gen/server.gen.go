@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"compress/flate"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -257,6 +258,10 @@ func (w *ServerInterfaceWrapper) EnumParams(ctx *echo.Context) error {
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "enumPathParam", ctx.QueryParams(), &params.EnumPathParam, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
 	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			return echo.NewHTTPError(http.StatusBadRequest, "Query argument enumPathParam is required, but not found").Wrap(err)
+		}
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter enumPathParam: '%s'", strings.Join(ctx.QueryParams()["enumPathParam"], ","))).Wrap(err)
 	}
 
@@ -660,6 +665,10 @@ func (w *ServerInterfaceWrapper) GetDeepObject(ctx *echo.Context) error {
 
 	err = runtime.BindQueryParameterWithOptions("deepObject", true, true, "deepObj", ctx.QueryParams(), &params.DeepObj, runtime.BindQueryParameterOptions{Type: "", Format: ""})
 	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			return echo.NewHTTPError(http.StatusBadRequest, "Query argument deepObj is required, but not found").Wrap(err)
+		}
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter deepObj")).Wrap(err)
 	}
 
@@ -678,6 +687,10 @@ func (w *ServerInterfaceWrapper) GetQueryDelimited(ctx *echo.Context) error {
 
 	err = runtime.BindQueryParameterWithOptions("spaceDelimited", false, false, "sa", ctx.QueryParams(), &params.Sa, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			return echo.NewHTTPError(http.StatusBadRequest, "Query argument sa is required, but not found").Wrap(err)
+		}
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter sa: '%s'", strings.Join(ctx.QueryParams()["sa"], ","))).Wrap(err)
 	}
 
@@ -685,6 +698,10 @@ func (w *ServerInterfaceWrapper) GetQueryDelimited(ctx *echo.Context) error {
 
 	err = runtime.BindQueryParameterWithOptions("pipeDelimited", false, false, "pa", ctx.QueryParams(), &params.Pa, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			return echo.NewHTTPError(http.StatusBadRequest, "Query argument pa is required, but not found").Wrap(err)
+		}
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter pa: '%s'", strings.Join(ctx.QueryParams()["pa"], ","))).Wrap(err)
 	}
 
@@ -703,6 +720,10 @@ func (w *ServerInterfaceWrapper) GetQueryForm(ctx *echo.Context) error {
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "ea", ctx.QueryParams(), &params.Ea, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			return echo.NewHTTPError(http.StatusBadRequest, "Query argument ea is required, but not found").Wrap(err)
+		}
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ea: '%s'", strings.Join(ctx.QueryParams()["ea"], ","))).Wrap(err)
 	}
 
@@ -710,6 +731,10 @@ func (w *ServerInterfaceWrapper) GetQueryForm(ctx *echo.Context) error {
 
 	err = runtime.BindQueryParameterWithOptions("form", false, false, "a", ctx.QueryParams(), &params.A, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			return echo.NewHTTPError(http.StatusBadRequest, "Query argument a is required, but not found").Wrap(err)
+		}
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter a: '%s'", strings.Join(ctx.QueryParams()["a"], ","))).Wrap(err)
 	}
 
@@ -717,6 +742,10 @@ func (w *ServerInterfaceWrapper) GetQueryForm(ctx *echo.Context) error {
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "eo", ctx.QueryParams(), &params.Eo, runtime.BindQueryParameterOptions{Type: "", Format: ""})
 	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			return echo.NewHTTPError(http.StatusBadRequest, "Query argument eo is required, but not found").Wrap(err)
+		}
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter eo")).Wrap(err)
 	}
 
@@ -724,6 +753,10 @@ func (w *ServerInterfaceWrapper) GetQueryForm(ctx *echo.Context) error {
 
 	err = runtime.BindQueryParameterWithOptions("form", false, false, "o", ctx.QueryParams(), &params.O, runtime.BindQueryParameterOptions{Type: "", Format: ""})
 	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			return echo.NewHTTPError(http.StatusBadRequest, "Query argument o is required, but not found").Wrap(err)
+		}
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter o: '%s'", strings.Join(ctx.QueryParams()["o"], ","))).Wrap(err)
 	}
 
@@ -731,6 +764,10 @@ func (w *ServerInterfaceWrapper) GetQueryForm(ctx *echo.Context) error {
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "ep", ctx.QueryParams(), &params.Ep, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
 	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			return echo.NewHTTPError(http.StatusBadRequest, "Query argument ep is required, but not found").Wrap(err)
+		}
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ep: '%s'", strings.Join(ctx.QueryParams()["ep"], ","))).Wrap(err)
 	}
 
@@ -738,6 +775,10 @@ func (w *ServerInterfaceWrapper) GetQueryForm(ctx *echo.Context) error {
 
 	err = runtime.BindQueryParameterWithOptions("form", false, false, "p", ctx.QueryParams(), &params.P, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
 	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			return echo.NewHTTPError(http.StatusBadRequest, "Query argument p is required, but not found").Wrap(err)
+		}
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter p: '%s'", strings.Join(ctx.QueryParams()["p"], ","))).Wrap(err)
 	}
 
@@ -745,6 +786,10 @@ func (w *ServerInterfaceWrapper) GetQueryForm(ctx *echo.Context) error {
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "ps", ctx.QueryParams(), &params.Ps, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			return echo.NewHTTPError(http.StatusBadRequest, "Query argument ps is required, but not found").Wrap(err)
+		}
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ps: '%s'", strings.Join(ctx.QueryParams()["ps"], ","))).Wrap(err)
 	}
 
@@ -765,6 +810,10 @@ func (w *ServerInterfaceWrapper) GetQueryForm(ctx *echo.Context) error {
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "1s", ctx.QueryParams(), &params.N1s, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			return echo.NewHTTPError(http.StatusBadRequest, "Query argument 1s is required, but not found").Wrap(err)
+		}
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter 1s: '%s'", strings.Join(ctx.QueryParams()["1s"], ","))).Wrap(err)
 	}
 
