@@ -2842,7 +2842,7 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 			refParts := strings.Split(responseOrRef.Ref, "/")
 			componentName := SchemaNameToTypeName(refParts[len(refParts)-1])
 
-			var refType string
+			var pkg string
 			switch {
 			case !strings.HasPrefix(responseOrRef.Ref, "#"):
 				// The ref names another file, so qualify the component name with
@@ -2852,23 +2852,25 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 				if _, err := RefPathToGoType(responseOrRef.Ref); err != nil {
 					return nil, fmt.Errorf("error turning reference (%s) into a Go type: %w", responseOrRef.Ref, err)
 				}
-				if pkg := externalPackageFor(responseOrRef.Ref); pkg != "" {
-					refType = fmt.Sprintf("%s.%s", pkg, componentName)
-				} else {
-					refType = componentName
-				}
+				// A self import mapping ("-") leaves pkg empty. The unqualified
+				// name then refers to the envelope declared in the same Go package,
+				// including the root spec's envelope if it declares the same key.
+				pkg = externalPackageFor(responseOrRef.Ref)
 			case externalPkg != "":
 				// The operation came from an externally-ref'd path item, so its
 				// own document is the external file, and the response lives in
 				// the imported package (issue #2308).
-				refType = fmt.Sprintf("%s.%s", externalPkg, componentName)
+				pkg = externalPkg
 			default:
 				// Only a whole component has an envelope. RefPathToGoType is
 				// called for its check of that, not for the name it returns.
 				if _, err := RefPathToGoType(responseOrRef.Ref); err != nil {
 					return nil, fmt.Errorf("error turning reference (%s) into a Go type: %w", responseOrRef.Ref, err)
 				}
-				refType = componentName
+			}
+			refType := componentName
+			if pkg != "" {
+				refType = fmt.Sprintf("%s.%s", pkg, componentName)
 			}
 			// Check if this ref is already used by another response definition. If not use the ref
 			// If we let multiple response definitions alias to same response it will break the type switch

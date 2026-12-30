@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../../../../configuration-schema.json
+package: same_package
+generate:
+  std-http-server: true
+  models: true
+  strict-server: true
+output: server.gen.go
+import-mapping:
+  external.yaml: "-"

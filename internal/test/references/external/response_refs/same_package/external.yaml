@@ -1,0 +1,13 @@
+openapi: 3.0.3
+info:
+  title: External response components
+  version: 1.0.0
+paths: {}
+components:
+  responses:
+    BadRequest:
+      description: Response in the external spec
+      content:
+        application/json:
+          schema:
+            type: string
