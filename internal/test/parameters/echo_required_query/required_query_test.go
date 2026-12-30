@@ -21,7 +21,7 @@ func (serverV4) ListItems(ctx echo.Context, _ echov4.ListItemsParams) error {
 	return ctx.NoContent(http.StatusOK)
 }
 
-func (serverV4) ShadowImports(ctx echo.Context, _, _ string, _ echov4.ShadowImportsParams) error {
+func (serverV4) ShadowImports(ctx echo.Context, _, _, _ string, _ echov4.ShadowImportsParams) error {
 	return ctx.NoContent(http.StatusOK)
 }
 
@@ -31,7 +31,7 @@ func (serverV5) ListItems(ctx *echo5.Context, _ echov5.ListItemsParams) error {
 	return ctx.NoContent(http.StatusOK)
 }
 
-func (serverV5) ShadowImports(ctx *echo5.Context, _, _ string, _ echov5.ShadowImportsParams) error {
+func (serverV5) ShadowImports(ctx *echo5.Context, _, _, _ string, _ echov5.ShadowImportsParams) error {
 	return ctx.NoContent(http.StatusOK)
 }
 
@@ -48,8 +48,8 @@ func TestRequiredQueryBindErrors(t *testing.T) {
 		{"missing scalar", "/items?ids=1", "Query argument limit is required, but not found"},
 		{"missing array", "/items?limit=1", "Query argument ids is required, but not found"},
 		{"empty value sent", "/items?limit=&ids=1", "Invalid format for parameter limit: ''"},
-		{"path named like a package, missing", "/shadow/a/b", "Query argument limit is required, but not found"},
-		{"path named like a package, invalid", "/shadow/a/b?limit=foo", "Invalid format for parameter limit: 'foo'"},
+		{"path named like a package, missing", "/shadow/a/b/c", "Query argument limit is required, but not found"},
+		{"path named like a package, invalid", "/shadow/a/b/c?limit=foo", "Invalid format for parameter limit: 'foo'"},
 		{"invalid value", "/items?limit=foo&ids=1", "Invalid format for parameter limit: 'foo'"},
 	}
 	for version, handler := range map[string]http.Handler{"v4": v4, "v5": v5} {

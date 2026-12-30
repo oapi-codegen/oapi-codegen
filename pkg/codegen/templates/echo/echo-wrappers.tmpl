@@ -2,7 +2,12 @@
 type ServerInterfaceWrapper struct {
     Handler ServerInterface
 }
-
+{{if opts.OutputOptions.EchoRedactBindErrors}}
+// joinQueryValues is a method because a path variable in a handler can hide the strings package.
+func (w *ServerInterfaceWrapper) joinQueryValues(values []string) string {
+    return strings.Join(values, ",")
+}
+{{end}}
 {{range .}}{{$opid := .OperationId}}{{if not .IsAlias}}// {{$opid}} converts echo context to params.
 func (w *ServerInterfaceWrapper) {{.OperationId}} (ctx {{block "echo.ctxType" .}}echo.Context{{end}}) error {
     var err error
@@ -42,12 +47,12 @@ func (w *ServerInterfaceWrapper) {{.OperationId}} (ctx {{block "echo.ctxType" .}
     err = runtime.BindQueryParameterWithOptions("{{.Style}}", {{.Explode}}, {{.Required}}, "{{.ParamName}}", ctx.QueryParams(), &params.{{.GoName}}, runtime.BindQueryParameterOptions{Type: "{{.SchemaType}}", Format: "{{.SchemaFormat}}"{{unionTypes .SchemaTypes}}})
     if err != nil {
     {{- if opts.OutputOptions.EchoRedactBindErrors}}
-        var requiredError *runtime.RequiredParameterError
-        if errors.As(err, &requiredError) {
+        // A path variable can hide the errors package here; the runtime returns this error unwrapped.
+        if _, ok := err.(*runtime.RequiredParameterError); ok {
             return echo.NewHTTPError(http.StatusBadRequest, "Query argument {{.ParamName}} is required, but not found"){{template "echo.attachErr"}}
         }
     {{- end}}
-        return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter {{.ParamName}}{{if opts.OutputOptions.EchoRedactBindErrors}}{{if .QueryKeysDiffer}}"{{else}}: '%s'", strings.Join(ctx.QueryParams()["{{.ParamName}}"], ","){{end}}{{else}}: %s", err{{end}})){{template "echo.attachErr"}}
+        return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter {{.ParamName}}{{if opts.OutputOptions.EchoRedactBindErrors}}{{if .QueryKeysDiffer}}"{{else}}: '%s'", w.joinQueryValues(ctx.QueryParams()["{{.ParamName}}"]){{end}}{{else}}: %s", err{{end}})){{template "echo.attachErr"}}
     }
     {{else}}
     if paramValue := ctx.QueryParam("{{.ParamName}}"); paramValue != "" {

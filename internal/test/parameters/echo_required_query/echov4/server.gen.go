@@ -4,7 +4,6 @@
 package echov4
 
 import (
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -30,13 +29,18 @@ type ServerInterface interface {
 	// (GET /items)
 	ListItems(ctx echo.Context, params ListItemsParams) error
 
-	// (GET /shadow/{errors}/{strings})
-	ShadowImports(ctx echo.Context, pErrors string, pStrings string, params ShadowImportsParams) error
+	// (GET /shadow/{errors}/{strings}/{pErrors})
+	ShadowImports(ctx echo.Context, errors string, strings string, pErrors string, params ShadowImportsParams) error
 }
 
 // ServerInterfaceWrapper converts echo contexts to parameters.
 type ServerInterfaceWrapper struct {
 	Handler ServerInterface
+}
+
+// joinQueryValues is a method because a path variable in a handler can hide the strings package.
+func (w *ServerInterfaceWrapper) joinQueryValues(values []string) string {
+	return strings.Join(values, ",")
 }
 
 // ListItems converts echo context to params.
@@ -49,22 +53,22 @@ func (w *ServerInterfaceWrapper) ListItems(ctx echo.Context) error {
 
 	err = runtime.BindQueryParameterWithOptions("form", true, true, "limit", ctx.QueryParams(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
 	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
+		// A path variable can hide the errors package here; the runtime returns this error unwrapped.
+		if _, ok := err.(*runtime.RequiredParameterError); ok {
 			return echo.NewHTTPError(http.StatusBadRequest, "Query argument limit is required, but not found").SetInternal(err)
 		}
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter limit: '%s'", strings.Join(ctx.QueryParams()["limit"], ","))).SetInternal(err)
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter limit: '%s'", w.joinQueryValues(ctx.QueryParams()["limit"]))).SetInternal(err)
 	}
 
 	// ------------- Required query parameter "ids" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, true, "ids", ctx.QueryParams(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
 	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
+		// A path variable can hide the errors package here; the runtime returns this error unwrapped.
+		if _, ok := err.(*runtime.RequiredParameterError); ok {
 			return echo.NewHTTPError(http.StatusBadRequest, "Query argument ids is required, but not found").SetInternal(err)
 		}
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ids: '%s'", strings.Join(ctx.QueryParams()["ids"], ","))).SetInternal(err)
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter ids: '%s'", w.joinQueryValues(ctx.QueryParams()["ids"]))).SetInternal(err)
 	}
 
 	// Invoke the callback with all the unmarshaled arguments
@@ -76,19 +80,27 @@ func (w *ServerInterfaceWrapper) ListItems(ctx echo.Context) error {
 func (w *ServerInterfaceWrapper) ShadowImports(ctx echo.Context) error {
 	var err error
 	// ------------- Path parameter "errors" -------------
-	var pErrors string
+	var errors string
 
-	err = runtime.BindStyledParameterWithOptions("simple", "errors", ctx.Param("errors"), &pErrors, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "errors", ctx.Param("errors"), &errors, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter errors: '%s'", ctx.Param("errors"))).SetInternal(err)
 	}
 
 	// ------------- Path parameter "strings" -------------
-	var pStrings string
+	var strings string
 
-	err = runtime.BindStyledParameterWithOptions("simple", "strings", ctx.Param("strings"), &pStrings, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "strings", ctx.Param("strings"), &strings, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter strings: '%s'", ctx.Param("strings"))).SetInternal(err)
+	}
+
+	// ------------- Path parameter "pErrors" -------------
+	var pErrors string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pErrors", ctx.Param("pErrors"), &pErrors, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter pErrors: '%s'", ctx.Param("pErrors"))).SetInternal(err)
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
@@ -97,15 +109,15 @@ func (w *ServerInterfaceWrapper) ShadowImports(ctx echo.Context) error {
 
 	err = runtime.BindQueryParameterWithOptions("form", true, true, "limit", ctx.QueryParams(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
 	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
+		// A path variable can hide the errors package here; the runtime returns this error unwrapped.
+		if _, ok := err.(*runtime.RequiredParameterError); ok {
 			return echo.NewHTTPError(http.StatusBadRequest, "Query argument limit is required, but not found").SetInternal(err)
 		}
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter limit: '%s'", strings.Join(ctx.QueryParams()["limit"], ","))).SetInternal(err)
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter limit: '%s'", w.joinQueryValues(ctx.QueryParams()["limit"]))).SetInternal(err)
 	}
 
 	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.ShadowImports(ctx, pErrors, pStrings, params)
+	err = w.Handler.ShadowImports(ctx, errors, strings, pErrors, params)
 	return err
 }
 
@@ -157,6 +169,6 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	}
 
 	router.GET(options.BaseURL+"/items", wrapper.ListItems, options.OperationMiddlewares["listItems"]...)
-	router.GET(options.BaseURL+"/shadow/:errors/:strings", wrapper.ShadowImports, options.OperationMiddlewares["shadowImports"]...)
+	router.GET(options.BaseURL+"/shadow/:errors/:strings/:pErrors", wrapper.ShadowImports, options.OperationMiddlewares["shadowImports"]...)
 
 }

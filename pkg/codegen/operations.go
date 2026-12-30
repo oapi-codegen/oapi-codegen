@@ -252,10 +252,7 @@ func (pd ParameterDefinition) SanitizedParamName() string {
 
 func (pd ParameterDefinition) GoVariableName() string {
 	name := LowercaseFirstCharacters(pd.GoName())
-	// With redacted bind errors, echo handlers call the errors and strings
-	// packages after declaring the path variables, which must not hide them.
-	hidesImport := globalState.options.OutputOptions.EchoRedactBindErrors && (name == "errors" || name == "strings")
-	if IsGoKeyword(name) || hidesImport {
+	if IsGoKeyword(name) {
 		name = "p" + UppercaseFirstCharacter(name)
 	}
 	if unicode.IsNumber([]rune(name)[0]) {
