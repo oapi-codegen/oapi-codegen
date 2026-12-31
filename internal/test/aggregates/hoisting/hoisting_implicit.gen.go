@@ -24,6 +24,13 @@ func (e ImplicitCatKind) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the ImplicitCatKind enum.
+func (ImplicitCatKind) Values() []ImplicitCatKind {
+	return []ImplicitCatKind{
+		Cat,
+	}
+}
+
 // Defines values for ImplicitDogKind.
 const (
 	Dog ImplicitDogKind = "dog"
@@ -36,6 +43,13 @@ func (e ImplicitDogKind) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the ImplicitDogKind enum.
+func (ImplicitDogKind) Values() []ImplicitDogKind {
+	return []ImplicitDogKind{
+		Dog,
 	}
 }
 

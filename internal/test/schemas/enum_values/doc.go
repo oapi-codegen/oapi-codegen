@@ -1,4 +1,4 @@
-// Package enumvalues tests output-options.enum-values-function.
+// Package enumvalues tests the generated Values() method on enum types.
 // From issue-1721: generate a slice of valid values for an enum.
 package enumvalues
 

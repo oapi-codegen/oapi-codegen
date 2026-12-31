@@ -6,4 +6,3 @@ generate:
   server-urls: true
 output-options:
   skip-prune: true
-  enum-values-function: true

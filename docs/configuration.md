@@ -89,7 +89,7 @@ output-options:
   prefer-skip-optional-pointer-with-omitzero: false
   prefer-skip-optional-pointer-on-container-types: false
   skip-enum-validate: false
-  enum-values-function: false
+  skip-enum-values: false
   skip-enum-via-oneof: false
   lenient-union-accessors: false   # schema-merging-behavior v3 only: see <a href="schema-merging.md#variants-with-additionalproperties-false">schema-merging.md</a>
   generate-types-for-anonymous-schemas: false

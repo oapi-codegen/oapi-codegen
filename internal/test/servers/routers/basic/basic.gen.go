@@ -32,6 +32,14 @@ func (e GetWithContentTypeParamsContentType) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the GetWithContentTypeParamsContentType enum.
+func (GetWithContentTypeParamsContentType) Values() []GetWithContentTypeParamsContentType {
+	return []GetWithContentTypeParamsContentType{
+		Json,
+		Text,
+	}
+}
+
 // EveryTypeOptional defines model for EveryTypeOptional.
 type EveryTypeOptional struct {
 	ArrayInlineField     *[]int              `json:"array_inline_field,omitempty"`

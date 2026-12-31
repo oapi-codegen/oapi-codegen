@@ -535,11 +535,13 @@ type OutputOptions struct {
 	// defined constants; set this to true to suppress that method when it
 	// conflicts with user-defined methods of the same name.
 	SkipEnumValidate bool `yaml:"skip-enum-validate,omitempty"`
-	// EnumValuesFunction enables generating a `Values() []<EnumType>` method
-	// on each generated enum type. Each call returns a new slice containing all
-	// defined enum constants in deterministic (sorted constant name) order so
-	// callers can safely modify the returned slice.
-	EnumValuesFunction bool `yaml:"enum-values-function,omitempty"`
+	// SkipEnumValues disables the generation of the `Values()` method on
+	// enum types. By default each generated enum type includes a
+	// `Values() []<EnumType>` method which returns a new slice containing
+	// all defined constants in deterministic (sorted constant name) order;
+	// set this to true to suppress that method when it conflicts with
+	// user-defined methods of the same name.
+	SkipEnumValues bool `yaml:"skip-enum-values,omitempty"`
 	// SkipEnumViaOneOf disables detection of the OpenAPI 3.1 enum-via-oneOf
 	// idiom: a schema with `type: string|integer` and `oneOf:` members that
 	// each carry `const` + `title` will normally be emitted as a Go enum with

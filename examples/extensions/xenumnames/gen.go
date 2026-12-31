@@ -21,6 +21,14 @@ func (e ClientType) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the ClientType enum.
+func (ClientType) Values() []ClientType {
+	return []ClientType{
+		ACT,
+		EXP,
+	}
+}
+
 // Defines values for ClientTypeWithNamesExtension.
 const (
 	ClientTypeWithNamesExtensionActive  ClientTypeWithNamesExtension = "ACT"
@@ -39,6 +47,14 @@ func (e ClientTypeWithNamesExtension) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the ClientTypeWithNamesExtension enum.
+func (ClientTypeWithNamesExtension) Values() []ClientTypeWithNamesExtension {
+	return []ClientTypeWithNamesExtension{
+		ClientTypeWithNamesExtensionActive,
+		ClientTypeWithNamesExtensionExpired,
+	}
+}
+
 // Defines values for ClientTypeWithVarNamesExtension.
 const (
 	ClientTypeWithVarNamesExtensionActive  ClientTypeWithVarNamesExtension = "ACT"
@@ -54,6 +70,14 @@ func (e ClientTypeWithVarNamesExtension) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the ClientTypeWithVarNamesExtension enum.
+func (ClientTypeWithVarNamesExtension) Values() []ClientTypeWithVarNamesExtension {
+	return []ClientTypeWithVarNamesExtension{
+		ClientTypeWithVarNamesExtensionActive,
+		ClientTypeWithVarNamesExtensionExpired,
 	}
 }
 

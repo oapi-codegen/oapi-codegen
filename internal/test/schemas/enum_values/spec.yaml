@@ -31,6 +31,16 @@ components:
         - 1
         - 2
         - 3
+    Ratio:
+      type: number
+      enum:
+        - 0.5
+        - 1.0
+    Flag:
+      type: boolean
+      enum:
+        - true
+        - false
     ColorA:
       type: string
       enum:

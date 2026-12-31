@@ -27,7 +27,7 @@ func (e {{$Enum.TypeName}}) Valid() bool {
     }
 }
 {{end -}}
-{{if $.EnumValuesFunction}}
+{{if not $.SkipEnumValues}}
 // Values returns a new slice containing all defined values of the {{$Enum.TypeName}} enum.
 func ({{$Enum.TypeName}}) Values() []{{$Enum.TypeName}} {
     return []{{$Enum.TypeName}}{

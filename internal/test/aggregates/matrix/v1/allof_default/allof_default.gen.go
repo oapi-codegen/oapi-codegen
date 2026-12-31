@@ -38,6 +38,14 @@ func (e Sort) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Sort enum.
+func (Sort) Values() []Sort {
+	return []Sort{
+		Asc,
+		Desc,
+	}
+}
+
 // Holder defines model for Holder.
 type Holder struct {
 	List *[]Subject          `json:"list,omitempty"`

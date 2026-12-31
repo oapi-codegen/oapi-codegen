@@ -35,6 +35,14 @@ func (e ServerUrlCaseOnlyEnumCollisionModeVariable) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the ServerUrlCaseOnlyEnumCollisionModeVariable enum.
+func (ServerUrlCaseOnlyEnumCollisionModeVariable) Values() []ServerUrlCaseOnlyEnumCollisionModeVariable {
+	return []ServerUrlCaseOnlyEnumCollisionModeVariable{
+		ServerUrlCaseOnlyEnumCollisionModeVariableFoo,
+		ServerUrlCaseOnlyEnumCollisionModeVariableFoo1,
+	}
+}
+
 // Defines values for ServerUrlConflictingDefaultEnumPortVariable.
 const (
 	ServerUrlConflictingDefaultEnumPortVariable443     ServerUrlConflictingDefaultEnumPortVariable = "443"
@@ -53,6 +61,14 @@ func (e ServerUrlConflictingDefaultEnumPortVariable) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the ServerUrlConflictingDefaultEnumPortVariable enum.
+func (ServerUrlConflictingDefaultEnumPortVariable) Values() []ServerUrlConflictingDefaultEnumPortVariable {
+	return []ServerUrlConflictingDefaultEnumPortVariable{
+		ServerUrlConflictingDefaultEnumPortVariable443,
+		ServerUrlConflictingDefaultEnumPortVariableDefault,
+	}
+}
+
 // Defines values for ServerUrlTheProductionAPIServerPortVariable.
 const (
 	ServerUrlTheProductionAPIServerPortVariable443  ServerUrlTheProductionAPIServerPortVariable = "443"
@@ -68,6 +84,14 @@ func (e ServerUrlTheProductionAPIServerPortVariable) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the ServerUrlTheProductionAPIServerPortVariable enum.
+func (ServerUrlTheProductionAPIServerPortVariable) Values() []ServerUrlTheProductionAPIServerPortVariable {
+	return []ServerUrlTheProductionAPIServerPortVariable{
+		ServerUrlTheProductionAPIServerPortVariable443,
+		ServerUrlTheProductionAPIServerPortVariable8443,
 	}
 }
 

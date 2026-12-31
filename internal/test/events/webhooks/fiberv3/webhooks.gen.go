@@ -37,6 +37,15 @@ func (e PetStatusEventStatus) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the PetStatusEventStatus enum.
+func (PetStatusEventStatus) Values() []PetStatusEventStatus {
+	return []PetStatusEventStatus{
+		Available,
+		Pending,
+		Sold,
+	}
+}
+
 // PetStatusEvent defines model for PetStatusEvent.
 type PetStatusEvent struct {
 	Id     string               `json:"id"`

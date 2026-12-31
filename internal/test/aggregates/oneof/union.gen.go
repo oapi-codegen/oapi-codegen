@@ -32,6 +32,13 @@ func (e OnetimeEventKind) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the OnetimeEventKind enum.
+func (OnetimeEventKind) Values() []OnetimeEventKind {
+	return []OnetimeEventKind{
+		Onetime,
+	}
+}
+
 // Defines values for RepeatableEventKind.
 const (
 	Repeatable RepeatableEventKind = "repeatable"
@@ -44,6 +51,13 @@ func (e RepeatableEventKind) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the RepeatableEventKind enum.
+func (RepeatableEventKind) Values() []RepeatableEventKind {
+	return []RepeatableEventKind{
+		Repeatable,
 	}
 }
 

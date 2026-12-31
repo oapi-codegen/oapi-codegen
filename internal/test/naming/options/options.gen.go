@@ -31,6 +31,14 @@ func (e Channel) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Channel enum.
+func (Channel) Values() []Channel {
+	return []Channel{
+		CHANNEL_ALPHA,
+		ChannelB,
+	}
+}
+
 // Defines values for Color.
 const (
 	COLOR_RED   Color = "r"
@@ -49,6 +57,15 @@ func (e Color) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the Color enum.
+func (Color) Values() []Color {
+	return []Color{
+		COLOR_RED,
+		ColorB,
+		Color_green,
 	}
 }
 
@@ -73,6 +90,16 @@ func (e LogLevel) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the LogLevel enum.
+func (LogLevel) Values() []LogLevel {
+	return []LogLevel{
+		LOGLEVELWARN,
+		LOG_LEVEL_DEBUG,
+		Log_Level_Info,
+		Underscore_Hidden,
 	}
 }
 

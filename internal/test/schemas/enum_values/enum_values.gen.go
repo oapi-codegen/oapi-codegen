@@ -139,6 +139,32 @@ func (FieldKind) Values() []FieldKind {
 	}
 }
 
+// Defines values for Flag.
+const (
+	False Flag = false
+	True  Flag = true
+)
+
+// Valid indicates whether the value is a known member of the Flag enum.
+func (e Flag) Valid() bool {
+	switch e {
+	case False:
+		return true
+	case True:
+		return true
+	default:
+		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the Flag enum.
+func (Flag) Values() []Flag {
+	return []Flag{
+		False,
+		True,
+	}
+}
+
 // Defines values for ItemKind.
 const (
 	Book  ItemKind = "book"
@@ -193,19 +219,19 @@ func (MapPart) Values() []MapPart {
 
 // Defines values for Priority.
 const (
-	N1 Priority = 1
-	N2 Priority = 2
-	N3 Priority = 3
+	PriorityN1 Priority = 1
+	PriorityN2 Priority = 2
+	PriorityN3 Priority = 3
 )
 
 // Valid indicates whether the value is a known member of the Priority enum.
 func (e Priority) Valid() bool {
 	switch e {
-	case N1:
+	case PriorityN1:
 		return true
-	case N2:
+	case PriorityN2:
 		return true
-	case N3:
+	case PriorityN3:
 		return true
 	default:
 		return false
@@ -215,9 +241,35 @@ func (e Priority) Valid() bool {
 // Values returns a new slice containing all defined values of the Priority enum.
 func (Priority) Values() []Priority {
 	return []Priority{
-		N1,
-		N2,
-		N3,
+		PriorityN1,
+		PriorityN2,
+		PriorityN3,
+	}
+}
+
+// Defines values for Ratio.
+const (
+	RatioN05 Ratio = 0.5
+	RatioN1  Ratio = 1
+)
+
+// Valid indicates whether the value is a known member of the Ratio enum.
+func (e Ratio) Valid() bool {
+	switch e {
+	case RatioN05:
+		return true
+	case RatioN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the Ratio enum.
+func (Ratio) Values() []Ratio {
+	return []Ratio{
+		RatioN05,
+		RatioN1,
 	}
 }
 
@@ -260,6 +312,9 @@ type ColorB string
 // FieldKind defines model for FieldKind.
 type FieldKind string
 
+// Flag defines model for Flag.
+type Flag bool
+
 // Item defines model for Item.
 type Item struct {
 	Kind *ItemKind `json:"kind,omitempty"`
@@ -273,6 +328,9 @@ type MapPart string
 
 // Priority defines model for Priority.
 type Priority int
+
+// Ratio defines model for Ratio.
+type Ratio float32
 
 // Status defines model for Status.
 type Status string

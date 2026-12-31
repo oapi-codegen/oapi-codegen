@@ -148,6 +148,12 @@ func TestColorJSONRoundTrip(t *testing.T) {
 	assert.Equal(t, Blue, got)
 }
 
+// From issue-1721: enum-via-oneOf types also expose a Values() slice helper.
+func TestEnumViaOneOfValues(t *testing.T) {
+	assert.Equal(t, []Severity{HIGH, LOW, MEDIUM}, []Severity(Severity(0).Values()))
+	assert.Equal(t, []Color{Blue, Green, Red}, []Color(Color("").Values()))
+}
+
 // Negative path: a oneOf where any branch lacks `title` must NOT trigger
 // enum-via-oneOf detection. MixedOneOf is emitted by the standard handler as
 // `type MixedOneOf = string` (an alias), so a plain string is directly

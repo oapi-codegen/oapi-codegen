@@ -35,6 +35,14 @@ func (e Issue1189TestFieldA1) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Issue1189TestFieldA1 enum.
+func (Issue1189TestFieldA1) Values() []Issue1189TestFieldA1 {
+	return []Issue1189TestFieldA1{
+		Issue1189TestFieldA1Bar,
+		Issue1189TestFieldA1Foo,
+	}
+}
+
 // Defines values for Issue1189TestFieldB.
 const (
 	Issue1189TestFieldBBar Issue1189TestFieldB = "bar"
@@ -53,6 +61,14 @@ func (e Issue1189TestFieldB) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Issue1189TestFieldB enum.
+func (Issue1189TestFieldB) Values() []Issue1189TestFieldB {
+	return []Issue1189TestFieldB{
+		Issue1189TestFieldBBar,
+		Issue1189TestFieldBFoo,
+	}
+}
+
 // Defines values for Issue1189TestFieldC1.
 const (
 	Issue1189TestFieldC1Bar Issue1189TestFieldC1 = "bar"
@@ -68,6 +84,14 @@ func (e Issue1189TestFieldC1) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the Issue1189TestFieldC1 enum.
+func (Issue1189TestFieldC1) Values() []Issue1189TestFieldC1 {
+	return []Issue1189TestFieldC1{
+		Issue1189TestFieldC1Bar,
+		Issue1189TestFieldC1Foo,
 	}
 }
 

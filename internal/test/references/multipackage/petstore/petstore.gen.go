@@ -37,6 +37,15 @@ func (e OrderStatus) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the OrderStatus enum.
+func (OrderStatus) Values() []OrderStatus {
+	return []OrderStatus{
+		Approved,
+		Delivered,
+		Placed,
+	}
+}
+
 // Defines values for PetStatus.
 const (
 	PetStatusAvailable PetStatus = "available"
@@ -58,6 +67,15 @@ func (e PetStatus) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the PetStatus enum.
+func (PetStatus) Values() []PetStatus {
+	return []PetStatus{
+		PetStatusAvailable,
+		PetStatusPending,
+		PetStatusSold,
+	}
+}
+
 // Defines values for FindPetsByStatusParamsStatus.
 const (
 	FindPetsByStatusParamsStatusAvailable FindPetsByStatusParamsStatus = "available"
@@ -76,6 +94,15 @@ func (e FindPetsByStatusParamsStatus) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the FindPetsByStatusParamsStatus enum.
+func (FindPetsByStatusParamsStatus) Values() []FindPetsByStatusParamsStatus {
+	return []FindPetsByStatusParamsStatus{
+		FindPetsByStatusParamsStatusAvailable,
+		FindPetsByStatusParamsStatusPending,
+		FindPetsByStatusParamsStatusSold,
 	}
 }
 

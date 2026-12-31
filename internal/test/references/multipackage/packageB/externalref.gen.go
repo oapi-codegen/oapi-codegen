@@ -33,6 +33,14 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Role enum.
+func (Role) Values() []Role {
+	return []Role{
+		RoleAdmin,
+		RoleUser,
+	}
+}
+
 // Defines values for StatusEnum.
 const (
 	Active   StatusEnum = "active"
@@ -48,6 +56,14 @@ func (e StatusEnum) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the StatusEnum enum.
+func (StatusEnum) Values() []StatusEnum {
+	return []StatusEnum{
+		Active,
+		Inactive,
 	}
 }
 

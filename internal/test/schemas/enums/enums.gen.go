@@ -62,6 +62,22 @@ func (e Bar) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Bar enum.
+func (Bar) Values() []Bar {
+	return []Bar{
+		BarBar,
+		BarEmpty,
+		BarFoo,
+		BarFoo1,
+		BarFoo2,
+		BarFooBar,
+		BarFooBar1,
+		BarN1,
+		BarN1Foo,
+		BarUnderscoreFoo,
+	}
+}
+
 // Bar defines model for Bar.
 type Bar string
 

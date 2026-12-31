@@ -41,6 +41,15 @@ func (e InlineHolderList) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the InlineHolderList enum.
+func (InlineHolderList) Values() []InlineHolderList {
+	return []InlineHolderList{
+		InlineHolderListA,
+		InlineHolderListB,
+		InlineHolderListC,
+	}
+}
+
 // Defines values for InlineHolderMap.
 const (
 	InlineHolderMapA InlineHolderMap = "a"
@@ -59,6 +68,15 @@ func (e InlineHolderMap) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the InlineHolderMap enum.
+func (InlineHolderMap) Values() []InlineHolderMap {
+	return []InlineHolderMap{
+		InlineHolderMapA,
+		InlineHolderMapB,
+		InlineHolderMapC,
 	}
 }
 
@@ -83,6 +101,15 @@ func (e InlineHolderOne) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the InlineHolderOne enum.
+func (InlineHolderOne) Values() []InlineHolderOne {
+	return []InlineHolderOne{
+		InlineHolderOneA,
+		InlineHolderOneB,
+		InlineHolderOneC,
+	}
+}
+
 // Defines values for Subject.
 const (
 	SubjectA Subject = "a"
@@ -101,6 +128,15 @@ func (e Subject) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the Subject enum.
+func (Subject) Values() []Subject {
+	return []Subject{
+		SubjectA,
+		SubjectB,
+		SubjectC,
 	}
 }
 
@@ -125,6 +161,15 @@ func (e InlineSubjectResponse) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the InlineSubjectResponse enum.
+func (InlineSubjectResponse) Values() []InlineSubjectResponse {
+	return []InlineSubjectResponse{
+		InlineSubjectResponseA,
+		InlineSubjectResponseB,
+		InlineSubjectResponseC,
+	}
+}
+
 // Defines values for InlineSubjectBody.
 const (
 	InlineSubjectBodyA InlineSubjectBody = "a"
@@ -143,6 +188,15 @@ func (e InlineSubjectBody) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the InlineSubjectBody enum.
+func (InlineSubjectBody) Values() []InlineSubjectBody {
+	return []InlineSubjectBody{
+		InlineSubjectBodyA,
+		InlineSubjectBodyB,
+		InlineSubjectBodyC,
 	}
 }
 
@@ -167,6 +221,15 @@ func (e BodyComponentInlineJSONBody) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the BodyComponentInlineJSONBody enum.
+func (BodyComponentInlineJSONBody) Values() []BodyComponentInlineJSONBody {
+	return []BodyComponentInlineJSONBody{
+		BodyComponentInlineJSONBodyA,
+		BodyComponentInlineJSONBodyB,
+		BodyComponentInlineJSONBodyC,
+	}
+}
+
 // Defines values for BodyInlineJSONBody.
 const (
 	BodyInlineJSONBodyA BodyInlineJSONBody = "a"
@@ -185,6 +248,15 @@ func (e BodyInlineJSONBody) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the BodyInlineJSONBody enum.
+func (BodyInlineJSONBody) Values() []BodyInlineJSONBody {
+	return []BodyInlineJSONBody{
+		BodyInlineJSONBodyA,
+		BodyInlineJSONBodyB,
+		BodyInlineJSONBodyC,
 	}
 }
 
