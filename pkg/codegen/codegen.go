@@ -1816,29 +1816,7 @@ func GenerateEnums(t *template.Template, types []TypeDefinition) (string, error)
 
 	// Now, go through all the enums, and figure out if we have conflicts with
 	// any others.
-	if globalState.options.Compatibility.DisableEnumValueConflictResolution {
-		// Legacy behavior: compare generated constant names via GetValues().
-		// This is order-dependent because GetValues() reflects already-applied
-		// prefixes, so enums processed later (in sorted schema-name order) may
-		// miss conflicts with enums that were prefixed in an earlier iteration.
-		// Preserved here as an escape hatch for users who need to keep their
-		// existing generated output.
-		for i := range enums {
-			e1 := enums[i]
-			for j := i + 1; j < len(enums); j++ {
-				e2 := enums[j]
-				for e1key := range e1.GetValues() {
-					if _, found := e2.GetValues()[e1key]; found {
-						e1.PrefixTypeName = true
-						e2.PrefixTypeName = true
-						enums[i] = e1
-						enums[j] = e2
-						break
-					}
-				}
-			}
-		}
-	} else {
+	resolveCrossEnumConflicts := func() {
 		// Resolve cross-enum constant-name collisions by prefixing each
 		// conflicting enum's constants with its type name. Prefixing can itself
 		// introduce a new collision — a prefixed name like "Enum1One" matching
@@ -1868,29 +1846,68 @@ func GenerateEnums(t *template.Template, types []TypeDefinition) (string, error)
 		}
 	}
 
-	// Check each enum against global type names and self-conflict.
-	for i := range enums {
-		e1 := enums[i]
-
-		// now see if this enum conflicts with any global type names.
-		for _, tp := range types {
-			// Skip over enums, since we've handled those above.
-			if len(tp.Schema.EnumValues) > 0 {
-				continue
-			}
-			_, found := e1.Schema.EnumValues[tp.TypeName]
-			if found {
-				e1.PrefixTypeName = true
-				enums[i] = e1
+	if globalState.options.Compatibility.DisableEnumValueConflictResolution {
+		// Legacy behavior: compare generated constant names via GetValues().
+		// This is order-dependent because GetValues() reflects already-applied
+		// prefixes, so enums processed later (in sorted schema-name order) may
+		// miss conflicts with enums that were prefixed in an earlier iteration.
+		// Preserved here as an escape hatch for users who need to keep their
+		// existing generated output.
+		for i := range enums {
+			e1 := enums[i]
+			for j := i + 1; j < len(enums); j++ {
+				e2 := enums[j]
+				for e1key := range e1.GetValues() {
+					if _, found := e2.GetValues()[e1key]; found {
+						e1.PrefixTypeName = true
+						e2.PrefixTypeName = true
+						enums[i] = e1
+						enums[j] = e2
+						break
+					}
+				}
 			}
 		}
+	} else {
+		resolveCrossEnumConflicts()
+	}
 
-		// Another edge case is that an enum value can conflict with its own
-		// type name.
-		_, found := e1.GetValues()[e1.TypeName]
-		if found {
-			e1.PrefixTypeName = true
-			enums[i] = e1
+	// Check each enum against every emitted type name, including other enums
+	// and the enum's own type name. Compare GetValues() so a constant that is
+	// already prefixed is judged by the identifier that will actually be
+	// emitted. PrefixTypeName only ever moves from false to true, so residual
+	// collisions that prefixing cannot clear still terminate.
+	typeNames := make(map[string]struct{}, len(types))
+	for _, tp := range types {
+		typeNames[tp.TypeName] = struct{}{}
+	}
+	prefixEnumsConflictingWithTypeNames := func() bool {
+		changed := false
+		for i := range enums {
+			for name := range enums[i].GetValues() {
+				if _, found := typeNames[name]; !found {
+					continue
+				}
+				if !enums[i].PrefixTypeName {
+					enums[i].PrefixTypeName = true
+					changed = true
+				}
+				break
+			}
+		}
+		return changed
+	}
+
+	if globalState.options.Compatibility.DisableEnumValueConflictResolution {
+		// Keep the legacy cross-enum escape hatch: do not re-run the modern
+		// resolver. Only stop skipping enum type names in this pass.
+		prefixEnumsConflictingWithTypeNames()
+	} else {
+		// Prefixing against a type name can itself collide with another enum
+		// constant (Status.Color -> StatusColor vs Other.StatusColor). Re-run
+		// cross-enum resolution and the type-name pass until a fixed point.
+		for prefixEnumsConflictingWithTypeNames() {
+			resolveCrossEnumConflicts()
 		}
 	}
 

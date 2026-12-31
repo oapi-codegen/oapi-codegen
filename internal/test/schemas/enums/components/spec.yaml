@@ -73,3 +73,14 @@ components:
             enum:
               - first
               - second
+    # From issue-1226: enum constant colliding with another enum type name
+    ContainsEnum:
+      properties:
+        object:
+          enum:
+            - foo
+          type: string
+    Foo:
+      enum:
+        - value
+      type: string
