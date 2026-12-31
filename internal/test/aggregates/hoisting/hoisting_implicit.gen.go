@@ -24,7 +24,8 @@ func (e ImplicitCatKind) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the ImplicitCatKind enum.
+// Values returns a new slice containing all defined values of the ImplicitCatKind enum,
+// in the order the spec lists them.
 func (ImplicitCatKind) Values() []ImplicitCatKind {
 	return []ImplicitCatKind{
 		Cat,
@@ -46,7 +47,8 @@ func (e ImplicitDogKind) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the ImplicitDogKind enum.
+// Values returns a new slice containing all defined values of the ImplicitDogKind enum,
+// in the order the spec lists them.
 func (ImplicitDogKind) Values() []ImplicitDogKind {
 	return []ImplicitDogKind{
 		Dog,

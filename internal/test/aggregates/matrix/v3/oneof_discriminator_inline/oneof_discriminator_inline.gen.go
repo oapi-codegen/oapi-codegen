@@ -35,7 +35,8 @@ func (e InlineHolderList0PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineHolderList0PetType enum.
+// Values returns a new slice containing all defined values of the InlineHolderList0PetType enum,
+// in the order the spec lists them.
 func (InlineHolderList0PetType) Values() []InlineHolderList0PetType {
 	return []InlineHolderList0PetType{
 		InlineHolderList0PetTypeCat,
@@ -57,7 +58,8 @@ func (e InlineHolderList1PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineHolderList1PetType enum.
+// Values returns a new slice containing all defined values of the InlineHolderList1PetType enum,
+// in the order the spec lists them.
 func (InlineHolderList1PetType) Values() []InlineHolderList1PetType {
 	return []InlineHolderList1PetType{
 		InlineHolderList1PetTypeDog,
@@ -79,7 +81,8 @@ func (e InlineHolderMap0PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineHolderMap0PetType enum.
+// Values returns a new slice containing all defined values of the InlineHolderMap0PetType enum,
+// in the order the spec lists them.
 func (InlineHolderMap0PetType) Values() []InlineHolderMap0PetType {
 	return []InlineHolderMap0PetType{
 		InlineHolderMap0PetTypeCat,
@@ -101,7 +104,8 @@ func (e InlineHolderMap1PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineHolderMap1PetType enum.
+// Values returns a new slice containing all defined values of the InlineHolderMap1PetType enum,
+// in the order the spec lists them.
 func (InlineHolderMap1PetType) Values() []InlineHolderMap1PetType {
 	return []InlineHolderMap1PetType{
 		InlineHolderMap1PetTypeDog,
@@ -123,7 +127,8 @@ func (e InlineHolderOne0PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineHolderOne0PetType enum.
+// Values returns a new slice containing all defined values of the InlineHolderOne0PetType enum,
+// in the order the spec lists them.
 func (InlineHolderOne0PetType) Values() []InlineHolderOne0PetType {
 	return []InlineHolderOne0PetType{
 		InlineHolderOne0PetTypeCat,
@@ -145,7 +150,8 @@ func (e InlineHolderOne1PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineHolderOne1PetType enum.
+// Values returns a new slice containing all defined values of the InlineHolderOne1PetType enum,
+// in the order the spec lists them.
 func (InlineHolderOne1PetType) Values() []InlineHolderOne1PetType {
 	return []InlineHolderOne1PetType{
 		InlineHolderOne1PetTypeDog,
@@ -167,7 +173,8 @@ func (e Subject0PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Subject0PetType enum.
+// Values returns a new slice containing all defined values of the Subject0PetType enum,
+// in the order the spec lists them.
 func (Subject0PetType) Values() []Subject0PetType {
 	return []Subject0PetType{
 		Subject0PetTypeCat,
@@ -189,7 +196,8 @@ func (e Subject1PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Subject1PetType enum.
+// Values returns a new slice containing all defined values of the Subject1PetType enum,
+// in the order the spec lists them.
 func (Subject1PetType) Values() []Subject1PetType {
 	return []Subject1PetType{
 		Subject1PetTypeDog,
@@ -211,7 +219,8 @@ func (e InlineSubjectResponse0PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineSubjectResponse0PetType enum.
+// Values returns a new slice containing all defined values of the InlineSubjectResponse0PetType enum,
+// in the order the spec lists them.
 func (InlineSubjectResponse0PetType) Values() []InlineSubjectResponse0PetType {
 	return []InlineSubjectResponse0PetType{
 		InlineSubjectResponse0PetTypeCat,
@@ -233,7 +242,8 @@ func (e InlineSubjectResponse1PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineSubjectResponse1PetType enum.
+// Values returns a new slice containing all defined values of the InlineSubjectResponse1PetType enum,
+// in the order the spec lists them.
 func (InlineSubjectResponse1PetType) Values() []InlineSubjectResponse1PetType {
 	return []InlineSubjectResponse1PetType{
 		InlineSubjectResponse1PetTypeDog,
@@ -255,7 +265,8 @@ func (e InlineSubjectBody0PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineSubjectBody0PetType enum.
+// Values returns a new slice containing all defined values of the InlineSubjectBody0PetType enum,
+// in the order the spec lists them.
 func (InlineSubjectBody0PetType) Values() []InlineSubjectBody0PetType {
 	return []InlineSubjectBody0PetType{
 		InlineSubjectBody0PetTypeCat,
@@ -277,7 +288,8 @@ func (e InlineSubjectBody1PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineSubjectBody1PetType enum.
+// Values returns a new slice containing all defined values of the InlineSubjectBody1PetType enum,
+// in the order the spec lists them.
 func (InlineSubjectBody1PetType) Values() []InlineSubjectBody1PetType {
 	return []InlineSubjectBody1PetType{
 		InlineSubjectBody1PetTypeDog,
@@ -299,7 +311,8 @@ func (e BodyComponentInlineJSONBody0PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the BodyComponentInlineJSONBody0PetType enum.
+// Values returns a new slice containing all defined values of the BodyComponentInlineJSONBody0PetType enum,
+// in the order the spec lists them.
 func (BodyComponentInlineJSONBody0PetType) Values() []BodyComponentInlineJSONBody0PetType {
 	return []BodyComponentInlineJSONBody0PetType{
 		BodyComponentInlineJSONBody0PetTypeCat,
@@ -321,7 +334,8 @@ func (e BodyComponentInlineJSONBody1PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the BodyComponentInlineJSONBody1PetType enum.
+// Values returns a new slice containing all defined values of the BodyComponentInlineJSONBody1PetType enum,
+// in the order the spec lists them.
 func (BodyComponentInlineJSONBody1PetType) Values() []BodyComponentInlineJSONBody1PetType {
 	return []BodyComponentInlineJSONBody1PetType{
 		BodyComponentInlineJSONBody1PetTypeDog,
@@ -343,7 +357,8 @@ func (e BodyComponentInline200JSONResponseBody0PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the BodyComponentInline200JSONResponseBody0PetType enum.
+// Values returns a new slice containing all defined values of the BodyComponentInline200JSONResponseBody0PetType enum,
+// in the order the spec lists them.
 func (BodyComponentInline200JSONResponseBody0PetType) Values() []BodyComponentInline200JSONResponseBody0PetType {
 	return []BodyComponentInline200JSONResponseBody0PetType{
 		BodyComponentInline200JSONResponseBody0PetTypeCat,
@@ -365,7 +380,8 @@ func (e BodyComponentInline200JSONResponseBody1PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the BodyComponentInline200JSONResponseBody1PetType enum.
+// Values returns a new slice containing all defined values of the BodyComponentInline200JSONResponseBody1PetType enum,
+// in the order the spec lists them.
 func (BodyComponentInline200JSONResponseBody1PetType) Values() []BodyComponentInline200JSONResponseBody1PetType {
 	return []BodyComponentInline200JSONResponseBody1PetType{
 		BodyComponentInline200JSONResponseBody1PetTypeDog,
@@ -387,7 +403,8 @@ func (e BodyInlineJSONBody0PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the BodyInlineJSONBody0PetType enum.
+// Values returns a new slice containing all defined values of the BodyInlineJSONBody0PetType enum,
+// in the order the spec lists them.
 func (BodyInlineJSONBody0PetType) Values() []BodyInlineJSONBody0PetType {
 	return []BodyInlineJSONBody0PetType{
 		BodyInlineJSONBody0PetTypeCat,
@@ -409,7 +426,8 @@ func (e BodyInlineJSONBody1PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the BodyInlineJSONBody1PetType enum.
+// Values returns a new slice containing all defined values of the BodyInlineJSONBody1PetType enum,
+// in the order the spec lists them.
 func (BodyInlineJSONBody1PetType) Values() []BodyInlineJSONBody1PetType {
 	return []BodyInlineJSONBody1PetType{
 		BodyInlineJSONBody1PetTypeDog,
@@ -431,7 +449,8 @@ func (e BodyInline200JSONResponseBody0PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the BodyInline200JSONResponseBody0PetType enum.
+// Values returns a new slice containing all defined values of the BodyInline200JSONResponseBody0PetType enum,
+// in the order the spec lists them.
 func (BodyInline200JSONResponseBody0PetType) Values() []BodyInline200JSONResponseBody0PetType {
 	return []BodyInline200JSONResponseBody0PetType{
 		BodyInline200JSONResponseBody0PetTypeCat,
@@ -453,7 +472,8 @@ func (e BodyInline200JSONResponseBody1PetType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the BodyInline200JSONResponseBody1PetType enum.
+// Values returns a new slice containing all defined values of the BodyInline200JSONResponseBody1PetType enum,
+// in the order the spec lists them.
 func (BodyInline200JSONResponseBody1PetType) Values() []BodyInline200JSONResponseBody1PetType {
 	return []BodyInline200JSONResponseBody1PetType{
 		BodyInline200JSONResponseBody1PetTypeDog,

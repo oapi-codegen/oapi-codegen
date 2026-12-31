@@ -38,7 +38,8 @@ func (e PetStatusEventStatus) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the PetStatusEventStatus enum.
+// Values returns a new slice containing all defined values of the PetStatusEventStatus enum,
+// in the order the spec lists them.
 func (PetStatusEventStatus) Values() []PetStatusEventStatus {
 	return []PetStatusEventStatus{
 		Available,

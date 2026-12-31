@@ -46,13 +46,14 @@ func (e Document_Status) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Document_Status enum.
+// Values returns a new slice containing all defined values of the Document_Status enum,
+// in the order the spec lists them.
 func (Document_Status) Values() []Document_Status {
 	return []Document_Status{
-		Four,
 		One,
-		Three,
 		Two,
+		Three,
+		Four,
 	}
 }
 
@@ -74,7 +75,8 @@ func (e TestField1) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the TestField1 enum.
+// Values returns a new slice containing all defined values of the TestField1 enum,
+// in the order the spec lists them.
 func (TestField1) Values() []TestField1 {
 	return []TestField1{
 		Option1,

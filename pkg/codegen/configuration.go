@@ -538,7 +538,7 @@ type OutputOptions struct {
 	// SkipEnumValues disables the generation of the `Values()` method on
 	// enum types. By default each generated enum type includes a
 	// `Values() []<EnumType>` method which returns a new slice containing
-	// all defined constants in deterministic (sorted constant name) order;
+	// all defined constants, in the order the spec lists the enum's values;
 	// set this to true to suppress that method when it conflicts with
 	// user-defined methods of the same name.
 	SkipEnumValues bool `yaml:"skip-enum-values,omitempty"`

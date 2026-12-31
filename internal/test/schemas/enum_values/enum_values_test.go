@@ -20,16 +20,28 @@ func assertEnumValues[T interface {
 	}
 }
 
+// Every expectation below lists the values in the order spec.yaml does, which
+// is the order Values() promises.
 func TestEnumValues(t *testing.T) {
 	t.Run("string enum", func(t *testing.T) {
 		got := Status("").Values()
-		assertEnumValues(t, got, []Status{Active, Closed, Pending})
+		assertEnumValues(t, got, []Status{Pending, Active, Closed})
 		// Coexists with a schema named StatusValues.
-		assert.Equal(t, StatusValues{Active, Closed, Pending}, got)
+		assert.Equal(t, StatusValues{Pending, Active, Closed}, got)
 	})
 
 	t.Run("integer enum", func(t *testing.T) {
 		assertEnumValues(t, Priority(0).Values(), []Priority{PriorityN1, PriorityN2, PriorityN3})
+	})
+
+	t.Run("integer enum whose constant names sort differently", func(t *testing.T) {
+		assertEnumValues(t, Level(0).Values(), []Level{LevelN1, LevelN2, LevelN10})
+	})
+
+	t.Run("integer enum named by x-enum-varnames", func(t *testing.T) {
+		got := Medal(0).Values()
+		assertEnumValues(t, got, []Medal{Gold, Silver, Bronze})
+		assert.Equal(t, []Medal{3, 2, 1}, got)
 	})
 
 	t.Run("number enum", func(t *testing.T) {
@@ -37,14 +49,14 @@ func TestEnumValues(t *testing.T) {
 	})
 
 	t.Run("boolean enum", func(t *testing.T) {
-		assertEnumValues(t, Flag(false).Values(), []Flag{False, True})
+		assertEnumValues(t, Flag(false).Values(), []Flag{True, False})
 	})
 
 	t.Run("prefixed colliding enums including values member", func(t *testing.T) {
-		assertEnumValues(t, ColorA("").Values(), []ColorA{ColorAGreen, ColorARed})
-		assertEnumValues(t, ColorB("").Values(), []ColorB{ColorBBlue, ColorBRed})
+		assertEnumValues(t, ColorA("").Values(), []ColorA{ColorARed, ColorAGreen})
+		assertEnumValues(t, ColorB("").Values(), []ColorB{ColorBRed, ColorBBlue})
 		assertEnumValues(t, FieldKind("").Values(), []FieldKind{FieldKindKeys, FieldKindValues})
-		assertEnumValues(t, MapPart("").Values(), []MapPart{MapPartEntries, MapPartKeys})
+		assertEnumValues(t, MapPart("").Values(), []MapPart{MapPartKeys, MapPartEntries})
 	})
 
 	t.Run("inline property enum", func(t *testing.T) {
@@ -54,8 +66,8 @@ func TestEnumValues(t *testing.T) {
 	t.Run("server url enum", func(t *testing.T) {
 		assertEnumValues(t, ApiEnvVariable("").Values(), []ApiEnvVariable{
 			ApiEnvVariableDev,
-			ApiEnvVariableProd,
 			ApiEnvVariableStaging,
+			ApiEnvVariableProd,
 		})
 	})
 
@@ -66,6 +78,6 @@ func TestEnumValues(t *testing.T) {
 		_ = first
 
 		second := Status("").Values()
-		assertEnumValues(t, second, []Status{Active, Closed, Pending})
+		assertEnumValues(t, second, []Status{Pending, Active, Closed})
 	})
 }

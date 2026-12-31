@@ -31,12 +31,13 @@ func (e Color) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Color enum.
+// Values returns a new slice containing all defined values of the Color enum,
+// in the order the spec lists them.
 func (Color) Values() []Color {
 	return []Color{
-		Blue,
-		Green,
 		Red,
+		Green,
+		Blue,
 	}
 }
 
@@ -58,11 +59,12 @@ func (e FileSize) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the FileSize enum.
+// Values returns a new slice containing all defined values of the FileSize enum,
+// in the order the spec lists them.
 func (FileSize) Values() []FileSize {
 	return []FileSize{
-		SizeHuge,
 		SizeSmall,
+		SizeHuge,
 	}
 }
 
@@ -87,7 +89,8 @@ func (e PetStatus) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the PetStatus enum.
+// Values returns a new slice containing all defined values of the PetStatus enum,
+// in the order the spec lists them.
 func (PetStatus) Values() []PetStatus {
 	return []PetStatus{
 		Available,
@@ -114,7 +117,8 @@ func (e Port) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Port enum.
+// Values returns a new slice containing all defined values of the Port enum,
+// in the order the spec lists them.
 func (Port) Values() []Port {
 	return []Port{
 		Http,
@@ -143,12 +147,13 @@ func (e Severity) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Severity enum.
+// Values returns a new slice containing all defined values of the Severity enum,
+// in the order the spec lists them.
 func (Severity) Values() []Severity {
 	return []Severity{
 		HIGH,
-		LOW,
 		MEDIUM,
+		LOW,
 	}
 }
 
@@ -167,7 +172,8 @@ func (e Status) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Status enum.
+// Values returns a new slice containing all defined values of the Status enum,
+// in the order the spec lists them.
 func (Status) Values() []Status {
 	return []Status{
 		Active,

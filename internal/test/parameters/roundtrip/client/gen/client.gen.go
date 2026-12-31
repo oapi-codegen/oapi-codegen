@@ -31,7 +31,8 @@ func (e EnumParamsParamsEnumPathParam) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the EnumParamsParamsEnumPathParam enum.
+// Values returns a new slice containing all defined values of the EnumParamsParamsEnumPathParam enum,
+// in the order the spec lists them.
 func (EnumParamsParamsEnumPathParam) Values() []EnumParamsParamsEnumPathParam {
 	return []EnumParamsParamsEnumPathParam{
 		N100,

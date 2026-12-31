@@ -38,7 +38,8 @@ func (e BaseStatus) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the BaseStatus enum.
+// Values returns a new slice containing all defined values of the BaseStatus enum,
+// in the order the spec lists them.
 func (BaseStatus) Values() []BaseStatus {
 	return []BaseStatus{
 		BaseStatusActive,
@@ -67,12 +68,13 @@ func (e InlineHolderList) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineHolderList enum.
+// Values returns a new slice containing all defined values of the InlineHolderList enum,
+// in the order the spec lists them.
 func (InlineHolderList) Values() []InlineHolderList {
 	return []InlineHolderList{
 		InlineHolderListActive,
-		InlineHolderListArchived,
 		InlineHolderListInactive,
+		InlineHolderListArchived,
 	}
 }
 
@@ -97,12 +99,13 @@ func (e InlineHolderMap) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineHolderMap enum.
+// Values returns a new slice containing all defined values of the InlineHolderMap enum,
+// in the order the spec lists them.
 func (InlineHolderMap) Values() []InlineHolderMap {
 	return []InlineHolderMap{
 		InlineHolderMapActive,
-		InlineHolderMapArchived,
 		InlineHolderMapInactive,
+		InlineHolderMapArchived,
 	}
 }
 
@@ -127,12 +130,13 @@ func (e InlineHolderOne) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineHolderOne enum.
+// Values returns a new slice containing all defined values of the InlineHolderOne enum,
+// in the order the spec lists them.
 func (InlineHolderOne) Values() []InlineHolderOne {
 	return []InlineHolderOne{
 		InlineHolderOneActive,
-		InlineHolderOneArchived,
 		InlineHolderOneInactive,
+		InlineHolderOneArchived,
 	}
 }
 
@@ -157,12 +161,13 @@ func (e Subject) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Subject enum.
+// Values returns a new slice containing all defined values of the Subject enum,
+// in the order the spec lists them.
 func (Subject) Values() []Subject {
 	return []Subject{
 		SubjectActive,
-		SubjectArchived,
 		SubjectInactive,
+		SubjectArchived,
 	}
 }
 
@@ -187,12 +192,13 @@ func (e InlineSubjectResponse) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineSubjectResponse enum.
+// Values returns a new slice containing all defined values of the InlineSubjectResponse enum,
+// in the order the spec lists them.
 func (InlineSubjectResponse) Values() []InlineSubjectResponse {
 	return []InlineSubjectResponse{
 		InlineSubjectResponseActive,
-		InlineSubjectResponseArchived,
 		InlineSubjectResponseInactive,
+		InlineSubjectResponseArchived,
 	}
 }
 
@@ -217,12 +223,13 @@ func (e InlineSubjectBody) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineSubjectBody enum.
+// Values returns a new slice containing all defined values of the InlineSubjectBody enum,
+// in the order the spec lists them.
 func (InlineSubjectBody) Values() []InlineSubjectBody {
 	return []InlineSubjectBody{
 		InlineSubjectBodyActive,
-		InlineSubjectBodyArchived,
 		InlineSubjectBodyInactive,
+		InlineSubjectBodyArchived,
 	}
 }
 
@@ -247,12 +254,13 @@ func (e BodyComponentInlineJSONBody) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the BodyComponentInlineJSONBody enum.
+// Values returns a new slice containing all defined values of the BodyComponentInlineJSONBody enum,
+// in the order the spec lists them.
 func (BodyComponentInlineJSONBody) Values() []BodyComponentInlineJSONBody {
 	return []BodyComponentInlineJSONBody{
 		BodyComponentInlineJSONBodyActive,
-		BodyComponentInlineJSONBodyArchived,
 		BodyComponentInlineJSONBodyInactive,
+		BodyComponentInlineJSONBodyArchived,
 	}
 }
 
@@ -277,12 +285,13 @@ func (e BodyInlineJSONBody) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the BodyInlineJSONBody enum.
+// Values returns a new slice containing all defined values of the BodyInlineJSONBody enum,
+// in the order the spec lists them.
 func (BodyInlineJSONBody) Values() []BodyInlineJSONBody {
 	return []BodyInlineJSONBody{
 		BodyInlineJSONBodyActive,
-		BodyInlineJSONBodyArchived,
 		BodyInlineJSONBodyInactive,
+		BodyInlineJSONBodyArchived,
 	}
 }
 

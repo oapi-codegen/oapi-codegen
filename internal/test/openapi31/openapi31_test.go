@@ -162,13 +162,14 @@ func assertEnumValues[T interface {
 }
 
 // From issue-1721: OpenAPI 3.1 enum-via-oneOf and const enum types expose a
-// Values() slice helper.
+// Values() slice helper, which lists the values in the order of the oneOf
+// branches.
 func TestOpenAPI31EnumValues(t *testing.T) {
-	assertEnumValues(t, Severity(0).Values(), []Severity{HIGH, LOW, MEDIUM})
-	assertEnumValues(t, Color("").Values(), []Color{Blue, Green, Red})
+	assertEnumValues(t, Severity(0).Values(), []Severity{HIGH, MEDIUM, LOW})
+	assertEnumValues(t, Color("").Values(), []Color{Red, Green, Blue})
 	assertEnumValues(t, PetStatus("").Values(), []PetStatus{Available, Pending, Sold})
 	assertEnumValues(t, Port(0).Values(), []Port{Http, Https})
-	assertEnumValues(t, FileSize(0).Values(), []FileSize{SizeHuge, SizeSmall})
+	assertEnumValues(t, FileSize(0).Values(), []FileSize{SizeSmall, SizeHuge})
 	assertEnumValues(t, Status("").Values(), []Status{Active})
 }
 

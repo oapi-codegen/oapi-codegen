@@ -36,7 +36,8 @@ func (e RegisterWebhookParamsKind) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the RegisterWebhookParamsKind enum.
+// Values returns a new slice containing all defined values of the RegisterWebhookParamsKind enum,
+// in the order the spec lists them.
 func (RegisterWebhookParamsKind) Values() []RegisterWebhookParamsKind {
 	return []RegisterWebhookParamsKind{
 		EnterEvent,

@@ -62,19 +62,20 @@ func (e Bar) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Bar enum.
+// Values returns a new slice containing all defined values of the Bar enum,
+// in the order the spec lists them.
 func (Bar) Values() []Bar {
 	return []Bar{
-		BarBar,
 		BarEmpty,
 		BarFoo,
-		BarFoo1,
-		BarFoo2,
+		BarBar,
 		BarFooBar,
 		BarFooBar1,
-		BarN1,
 		BarN1Foo,
+		BarFoo1,
+		BarFoo2,
 		BarUnderscoreFoo,
+		BarN1,
 	}
 }
 

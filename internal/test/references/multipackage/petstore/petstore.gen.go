@@ -37,12 +37,13 @@ func (e OrderStatus) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the OrderStatus enum.
+// Values returns a new slice containing all defined values of the OrderStatus enum,
+// in the order the spec lists them.
 func (OrderStatus) Values() []OrderStatus {
 	return []OrderStatus{
+		Placed,
 		Approved,
 		Delivered,
-		Placed,
 	}
 }
 
@@ -67,7 +68,8 @@ func (e PetStatus) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the PetStatus enum.
+// Values returns a new slice containing all defined values of the PetStatus enum,
+// in the order the spec lists them.
 func (PetStatus) Values() []PetStatus {
 	return []PetStatus{
 		PetStatusAvailable,
@@ -97,7 +99,8 @@ func (e FindPetsByStatusParamsStatus) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the FindPetsByStatusParamsStatus enum.
+// Values returns a new slice containing all defined values of the FindPetsByStatusParamsStatus enum,
+// in the order the spec lists them.
 func (FindPetsByStatusParamsStatus) Values() []FindPetsByStatusParamsStatus {
 	return []FindPetsByStatusParamsStatus{
 		FindPetsByStatusParamsStatusAvailable,

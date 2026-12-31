@@ -32,12 +32,13 @@ func (e ApiEnvVariable) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the ApiEnvVariable enum.
+// Values returns a new slice containing all defined values of the ApiEnvVariable enum,
+// in the order the spec lists them.
 func (ApiEnvVariable) Values() []ApiEnvVariable {
 	return []ApiEnvVariable{
 		ApiEnvVariableDev,
-		ApiEnvVariableProd,
 		ApiEnvVariableStaging,
+		ApiEnvVariableProd,
 	}
 }
 
@@ -79,11 +80,12 @@ func (e ColorA) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the ColorA enum.
+// Values returns a new slice containing all defined values of the ColorA enum,
+// in the order the spec lists them.
 func (ColorA) Values() []ColorA {
 	return []ColorA{
-		ColorAGreen,
 		ColorARed,
+		ColorAGreen,
 	}
 }
 
@@ -105,11 +107,12 @@ func (e ColorB) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the ColorB enum.
+// Values returns a new slice containing all defined values of the ColorB enum,
+// in the order the spec lists them.
 func (ColorB) Values() []ColorB {
 	return []ColorB{
-		ColorBBlue,
 		ColorBRed,
+		ColorBBlue,
 	}
 }
 
@@ -131,7 +134,8 @@ func (e FieldKind) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the FieldKind enum.
+// Values returns a new slice containing all defined values of the FieldKind enum,
+// in the order the spec lists them.
 func (FieldKind) Values() []FieldKind {
 	return []FieldKind{
 		FieldKindKeys,
@@ -157,11 +161,12 @@ func (e Flag) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Flag enum.
+// Values returns a new slice containing all defined values of the Flag enum,
+// in the order the spec lists them.
 func (Flag) Values() []Flag {
 	return []Flag{
-		False,
 		True,
+		False,
 	}
 }
 
@@ -183,11 +188,43 @@ func (e ItemKind) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the ItemKind enum.
+// Values returns a new slice containing all defined values of the ItemKind enum,
+// in the order the spec lists them.
 func (ItemKind) Values() []ItemKind {
 	return []ItemKind{
 		Book,
 		Movie,
+	}
+}
+
+// Defines values for Level.
+const (
+	LevelN1  Level = 1
+	LevelN10 Level = 10
+	LevelN2  Level = 2
+)
+
+// Valid indicates whether the value is a known member of the Level enum.
+func (e Level) Valid() bool {
+	switch e {
+	case LevelN1:
+		return true
+	case LevelN10:
+		return true
+	case LevelN2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the Level enum,
+// in the order the spec lists them.
+func (Level) Values() []Level {
+	return []Level{
+		LevelN1,
+		LevelN2,
+		LevelN10,
 	}
 }
 
@@ -209,11 +246,43 @@ func (e MapPart) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the MapPart enum.
+// Values returns a new slice containing all defined values of the MapPart enum,
+// in the order the spec lists them.
 func (MapPart) Values() []MapPart {
 	return []MapPart{
-		MapPartEntries,
 		MapPartKeys,
+		MapPartEntries,
+	}
+}
+
+// Defines values for Medal.
+const (
+	Bronze Medal = 1
+	Gold   Medal = 3
+	Silver Medal = 2
+)
+
+// Valid indicates whether the value is a known member of the Medal enum.
+func (e Medal) Valid() bool {
+	switch e {
+	case Bronze:
+		return true
+	case Gold:
+		return true
+	case Silver:
+		return true
+	default:
+		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the Medal enum,
+// in the order the spec lists them.
+func (Medal) Values() []Medal {
+	return []Medal{
+		Gold,
+		Silver,
+		Bronze,
 	}
 }
 
@@ -238,7 +307,8 @@ func (e Priority) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Priority enum.
+// Values returns a new slice containing all defined values of the Priority enum,
+// in the order the spec lists them.
 func (Priority) Values() []Priority {
 	return []Priority{
 		PriorityN1,
@@ -265,7 +335,8 @@ func (e Ratio) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Ratio enum.
+// Values returns a new slice containing all defined values of the Ratio enum,
+// in the order the spec lists them.
 func (Ratio) Values() []Ratio {
 	return []Ratio{
 		RatioN05,
@@ -294,12 +365,13 @@ func (e Status) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Status enum.
+// Values returns a new slice containing all defined values of the Status enum,
+// in the order the spec lists them.
 func (Status) Values() []Status {
 	return []Status{
+		Pending,
 		Active,
 		Closed,
-		Pending,
 	}
 }
 
@@ -323,8 +395,14 @@ type Item struct {
 // ItemKind defines model for Item.Kind.
 type ItemKind string
 
+// Level defines model for Level.
+type Level int
+
 // MapPart defines model for MapPart.
 type MapPart string
+
+// Medal defines model for Medal.
+type Medal int
 
 // Priority defines model for Priority.
 type Priority int

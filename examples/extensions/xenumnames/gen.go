@@ -21,7 +21,8 @@ func (e ClientType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the ClientType enum.
+// Values returns a new slice containing all defined values of the ClientType enum,
+// in the order the spec lists them.
 func (ClientType) Values() []ClientType {
 	return []ClientType{
 		ACT,
@@ -47,7 +48,8 @@ func (e ClientTypeWithNamesExtension) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the ClientTypeWithNamesExtension enum.
+// Values returns a new slice containing all defined values of the ClientTypeWithNamesExtension enum,
+// in the order the spec lists them.
 func (ClientTypeWithNamesExtension) Values() []ClientTypeWithNamesExtension {
 	return []ClientTypeWithNamesExtension{
 		ClientTypeWithNamesExtensionActive,
@@ -73,7 +75,8 @@ func (e ClientTypeWithVarNamesExtension) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the ClientTypeWithVarNamesExtension enum.
+// Values returns a new slice containing all defined values of the ClientTypeWithVarNamesExtension enum,
+// in the order the spec lists them.
 func (ClientTypeWithVarNamesExtension) Values() []ClientTypeWithVarNamesExtension {
 	return []ClientTypeWithVarNamesExtension{
 		ClientTypeWithVarNamesExtensionActive,

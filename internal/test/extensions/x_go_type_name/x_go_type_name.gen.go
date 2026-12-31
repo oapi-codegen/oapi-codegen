@@ -39,7 +39,8 @@ func (e ProblemCode) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the ProblemCode enum.
+// Values returns a new slice containing all defined values of the ProblemCode enum,
+// in the order the spec lists them.
 func (ProblemCode) Values() []ProblemCode {
 	return []ProblemCode{
 		InvalidId,
@@ -65,7 +66,8 @@ func (e WidgetKind) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the WidgetKind enum.
+// Values returns a new slice containing all defined values of the WidgetKind enum,
+// in the order the spec lists them.
 func (WidgetKind) Values() []WidgetKind {
 	return []WidgetKind{
 		Gear,
@@ -91,11 +93,12 @@ func (e FormProblemState) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the FormProblemState enum.
+// Values returns a new slice containing all defined values of the FormProblemState enum,
+// in the order the spec lists them.
 func (FormProblemState) Values() []FormProblemState {
 	return []FormProblemState{
-		Archived,
 		Locked,
+		Archived,
 	}
 }
 
@@ -117,11 +120,12 @@ func (e FilterSize) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the FilterSize enum.
+// Values returns a new slice containing all defined values of the FilterSize enum,
+// in the order the spec lists them.
 func (FilterSize) Values() []FilterSize {
 	return []FilterSize{
-		Large,
 		Small,
+		Large,
 	}
 }
 
@@ -143,11 +147,12 @@ func (e XmlProblemSeverity) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the XmlProblemSeverity enum.
+// Values returns a new slice containing all defined values of the XmlProblemSeverity enum,
+// in the order the spec lists them.
 func (XmlProblemSeverity) Values() []XmlProblemSeverity {
 	return []XmlProblemSeverity{
-		Major,
 		Minor,
+		Major,
 	}
 }
 

@@ -32,7 +32,8 @@ func (e OnetimeEventKind) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the OnetimeEventKind enum.
+// Values returns a new slice containing all defined values of the OnetimeEventKind enum,
+// in the order the spec lists them.
 func (OnetimeEventKind) Values() []OnetimeEventKind {
 	return []OnetimeEventKind{
 		Onetime,
@@ -54,7 +55,8 @@ func (e RepeatableEventKind) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the RepeatableEventKind enum.
+// Values returns a new slice containing all defined values of the RepeatableEventKind enum,
+// in the order the spec lists them.
 func (RepeatableEventKind) Values() []RepeatableEventKind {
 	return []RepeatableEventKind{
 		Repeatable,

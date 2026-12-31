@@ -35,7 +35,8 @@ func (e ServerUrlCaseOnlyEnumCollisionModeVariable) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the ServerUrlCaseOnlyEnumCollisionModeVariable enum.
+// Values returns a new slice containing all defined values of the ServerUrlCaseOnlyEnumCollisionModeVariable enum,
+// in the order the spec lists them.
 func (ServerUrlCaseOnlyEnumCollisionModeVariable) Values() []ServerUrlCaseOnlyEnumCollisionModeVariable {
 	return []ServerUrlCaseOnlyEnumCollisionModeVariable{
 		ServerUrlCaseOnlyEnumCollisionModeVariableFoo,
@@ -61,11 +62,12 @@ func (e ServerUrlConflictingDefaultEnumPortVariable) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the ServerUrlConflictingDefaultEnumPortVariable enum.
+// Values returns a new slice containing all defined values of the ServerUrlConflictingDefaultEnumPortVariable enum,
+// in the order the spec lists them.
 func (ServerUrlConflictingDefaultEnumPortVariable) Values() []ServerUrlConflictingDefaultEnumPortVariable {
 	return []ServerUrlConflictingDefaultEnumPortVariable{
-		ServerUrlConflictingDefaultEnumPortVariable443,
 		ServerUrlConflictingDefaultEnumPortVariableDefault,
+		ServerUrlConflictingDefaultEnumPortVariable443,
 	}
 }
 
@@ -87,11 +89,12 @@ func (e ServerUrlTheProductionAPIServerPortVariable) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the ServerUrlTheProductionAPIServerPortVariable enum.
+// Values returns a new slice containing all defined values of the ServerUrlTheProductionAPIServerPortVariable enum,
+// in the order the spec lists them.
 func (ServerUrlTheProductionAPIServerPortVariable) Values() []ServerUrlTheProductionAPIServerPortVariable {
 	return []ServerUrlTheProductionAPIServerPortVariable{
-		ServerUrlTheProductionAPIServerPortVariable443,
 		ServerUrlTheProductionAPIServerPortVariable8443,
+		ServerUrlTheProductionAPIServerPortVariable443,
 	}
 }
 

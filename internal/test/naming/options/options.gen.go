@@ -31,7 +31,8 @@ func (e Channel) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Channel enum.
+// Values returns a new slice containing all defined values of the Channel enum,
+// in the order the spec lists them.
 func (Channel) Values() []Channel {
 	return []Channel{
 		CHANNEL_ALPHA,
@@ -60,12 +61,13 @@ func (e Color) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Color enum.
+// Values returns a new slice containing all defined values of the Color enum,
+// in the order the spec lists them.
 func (Color) Values() []Color {
 	return []Color{
 		COLOR_RED,
-		ColorB,
 		Color_green,
+		ColorB,
 	}
 }
 
@@ -93,12 +95,13 @@ func (e LogLevel) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the LogLevel enum.
+// Values returns a new slice containing all defined values of the LogLevel enum,
+// in the order the spec lists them.
 func (LogLevel) Values() []LogLevel {
 	return []LogLevel{
-		LOGLEVELWARN,
 		LOG_LEVEL_DEBUG,
 		Log_Level_Info,
+		LOGLEVELWARN,
 		Underscore_Hidden,
 	}
 }

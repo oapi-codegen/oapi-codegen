@@ -33,7 +33,8 @@ func (e Role) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Role enum.
+// Values returns a new slice containing all defined values of the Role enum,
+// in the order the spec lists them.
 func (Role) Values() []Role {
 	return []Role{
 		RoleAdmin,
@@ -59,7 +60,8 @@ func (e StatusEnum) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the StatusEnum enum.
+// Values returns a new slice containing all defined values of the StatusEnum enum,
+// in the order the spec lists them.
 func (StatusEnum) Values() []StatusEnum {
 	return []StatusEnum{
 		Active,

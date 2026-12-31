@@ -28,6 +28,9 @@ type Schema struct {
 	// the type name prefix an enum's constants may get. It is nil unless
 	// output-options.naming.explicit-names asks for that.
 	verbatimEnumNames map[string]struct{}
+	// enumOrder holds the keys of EnumValues in the order the spec lists the
+	// enum's values, which a map cannot keep. See setEnumValues.
+	enumOrder []string
 
 	Properties               []Property       // For an object, the fields with names
 	HasAdditionalProperties  bool             // Whether we support additional properties
@@ -91,6 +94,13 @@ type Schema struct {
 	// finishAllOf and generateAnnotated set it; generatesMarshalJSON follows
 	// it.
 	aliasOf *openapi3.Schema
+}
+
+// setEnumValues records the constants of an enum: names[i] is the Go name of
+// values[i], and both are in the order the spec lists the enum's values.
+func (s *Schema) setEnumValues(names, values []string) {
+	s.EnumValues = enumValueMap(names, values)
+	s.enumOrder = names
 }
 
 // IsPrimitive returns true if the schema represents a primitive OpenAPI type
@@ -402,6 +412,14 @@ type EnumDefinition struct {
 	PrefixTypeName bool
 }
 
+// EnumValue is one constant of an enum.
+type EnumValue struct {
+	// Name is the name of the Go constant.
+	Name string
+	// Value is the constant's value as the spec states it, not yet quoted.
+	Value string
+}
+
 // GetValues generates enum names in a way to minimize global conflicts
 func (e *EnumDefinition) GetValues() map[string]string {
 	// in case there are no conflicts, it's safe to use the values as-is
@@ -409,48 +427,81 @@ func (e *EnumDefinition) GetValues() map[string]string {
 		return e.Schema.EnumValues
 	}
 	// If we do have conflicts, we will prefix the enum's typename to the values.
+	names := e.constantNames()
 	newValues := make(map[string]string, len(e.Schema.EnumValues))
-	if len(e.Schema.verbatimEnumNames) == 0 {
-		for k, v := range e.Schema.EnumValues {
-			newName := e.TypeName + UppercaseFirstCharacter(k)
-			newValues[newName] = v
-		}
-		return newValues
+	for _, k := range SortedMapKeys(e.Schema.EnumValues) {
+		newValues[names[k]] = e.Schema.EnumValues[k]
 	}
+	return newValues
+}
 
-	// The names the spec states are emitted as written, so they take no
-	// prefix. A prefix can turn another name into one of them, though, and
-	// that name gets a suffix: left alone, the two values would share a key
-	// here and one of them would be lost.
-	prefixed := make(map[string]string, len(e.Schema.EnumValues))
+// GetOrderedValues returns the constants of GetValues as a list, in the order
+// the spec lists the enum's values. It is derived from GetValues, so it names
+// the same constants whatever prefix or suffix those were given. A constant
+// whose place in the spec is not known comes after the others, in name order.
+func (e *EnumDefinition) GetOrderedValues() []EnumValue {
+	values := e.GetValues()
+	names := e.constantNames()
+	ordered := make([]EnumValue, 0, len(values))
+	listed := make(map[string]struct{}, len(values))
+	add := func(name string) {
+		value, found := values[name]
+		if _, done := listed[name]; !found || done {
+			return
+		}
+		listed[name] = struct{}{}
+		ordered = append(ordered, EnumValue{Name: name, Value: value})
+	}
+	for _, k := range e.Schema.enumOrder {
+		add(names[k])
+	}
+	for _, name := range SortedMapKeys(values) {
+		add(name)
+	}
+	return ordered
+}
+
+// constantNames maps each key of Schema.EnumValues to the name of the
+// constant generated for it, which is the key itself unless the enum's
+// constants are prefixed with its type name.
+func (e *EnumDefinition) constantNames() map[string]string {
+	names := make(map[string]string, len(e.Schema.EnumValues))
 	used := make(map[string]struct{}, len(e.Schema.EnumValues))
 	for k := range e.Schema.EnumValues {
 		name := k
-		if _, verbatim := e.Schema.verbatimEnumNames[k]; !verbatim {
+		// The names the spec states are emitted as written, so they take no
+		// prefix.
+		if _, verbatim := e.Schema.verbatimEnumNames[k]; e.PrefixTypeName && !verbatim {
 			name = e.TypeName + UppercaseFirstCharacter(k)
-			prefixed[k] = name
 		}
+		names[k] = name
 		used[name] = struct{}{}
 	}
+	if !e.PrefixTypeName || len(e.Schema.verbatimEnumNames) == 0 {
+		return names
+	}
+
+	// A prefix can turn a name into one the spec states, and that name gets a
+	// suffix: left alone, the two values would share a constant and one of
+	// them would be lost.
 	for _, k := range SortedMapKeys(e.Schema.EnumValues) {
-		name, derived := prefixed[k]
-		if !derived {
-			newValues[k] = e.Schema.EnumValues[k]
+		if _, verbatim := e.Schema.verbatimEnumNames[k]; verbatim {
 			continue
 		}
-		if _, taken := e.Schema.verbatimEnumNames[name]; taken {
-			for suffix := 1; ; suffix++ {
-				candidate := name + strconv.Itoa(suffix)
-				if _, taken := used[candidate]; !taken {
-					name = candidate
-					used[name] = struct{}{}
-					break
-				}
+		name := names[k]
+		if _, taken := e.Schema.verbatimEnumNames[name]; !taken {
+			continue
+		}
+		for suffix := 1; ; suffix++ {
+			candidate := name + strconv.Itoa(suffix)
+			if _, taken := used[candidate]; !taken {
+				names[k] = candidate
+				used[candidate] = struct{}{}
+				break
 			}
 		}
-		newValues[name] = e.Schema.EnumValues[k]
 	}
-	return newValues
+	return names
 }
 
 // SecuritySchemeProvider describes one security scheme from
@@ -1576,10 +1627,13 @@ func generateGoSchema(ctx genContext, sref *openapi3.SchemaRef, path []string) (
 		}
 		// Force a typed declaration -- enums must not be aliased.
 		outSchema.DefineViaAlias = false
-		outSchema.EnumValues = make(map[string]string, len(items))
-		for _, it := range items {
-			outSchema.EnumValues[enumValueNameToGoName(it.Title)] = it.Value
+		enumNames := make([]string, len(items))
+		enumValues := make([]string, len(items))
+		for i, it := range items {
+			enumNames[i] = enumValueNameToGoName(it.Title)
+			enumValues[i] = it.Value
 		}
+		outSchema.setEnumValues(enumNames, enumValues)
 		// Non-toplevel schemas need an explicit AdditionalType so the
 		// downstream EnumDefinition collector picks them up; toplevel
 		// schemas are already collected via the components walk.
@@ -1899,7 +1953,7 @@ func generateGoSchema(ctx genContext, sref *openapi3.SchemaRef, path []string) (
 			enumNames[i] = enumValueNameToGoName(name)
 		}
 		disambiguateEnumNamesKeeping(enumNames, verbatim)
-		outSchema.EnumValues = enumValueMap(enumNames, enumValues)
+		outSchema.setEnumValues(enumNames, enumValues)
 		for i, name := range enumNames {
 			if verbatim[i] {
 				if outSchema.verbatimEnumNames == nil {

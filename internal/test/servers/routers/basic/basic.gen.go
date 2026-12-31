@@ -32,11 +32,12 @@ func (e GetWithContentTypeParamsContentType) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the GetWithContentTypeParamsContentType enum.
+// Values returns a new slice containing all defined values of the GetWithContentTypeParamsContentType enum,
+// in the order the spec lists them.
 func (GetWithContentTypeParamsContentType) Values() []GetWithContentTypeParamsContentType {
 	return []GetWithContentTypeParamsContentType{
-		Json,
 		Text,
+		Json,
 	}
 }
 

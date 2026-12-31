@@ -38,7 +38,8 @@ func (e InlineHolderList) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineHolderList enum.
+// Values returns a new slice containing all defined values of the InlineHolderList enum,
+// in the order the spec lists them.
 func (InlineHolderList) Values() []InlineHolderList {
 	return []InlineHolderList{
 		InlineHolderListAsc,
@@ -64,7 +65,8 @@ func (e InlineHolderMap) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineHolderMap enum.
+// Values returns a new slice containing all defined values of the InlineHolderMap enum,
+// in the order the spec lists them.
 func (InlineHolderMap) Values() []InlineHolderMap {
 	return []InlineHolderMap{
 		InlineHolderMapAsc,
@@ -90,7 +92,8 @@ func (e InlineHolderOne) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineHolderOne enum.
+// Values returns a new slice containing all defined values of the InlineHolderOne enum,
+// in the order the spec lists them.
 func (InlineHolderOne) Values() []InlineHolderOne {
 	return []InlineHolderOne{
 		InlineHolderOneAsc,
@@ -116,7 +119,8 @@ func (e Sort) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Sort enum.
+// Values returns a new slice containing all defined values of the Sort enum,
+// in the order the spec lists them.
 func (Sort) Values() []Sort {
 	return []Sort{
 		SortAsc,
@@ -142,7 +146,8 @@ func (e Subject) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the Subject enum.
+// Values returns a new slice containing all defined values of the Subject enum,
+// in the order the spec lists them.
 func (Subject) Values() []Subject {
 	return []Subject{
 		SubjectAsc,
@@ -168,7 +173,8 @@ func (e InlineSubjectResponse) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineSubjectResponse enum.
+// Values returns a new slice containing all defined values of the InlineSubjectResponse enum,
+// in the order the spec lists them.
 func (InlineSubjectResponse) Values() []InlineSubjectResponse {
 	return []InlineSubjectResponse{
 		InlineSubjectResponseAsc,
@@ -194,7 +200,8 @@ func (e InlineSubjectBody) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the InlineSubjectBody enum.
+// Values returns a new slice containing all defined values of the InlineSubjectBody enum,
+// in the order the spec lists them.
 func (InlineSubjectBody) Values() []InlineSubjectBody {
 	return []InlineSubjectBody{
 		InlineSubjectBodyAsc,
@@ -220,7 +227,8 @@ func (e BodyComponentInlineJSONBody) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the BodyComponentInlineJSONBody enum.
+// Values returns a new slice containing all defined values of the BodyComponentInlineJSONBody enum,
+// in the order the spec lists them.
 func (BodyComponentInlineJSONBody) Values() []BodyComponentInlineJSONBody {
 	return []BodyComponentInlineJSONBody{
 		BodyComponentInlineJSONBodyAsc,
@@ -246,7 +254,8 @@ func (e BodyInlineJSONBody) Valid() bool {
 	}
 }
 
-// Values returns a new slice containing all defined values of the BodyInlineJSONBody enum.
+// Values returns a new slice containing all defined values of the BodyInlineJSONBody enum,
+// in the order the spec lists them.
 func (BodyInlineJSONBody) Values() []BodyInlineJSONBody {
 	return []BodyInlineJSONBody{
 		BodyInlineJSONBodyAsc,

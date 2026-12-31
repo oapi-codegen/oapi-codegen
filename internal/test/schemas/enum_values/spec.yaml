@@ -31,6 +31,24 @@ components:
         - 1
         - 2
         - 3
+    # Values() follows the spec, where the constant names sort differently.
+    Level:
+      type: integer
+      enum:
+        - 1
+        - 2
+        - 10
+    # The names x-enum-varnames gives the constants do not change the order.
+    Medal:
+      type: integer
+      enum:
+        - 3
+        - 2
+        - 1
+      x-enum-varnames:
+        - Gold
+        - Silver
+        - Bronze
     Ratio:
       type: number
       enum:
