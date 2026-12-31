@@ -2,13 +2,19 @@ package codegen
 
 import (
 	_ "embed"
+	"go/ast"
 	"go/format"
+	"go/importer"
+	"go/parser"
+	"go/token"
+	"go/types"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/stretchr/testify/assert"
@@ -1725,4 +1731,431 @@ paths:
 			}
 		})
 	}
+}
+
+// requireGeneratedCodeTypeChecks type-checks generated source so identifier
+// redeclarations that format.Source accepts still fail the test.
+func requireGeneratedCodeTypeChecks(t *testing.T, code string) {
+	t.Helper()
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "api.go", code, parser.AllErrors)
+	require.NoError(t, err)
+	conf := types.Config{Importer: importer.Default()}
+	_, err = conf.Check("api", fset, []*ast.File{file}, nil)
+	require.NoError(t, err, "generated code must type-check:\n%s", code)
+}
+
+// TestEnumConstantCollidesWithEnumTypeNameIssue1226 reproduces
+// https://github.com/oapi-codegen/oapi-codegen/issues/1226: the inline enum
+// constant Foo collides with the enum type Foo.
+func TestEnumConstantCollidesWithEnumTypeNameIssue1226(t *testing.T) {
+	const spec = `
+openapi: 3.0.2
+info:
+  title: issue 1226
+  version: "1.0"
+paths:
+  "/name/as/enum":
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContainsEnum"
+  "/name/as/type/{foo}":
+    post:
+      parameters:
+        - name: foo
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Foo"
+components:
+  schemas:
+    ContainsEnum:
+      properties:
+        object:
+          enum:
+            - foo
+          type: string
+    Foo:
+      enum:
+        - value
+      type: string
+`
+	code := generateFromSpec(t, spec, Configuration{
+		PackageName: "api",
+		Generate:    GenerateOptions{Models: true},
+	})
+	requireGeneratedCodeTypeChecks(t, code)
+
+	assert.Regexp(t, `(?m)^\s*ContainsEnumObjectFoo\s+ContainsEnumObject\s*= "foo"$`, code)
+	assert.Regexp(t, `(?m)^type Foo string$`, code)
+	assert.Regexp(t, `(?m)^\s*Value\s+Foo\s*= "value"$`, code)
+	assert.NotRegexp(t, `(?m)^\s*Foo\s+ContainsEnumObject\s*= "foo"$`, code)
+}
+
+func modelsSkipPrune() Configuration {
+	return Configuration{
+		PackageName:   "api",
+		Generate:      GenerateOptions{Models: true},
+		OutputOptions: OutputOptions{SkipPrune: true},
+	}
+}
+
+func generateFromSpecWithin(t *testing.T, timeout time.Duration, spec string, opts Configuration) string {
+	t.Helper()
+	type result struct {
+		code string
+		err  error
+	}
+	ch := make(chan result, 1)
+	go func() {
+		swagger, err := openapi3.NewLoader().LoadFromData([]byte(spec))
+		if err != nil {
+			ch <- result{err: err}
+			return
+		}
+		code, err := Generate(swagger, opts)
+		ch <- result{code: code, err: err}
+	}()
+	select {
+	case r := <-ch:
+		require.NoError(t, r.err)
+		_, err := format.Source([]byte(r.code))
+		require.NoError(t, err, "generated code must be valid Go:\n%s", r.code)
+		return r.code
+	case <-time.After(timeout):
+		t.Fatal("code generation did not terminate")
+		return ""
+	}
+}
+
+func TestEnumConstantCollidesWithComponentEnumTypeName(t *testing.T) {
+	statusFirst := `
+openapi: 3.0.3
+info: {title: t, version: "1"}
+paths: {}
+components:
+  schemas:
+    Status:
+      type: string
+      enum: [color]
+    Color:
+      type: string
+      enum: [red]
+`
+	colorFirst := `
+openapi: 3.0.3
+info: {title: t, version: "1"}
+paths: {}
+components:
+  schemas:
+    Color:
+      type: string
+      enum: [red]
+    Status:
+      type: string
+      enum: [color]
+`
+	for _, spec := range []string{statusFirst, colorFirst} {
+		code := generateFromSpec(t, spec, modelsSkipPrune())
+		requireGeneratedCodeTypeChecks(t, code)
+		assert.Regexp(t, `(?m)^\s*StatusColor\s+Status\s*= "color"$`, code)
+		assert.Regexp(t, `(?m)^\s*Red\s+Color\s*= "red"$`, code)
+		assert.Regexp(t, `(?m)^type Color string$`, code)
+		assert.NotRegexp(t, `(?m)^\s*Color\s+Status\s*= "color"$`, code)
+	}
+}
+
+func TestEnumConstantsCollideWithSharedTypeName(t *testing.T) {
+	const spec = `
+openapi: 3.0.3
+info: {title: t, version: "1"}
+paths: {}
+components:
+  schemas:
+    Status:
+      type: string
+      enum: [color]
+    Kind:
+      type: string
+      enum: [color]
+    Color:
+      type: string
+      enum: [red]
+`
+	code := generateFromSpec(t, spec, modelsSkipPrune())
+	requireGeneratedCodeTypeChecks(t, code)
+	assert.Regexp(t, `(?m)^\s*StatusColor\s+Status\s*= "color"$`, code)
+	assert.Regexp(t, `(?m)^\s*KindColor\s+Kind\s*= "color"$`, code)
+	assert.Regexp(t, `(?m)^\s*Red\s+Color\s*= "red"$`, code)
+	assert.Regexp(t, `(?m)^type Color string$`, code)
+}
+
+func TestEnumConstantTypeNameCascade(t *testing.T) {
+	const spec = `
+openapi: 3.0.3
+info: {title: t, version: "1"}
+paths: {}
+components:
+  schemas:
+    Status:
+      type: string
+      enum: [color]
+    Color:
+      type: string
+      enum: [red]
+    Other:
+      type: string
+      enum: [StatusColor]
+`
+	code := generateFromSpec(t, spec, modelsSkipPrune())
+	requireGeneratedCodeTypeChecks(t, code)
+	assert.Regexp(t, `(?m)^\s*StatusColor\s+Status\s*= "color"$`, code)
+	assert.Regexp(t, `(?m)^\s*OtherStatusColor\s+Other\s*= "StatusColor"$`, code)
+	assert.Regexp(t, `(?m)^\s*Red\s+Color\s*= "red"$`, code)
+}
+
+func TestEnumConstantTypeNameResidualCollisionTerminates(t *testing.T) {
+	const spec = `
+openapi: 3.0.3
+info: {title: t, version: "1"}
+paths: {}
+components:
+  schemas:
+    Status:
+      type: string
+      enum: [color]
+    Color:
+      type: string
+      enum: [red]
+    StatusColor:
+      type: string
+      enum: [blue]
+`
+	code := generateFromSpecWithin(t, 5*time.Second, spec, modelsSkipPrune())
+	assert.Regexp(t, `(?m)^\s*StatusColor\s+Status\s*= "color"$`, code)
+	assert.Regexp(t, `(?m)^type StatusColor string$`, code)
+	assert.Regexp(t, `(?m)^type Color string$`, code)
+}
+
+func TestEnumConstantCollidesWithObjectTypeNameIssue549(t *testing.T) {
+	const spec = `
+openapi: 3.0.2
+info: {title: issue 549, version: "1.0"}
+paths:
+  "/name/as/enum":
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContainsEnum"
+components:
+  schemas:
+    ContainsEnum:
+      properties:
+        object:
+          enum: [foo]
+          type: string
+    Foo:
+      type: object
+      properties:
+        id:
+          type: string
+`
+	code := generateFromSpec(t, spec, modelsSkipPrune())
+	requireGeneratedCodeTypeChecks(t, code)
+	assert.Regexp(t, `(?m)^\s*ContainsEnumObjectFoo\s+ContainsEnumObject\s*= "foo"$`, code)
+	assert.Regexp(t, `(?m)^type Foo struct`, code)
+}
+
+func TestEnumConstantTypeNameCompatibilityFlags(t *testing.T) {
+	const issueSpec = `
+openapi: 3.0.2
+info: {title: issue 1226, version: "1.0"}
+paths:
+  "/name/as/enum":
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContainsEnum"
+  "/name/as/type/{foo}":
+    post:
+      parameters:
+        - name: foo
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Foo"
+components:
+  schemas:
+    ContainsEnum:
+      properties:
+        object:
+          enum: [foo]
+          type: string
+    Foo:
+      enum: [value]
+      type: string
+`
+	t.Run("always-prefix-enum-values", func(t *testing.T) {
+		opts := modelsSkipPrune()
+		opts.Compatibility.AlwaysPrefixEnumValues = true
+		code := generateFromSpec(t, issueSpec, opts)
+		requireGeneratedCodeTypeChecks(t, code)
+		assert.Regexp(t, `(?m)^\s*ContainsEnumObjectFoo\s+ContainsEnumObject\s*= "foo"$`, code)
+		assert.Regexp(t, `(?m)^\s*FooValue\s+Foo\s*= "value"$`, code)
+		assert.Regexp(t, `(?m)^type Foo string$`, code)
+	})
+	t.Run("old-enum-conflicts", func(t *testing.T) {
+		opts := modelsSkipPrune()
+		opts.Compatibility.OldEnumConflicts = true
+		code := generateFromSpec(t, issueSpec, opts)
+		requireGeneratedCodeTypeChecks(t, code)
+		assert.Regexp(t, `(?m)^\s*ContainsEnumObjectFoo\s+ContainsEnumObject\s*= "foo"$`, code)
+		assert.Regexp(t, `(?m)^\s*FooValue\s+Foo\s*= "value"$`, code)
+		assert.Regexp(t, `(?m)^type Foo string$`, code)
+	})
+	t.Run("disable-enum-value-conflict-resolution", func(t *testing.T) {
+		opts := modelsSkipPrune()
+		opts.Compatibility.DisableEnumValueConflictResolution = true
+
+		code := generateFromSpec(t, issueSpec, opts)
+		requireGeneratedCodeTypeChecks(t, code)
+		assert.Regexp(t, `(?m)^\s*ContainsEnumObjectFoo\s+ContainsEnumObject\s*= "foo"$`, code)
+		assert.Regexp(t, `(?m)^type Foo string$`, code)
+		assert.Regexp(t, `(?m)^\s*Value\s+Foo\s*= "value"$`, code)
+
+		const crossSpec = `
+openapi: "3.0.0"
+info: {title: t, version: "1"}
+paths: {}
+components:
+  schemas:
+    AState:
+      type: string
+      enum: [running, migrating]
+    BState:
+      type: string
+      enum: [running]
+    CState:
+      type: string
+      enum: [migrating]
+`
+		cross := generateFromSpec(t, crossSpec, opts)
+		requireGeneratedCodeTypeChecks(t, cross)
+		assert.Regexp(t, `(?m)^\s*AStateRunning\s+AState\s*= "running"$`, cross)
+		assert.Regexp(t, `(?m)^\s*AStateMigrating\s+AState\s*= "migrating"$`, cross)
+		assert.Regexp(t, `(?m)^\s*BStateRunning\s+BState\s*= "running"$`, cross)
+		assert.Regexp(t, `(?m)^\s*Migrating\s+CState\s*= "migrating"$`, cross)
+		assert.NotRegexp(t, `(?m)^\s*CStateMigrating\s+CState\s*= "migrating"$`, cross)
+	})
+}
+
+func TestEnumVarNamesCollideWithEnumTypeName(t *testing.T) {
+	const spec = `
+openapi: 3.0.3
+info: {title: t, version: "1"}
+paths: {}
+components:
+  schemas:
+    ContainsEnum:
+      type: object
+      properties:
+        object:
+          type: string
+          enum: [foo]
+          x-enum-varnames: [Foo]
+    Foo:
+      type: string
+      enum: [value]
+`
+	code := generateFromSpec(t, spec, modelsSkipPrune())
+	requireGeneratedCodeTypeChecks(t, code)
+	assert.Regexp(t, `(?m)^\s*ContainsEnumObjectFoo\s+ContainsEnumObject\s*= "foo"$`, code)
+	assert.Regexp(t, `(?m)^type Foo string$`, code)
+	assert.NotRegexp(t, `(?m)^\s*Foo\s+ContainsEnumObject\s*= "foo"$`, code)
+}
+
+func TestInlineParameterEnumCollidesWithTypeName(t *testing.T) {
+	const spec = `
+openapi: 3.0.3
+info: {title: param, version: "1"}
+paths:
+  /x:
+    get:
+      parameters:
+        - name: bar
+          in: query
+          schema:
+            type: string
+            enum: [foo]
+      responses:
+        "200":
+          description: ok
+components:
+  schemas:
+    Foo:
+      type: string
+      enum: [value]
+`
+	code := generateFromSpec(t, spec, modelsSkipPrune())
+	requireGeneratedCodeTypeChecks(t, code)
+	assert.Regexp(t, `(?m)^\s*GetXParamsBarFoo\s+GetXParamsBar\s*= "foo"$`, code)
+	assert.Regexp(t, `(?m)^type Foo string$`, code)
+	assert.Regexp(t, `(?m)^\s*Value\s+Foo\s*= "value"$`, code)
+	assert.NotRegexp(t, `(?m)^\s*Foo\s+GetXParamsBar\s*= "foo"$`, code)
+}
+
+func TestEnumConstantTypeNameVerbatimDoesNotPrefix(t *testing.T) {
+	const spec = `
+openapi: 3.0.3
+info: {title: verbatim, version: "1"}
+paths: {}
+components:
+  schemas:
+    ContainsEnum:
+      type: object
+      properties:
+        object:
+          type: string
+          enum: [foo]
+          x-enum-varnames: [Foo]
+    Foo:
+      type: string
+      enum: [value]
+`
+	opts := modelsSkipPrune()
+	opts.OutputOptions.Naming.ExplicitNames = ExplicitNamesVerbatim
+	code := generateFromSpecWithin(t, 5*time.Second, spec, opts)
+	assert.Regexp(t, `(?m)^\s*Foo\s+ContainsEnumObject\s*= "foo"$`, code)
+	assert.Regexp(t, `(?m)^type Foo string$`, code)
+	assert.NotRegexp(t, `(?m)^\s*ContainsEnumObjectFoo\s+ContainsEnumObject\s*= "foo"$`, code)
+}
+
+func TestEnumConstantTypeNameKeepUnderscores(t *testing.T) {
+	const spec = `
+openapi: 3.0.3
+info: {title: t, version: "1"}
+paths: {}
+components:
+  schemas:
+    Status:
+      type: string
+      enum: [color]
+    Color:
+      type: string
+      enum: [dark_red]
+`
+	opts := modelsSkipPrune()
+	opts.OutputOptions.Naming.EnumValues.KeepUnderscores = true
+	code := generateFromSpec(t, spec, opts)
+	requireGeneratedCodeTypeChecks(t, code)
+	assert.Regexp(t, `(?m)^\s*StatusColor\s+Status\s*= "color"$`, code)
+	assert.Regexp(t, `(?m)^\s*Dark_Red\s+Color\s*= "dark_red"$`, code)
+	assert.Regexp(t, `(?m)^type Color string$`, code)
 }
