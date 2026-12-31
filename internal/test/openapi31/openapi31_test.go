@@ -148,10 +148,28 @@ func TestColorJSONRoundTrip(t *testing.T) {
 	assert.Equal(t, Blue, got)
 }
 
-// From issue-1721: enum-via-oneOf types also expose a Values() slice helper.
-func TestEnumViaOneOfValues(t *testing.T) {
-	assert.Equal(t, []Severity{HIGH, LOW, MEDIUM}, []Severity(Severity(0).Values()))
-	assert.Equal(t, []Color{Blue, Green, Red}, []Color(Color("").Values()))
+// assertEnumValues uses Go generics so the compiler enforces that got and want
+// share the exact same enum slice type []T without an explicit conversion.
+func assertEnumValues[T interface {
+	comparable
+	Valid() bool
+}](t *testing.T, got, want []T) {
+	t.Helper()
+	assert.Equal(t, want, got)
+	for _, v := range got {
+		assert.True(t, v.Valid())
+	}
+}
+
+// From issue-1721: OpenAPI 3.1 enum-via-oneOf and const enum types expose a
+// Values() slice helper.
+func TestOpenAPI31EnumValues(t *testing.T) {
+	assertEnumValues(t, Severity(0).Values(), []Severity{HIGH, LOW, MEDIUM})
+	assertEnumValues(t, Color("").Values(), []Color{Blue, Green, Red})
+	assertEnumValues(t, PetStatus("").Values(), []PetStatus{Available, Pending, Sold})
+	assertEnumValues(t, Port(0).Values(), []Port{Http, Https})
+	assertEnumValues(t, FileSize(0).Values(), []FileSize{SizeHuge, SizeSmall})
+	assertEnumValues(t, Status("").Values(), []Status{Active})
 }
 
 // Negative path: a oneOf where any branch lacks `title` must NOT trigger

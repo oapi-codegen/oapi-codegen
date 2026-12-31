@@ -10,9 +10,10 @@ const (
 )
 {{end}}
 {{range $Enum := .EnumDefinitions}}
+{{- $values := $Enum.GetValues}}
 // Defines values for {{$Enum.TypeName}}.
 const (
-{{range $name, $value := $Enum.GetValues}}
+{{range $name, $value := $values}}
   {{$name}} {{$Enum.TypeName}} = {{if $Enum.ValueWrapper}}{{$value | toGoString}}{{else}}{{$value}}{{end -}}
 {{end}}
 )
@@ -20,7 +21,7 @@ const (
 // Valid indicates whether the value is a known member of the {{$Enum.TypeName}} enum.
 func (e {{$Enum.TypeName}}) Valid() bool {
     switch e {
-    {{range $name, $value := $Enum.GetValues}}case {{$name}}:
+    {{range $name, $value := $values}}case {{$name}}:
         return true
     {{end}}default:
         return false
@@ -31,7 +32,7 @@ func (e {{$Enum.TypeName}}) Valid() bool {
 // Values returns a new slice containing all defined values of the {{$Enum.TypeName}} enum.
 func ({{$Enum.TypeName}}) Values() []{{$Enum.TypeName}} {
     return []{{$Enum.TypeName}}{
-{{range $name, $value := $Enum.GetValues}}        {{$name}},
+{{range $name, $value := $values}}        {{$name}},
 {{end}}    }
 }
 {{end}}
