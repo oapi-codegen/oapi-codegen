@@ -1243,6 +1243,83 @@ func TestRequestObjectBodiesShareBodyField(t *testing.T) {
 	assert.False(t, single.HasMaskedRequestContentTypes())
 }
 
+// A strict server tells which request body a request is for by its media
+// type, not by how its Content-Type header starts (issue #2765). The media
+// type is compared as mime.ParseMediaType gives that of the request.
+func TestRequestBodyDefinition_RequestMediaTypeCase(t *testing.T) {
+	tests := []struct {
+		contentType string
+		want        string
+	}{
+		{"application/json", `mediaType == "application/json"`},
+		{"application/json-patch+json", `mediaType == "application/json-patch+json"`},
+		{"image/*", `mediaType == "image/*"`},
+
+		// The name of a media type is in any case.
+		{"Application/Vnd.Example+JSON", `mediaType == "application/vnd.example+json"`},
+
+		// The parameters it is declared with are compared too, by name.
+		{"application/json; charset=utf-8", `mediaType == "application/json" && mediaTypeParams["charset"] == "utf-8"`},
+		{
+			`application/ld+json;Version=1; profile="https://www.w3.org/ns/activitystreams"`,
+			`mediaType == "application/ld+json" && mediaTypeParams["profile"] == "https://www.w3.org/ns/activitystreams" && mediaTypeParams["version"] == "1"`,
+		},
+		{`text/plain; note="a \"b\""`, `mediaType == "text/plain" && mediaTypeParams["note"] == "a \"b\""`},
+
+		// Parameters which cannot be parsed are not compared.
+		{"application/json; charset", `mediaType == "application/json"`},
+
+		// What is no media type is compared as it is written.
+		{" Application/JSON, text/json ", `mediaType == "application/json, text/json"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.contentType, func(t *testing.T) {
+			body := RequestBodyDefinition{ContentType: tt.contentType}
+			assert.Equal(t, tt.want, body.RequestMediaTypeCase())
+		})
+	}
+}
+
+// A request is for the first declared media type it names, so one declared
+// with parameters is tried before the same one declared with fewer: the
+// request which has the parameters names both (issue #2765).
+func TestRequestBodiesByMediaType(t *testing.T) {
+	contentTypes := func(bodies []RequestBodyDefinition) []string {
+		var contentTypes []string
+		for _, body := range bodies {
+			contentTypes = append(contentTypes, body.ContentType)
+		}
+		return contentTypes
+	}
+
+	declared := []string{
+		"application/json",
+		"application/json-patch+json",
+		"application/json; version=2",
+		"application/json; version=2; profile=a",
+		"text/plain",
+	}
+	var op OperationDefinition
+	for _, contentType := range declared {
+		op.Bodies = append(op.Bodies, RequestBodyDefinition{ContentType: contentType})
+	}
+	assert.Equal(t, []string{
+		"application/json; version=2; profile=a",
+		"application/json; version=2",
+		"application/json",
+		"application/json-patch+json",
+		"text/plain",
+	}, contentTypes(op.RequestBodiesByMediaType()))
+	assert.Equal(t, declared, contentTypes(op.Bodies), "the order of Bodies is not changed")
+	assert.Equal(t, "mediaType, mediaTypeParams, _", op.RequestMediaTypeVars())
+
+	// Without a parameter to compare, the order is that of Bodies, and the
+	// parameters of the request have no variable, which would be unused.
+	plain := OperationDefinition{Bodies: []RequestBodyDefinition{op.Bodies[0], op.Bodies[1], op.Bodies[4]}}
+	assert.Equal(t, plain.Bodies, plain.RequestBodiesByMediaType())
+	assert.Equal(t, "mediaType, _, _", plain.RequestMediaTypeVars())
+}
+
 func TestGoTypeNeedsBodyWrapper(t *testing.T) {
 	for _, tt := range []struct {
 		name     string

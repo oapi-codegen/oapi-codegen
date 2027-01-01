@@ -1,0 +1,54 @@
+openapi: 3.0.3
+info:
+  title: servers/strict/request_media_types
+  version: "1"
+paths:
+  # From issue-2765: a strict server hands its handler the request body
+  # declared for the media type which the request names. The media types here
+  # are ones it used to confuse, when it looked for the declared media type at
+  # the start of the Content-Type header.
+  /documents:
+    post:
+      operationId: postDocument
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Document"
+          # application/json is the start of this one.
+          application/json-patch+json:
+            schema:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+          # A media type declared with a parameter is for the requests which
+          # have that parameter, and application/json for the rest.
+          application/json; version=2:
+            schema:
+              $ref: "#/components/schemas/Document"
+          text/plain:
+            schema:
+              type: string
+          # The name of a media type is in any case, in a specification and
+          # in a request.
+          Text/CSV:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The field of the request object which holds the body
+          content:
+            text/plain:
+              schema:
+                type: string
+components:
+  schemas:
+    Document:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string

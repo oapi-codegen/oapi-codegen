@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
+	"mime"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/oapi-codegen/runtime"
@@ -331,7 +331,8 @@ func (sh *strictHandler) GetObject(ctx *fiber.Ctx) error {
 func (sh *strictHandler) PostPostMultibody(ctx *fiber.Ctx) error {
 	var request PostPostMultibodyRequestObject
 
-	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"") {
+	switch mediaType, mediaTypeParams, _ := mime.ParseMediaType(string(ctx.Request().Header.ContentType())); {
+	case mediaType == "application/ld+json" && mediaTypeParams["profile"] == "https://www.w3.org/ns/activitystreams":
 
 		var body PostPostMultibodyApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsRequestBody
 		var err error
@@ -349,8 +350,7 @@ func (sh *strictHandler) PostPostMultibody(ctx *fiber.Ctx) error {
 		} else {
 			request.ApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsBody = &body
 		}
-	}
-	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams2\"") {
+	case mediaType == "application/ld+json" && mediaTypeParams["profile"] == "https://www.w3.org/ns/activitystreams2":
 
 		var body PostPostMultibodyApplicationLdPlusJSONProfilehttpswwwW3Orgnsactivitystreams2RequestBody
 		var err error

@@ -91,8 +91,9 @@ func (sh *strictHandler) visitError(w http.ResponseWriter, r *http.Request, err 
         {{end -}}
 
         {{$multipleBodies := gt (len .Bodies) 1 -}}
-        {{range .Bodies -}}
-            {{if $multipleBodies}}if strings.HasPrefix(r.Header.Get("Content-Type"), {{.ContentType | toGoString}}) { {{end}}
+        {{if $multipleBodies}}switch {{.RequestMediaTypeVars}} := mime.ParseMediaType(r.Header.Get("Content-Type")); { {{end}}
+        {{range .RequestBodiesByMediaType -}}
+            {{if $multipleBodies}}case {{.RequestMediaTypeCase}}: {{end}}
                 {{if .IsJSON }}
                     var body {{$opid}}{{.NameTag}}RequestBody
                     if err := runtime.BindJSONBody(r, &body); err != nil {
@@ -155,8 +156,8 @@ func (sh *strictHandler) visitError(w http.ResponseWriter, r *http.Request, err 
                 {{else -}}
                     request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = r.Body
                 {{end}}{{/* if .IsJSON */ -}}
-            {{if $multipleBodies}}}{{end}}
-        {{end}}{{/* range .Bodies */}}
+        {{end}}{{/* range .RequestBodiesByMediaType */}}
+        {{- if $multipleBodies}}}{{end}}
 
         handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
             return sh.ssi.{{.OperationId}}(ctx, request.({{$opid | ucFirst}}RequestObject))

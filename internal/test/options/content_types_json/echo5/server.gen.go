@@ -10,8 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
-	"strings"
 
 	"github.com/labstack/echo/v5"
 	"github.com/oapi-codegen/runtime"
@@ -398,7 +398,8 @@ func (sh *strictHandler) PostThing(ctx *echo.Context, params PostThingParams) er
 func (sh *strictHandler) PutWidget(ctx *echo.Context) error {
 	var request PutWidgetRequestObject
 
-	if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), "application/json") {
+	switch mediaType, _, _ := mime.ParseMediaType(ctx.Request().Header.Get("Content-Type")); {
+	case mediaType == "application/json":
 		var body PutWidgetJSONRequestBody
 		var err error
 		if _, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
@@ -422,8 +423,7 @@ func (sh *strictHandler) PutWidget(ctx *echo.Context) error {
 		}
 		request.JSONBody = &body
 
-	}
-	if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), "application/x-widget") {
+	case mediaType == "application/x-widget":
 		var body PutWidgetWidgetRequestBody
 		var err error
 		if _, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {

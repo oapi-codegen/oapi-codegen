@@ -8,8 +8,8 @@ import (
 	"encoding"
 	"encoding/json"
 	"fmt"
+	"mime"
 	"net/http"
-	"strings"
 
 	"github.com/kataras/iris/v12"
 	"github.com/oapi-codegen/runtime"
@@ -328,7 +328,8 @@ func (sh *strictHandler) PostThing(ctx iris.Context, params PostThingParams) {
 func (sh *strictHandler) PutWidget(ctx iris.Context) {
 	var request PutWidgetRequestObject
 
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/json") {
+	switch mediaType, _, _ := mime.ParseMediaType(ctx.GetHeader("Content-Type")); {
+	case mediaType == "application/json":
 
 		var body PutWidgetJSONRequestBody
 		var err error
@@ -348,8 +349,7 @@ func (sh *strictHandler) PutWidget(ctx iris.Context) {
 		}
 		request.JSONBody = &body
 
-	}
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/x-widget") {
+	case mediaType == "application/x-widget":
 
 		var body PutWidgetWidgetRequestBody
 		var err error
