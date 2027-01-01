@@ -34,6 +34,12 @@ const (
 	prefixLeastSpecific = "9"
 
 	defaultClientTypeName = "Client"
+
+	// unexpectedResponseErrorName is the name of the error which
+	// client-with-responses.tmpl declares, and which a Parse...Response
+	// function returns for a response the spec does not declare, with
+	// output-options.client-response-error-on-unexpected-response.
+	unexpectedResponseErrorName = "ErrOapiCodegenClientUnexpectedResponse"
 )
 
 var (
@@ -132,11 +138,12 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 		panic(err)
 	}
 
-	// With error-on-invalid, a response which none of the cases matches is an
-	// error, so the switch is needed even when there is nothing to unmarshal.
-	errOnInvalid := globalState.options.OutputOptions.ErrOnInvalid
+	// With client-response-error-on-unexpected-response, a response which none
+	// of the cases matches is an error, so the switch is needed even when
+	// there is nothing to unmarshal.
+	errOnUnexpected := globalState.options.OutputOptions.ClientResponseErrorOnUnexpectedResponse
 
-	if len(typeDefinitions) == 0 && !errOnInvalid {
+	if len(typeDefinitions) == 0 && !errOnUnexpected {
 		// No types.
 		return ""
 	}
@@ -295,14 +302,15 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 		}
 	}
 
-	// With error-on-invalid, every response which the spec declares needs a
-	// case, or it would be reported as invalid. The cases above leave out the
-	// responses there is nothing to unmarshal for: a default response without
-	// content, and one in a media type which has no typed field, because it
-	// has no schema or is not JSON, YAML or XML. Each of them gets a case for
-	// its status code alone, whatever the Content-Type. These go in the group
-	// which is written last, so that they shadow none of the cases above.
-	if errOnInvalid && responses != nil {
+	// With client-response-error-on-unexpected-response, every response which
+	// the spec declares needs a case, or it would be reported as unexpected.
+	// The cases above leave out the responses there is nothing to unmarshal
+	// for: a default response without content, and one in a media type which
+	// has no typed field, because it has no schema or is not JSON, YAML or
+	// XML. Each of them gets a case for its status code alone, whatever the
+	// Content-Type. These go in the group which is written last, so that they
+	// shadow none of the cases above.
+	if errOnUnexpected && responses != nil {
 		decodedContentTypes := make(map[string]map[string]struct{})
 		for _, typeDefinition := range typeDefinitions {
 			if decodedContentTypes[typeDefinition.ResponseName] == nil {
@@ -356,8 +364,8 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 
 		fmt.Fprintf(buffer, "%s\n", unhandledCaseClauses[caseClauseKey])
 	}
-	if errOnInvalid {
-		fmt.Fprintf(buffer, "default:\nreturn response, errors.New(\"server returned invalid response\")\n")
+	if errOnUnexpected {
+		fmt.Fprintf(buffer, "default:\nreturn response, %s\n", unexpectedResponseErrorName)
 	}
 	fmt.Fprintf(buffer, "}\n")
 

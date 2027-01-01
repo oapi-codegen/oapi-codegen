@@ -150,6 +150,18 @@ output-options:
       # - name: db
       #   template: '{{.FieldName}}'
   client-response-bytes-function: false
+  # Make the Parse...Response functions of ClientWithResponses return
+  # ErrOapiCodegenClientUnexpectedResponse, together with the response, for a
+  # response which the spec does not declare for the operation: a status code
+  # it does not list, or a Content-Type other than the ones it lists for that
+  # status code. The error is declared in the generated code, for errors.Is.
+  # By default such a response is returned without an error and with no typed
+  # field set.
+  # A response whose declared media types are not all unmarshaled into typed
+  # fields (one without a schema, or one which is not JSON, YAML or XML) is
+  # accepted with any Content-Type, and a default response without content
+  # declares every response.
+  client-response-error-on-unexpected-response: false
   skip-client-response-content-type: false
   skip-response-body-getters: false
   streaming-content-types: []

@@ -1,0 +1,131 @@
+openapi: 3.0.0
+info:
+  title: Error on unexpected responses
+  version: 1.0.0
+paths:
+  /things:
+    get:
+      summary: A JSON response, and a default response in JSON.
+      operationId: listThings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Thing'
+        default:
+          description: An error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /things/{id}:
+    delete:
+      summary: Only a response without content, so nothing to unmarshal.
+      operationId: deleteThing
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted
+  /things/{id}/file:
+    get:
+      summary: A response in a media type which is not unmarshaled.
+      operationId: getThingFile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /things/{id}/label:
+    get:
+      summary: One response in JSON or in text, and a range of responses.
+      operationId: getThingLabel
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thing'
+            text/plain:
+              schema:
+                type: string
+        5XX:
+          description: A server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /things/{id}/raw:
+    get:
+      summary: A JSON response without a schema, which gets no typed field.
+      operationId: getThingRaw
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json: {}
+  /ping:
+    get:
+      summary: A default response without content, which declares every response.
+      operationId: ping
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thing'
+        default:
+          description: Anything else
+components:
+  schemas:
+    Thing:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+    Error:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string

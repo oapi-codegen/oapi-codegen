@@ -128,6 +128,14 @@ func (c *ClientWithResponses) {{$opid}}{{.Suffix}}WithResponse(ctx context.Conte
 {{end -}}{{/* range .ClientMethodVariants */}}
 {{end}}{{/* operations */}}
 
+{{ if opts.OutputOptions.ClientResponseErrorOnUnexpectedResponse }}
+// ErrOapiCodegenClientUnexpectedResponse is the error which the Parse...Response
+// functions return for a response which the spec does not declare for the
+// operation: a status code it does not list, or a Content-Type other than the
+// ones it lists for that status code. The response is returned with it.
+var ErrOapiCodegenClientUnexpectedResponse = errors.New("server returned an unexpected response")
+{{ end }}
+
 {{/* Generate parse functions for responses*/}}
 {{range .}}{{$opid := .OperationId}}
 
