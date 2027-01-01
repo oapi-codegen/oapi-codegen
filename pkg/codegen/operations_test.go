@@ -2323,3 +2323,540 @@ components:
 		assert.Contains(t, err.Error(), "components/responses")
 	})
 }
+
+func TestResponseHeaderContent_AllStrictBackendsAndClient(t *testing.T) {
+	const spec = `openapi: 3.0.3
+info: {title: header-content, version: "1.0.0"}
+paths:
+  /items:
+    get:
+      operationId: getItems
+      responses:
+        '204':
+          description: no content
+          headers:
+            X-Json:
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/Meta'
+            X-Json-Charset:
+              content:
+                "application/json; charset=utf-8":
+                  schema:
+                    $ref: '#/components/schemas/Meta'
+            X-Vendor-Json:
+              required: true
+              content:
+                application/vnd.api+json:
+                  schema:
+                    $ref: '#/components/schemas/Meta'
+            X-Required-Nullable-Json:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    nullable: true
+                    properties:
+                      id:
+                        type: string
+            X-Plain:
+              content:
+                text/plain:
+                  schema:
+                    type: string
+            X-Binary:
+              required: true
+              content:
+                application/octet-stream:
+                  schema:
+                    type: string
+                    format: binary
+            X-Multi:
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/Meta'
+                text/plain:
+                  schema:
+                    type: string
+            X-Styled:
+              schema:
+                type: integer
+components:
+  schemas:
+    Meta:
+      type: object
+      properties:
+        id:
+          type: string
+`
+	backends := []struct {
+		name      string
+		configure func(*GenerateOptions)
+		setter    string
+	}{
+		{name: "stdhttp", configure: func(g *GenerateOptions) { g.StdHTTPServer = true }, setter: `w.Header().Set`},
+		{name: "chi", configure: func(g *GenerateOptions) { g.ChiServer = true }, setter: `w.Header().Set`},
+		{name: "gorilla", configure: func(g *GenerateOptions) { g.GorillaServer = true }, setter: `w.Header().Set`},
+		{name: "echo", configure: func(g *GenerateOptions) { g.EchoServer = true }, setter: `w.Header().Set`},
+		{name: "echo5", configure: func(g *GenerateOptions) { g.Echo5Server = true }, setter: `w.Header().Set`},
+		{name: "gin", configure: func(g *GenerateOptions) { g.GinServer = true }, setter: `w.Header().Set`},
+		{name: "fiber", configure: func(g *GenerateOptions) { g.FiberServer = true }, setter: `ctx.Response().Header.Set`},
+		{name: "fiberv3", configure: func(g *GenerateOptions) { g.FiberV3Server = true }, setter: `ctx.Response().Header.Set`},
+		{name: "iris", configure: func(g *GenerateOptions) { g.IrisServer = true }, setter: `ctx.ResponseWriter().Header().Set`},
+	}
+
+	for _, b := range backends {
+		t.Run(b.name, func(t *testing.T) {
+			code, err := generateSpecErr(spec, func(c *Configuration) {
+				c.Generate.Models = true
+				c.Generate.Client = true
+				c.Generate.Strict = true
+				b.configure(&c.Generate)
+			})
+			require.NoError(t, err)
+
+			// Struct field types: JSON headers use their schema type, non-JSON/multi use string, styled unchanged.
+			assertField(t, code, "XJson", "*Meta")
+			assertField(t, code, "XJsonCharset", "*Meta")
+			assertField(t, code, "XVendorJson", "Meta")
+			assertField(t, code, "XPlain", "*string")
+			assertField(t, code, "XBinary", "string")
+			assertField(t, code, "XMulti", "*string")
+			assertField(t, code, "XStyled", "*int")
+			assert.NotContains(t, code, "XJson *any")
+			assert.NotContains(t, code, "XPlain *any")
+
+			// Client parses via runtime.JSONUnmarshal for JSON headers, raw string for pass-through, styled for schema.
+			assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(values[0]), &headers.XJson)`)
+			assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(values[0]), &headers.XJsonCharset)`)
+			assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(values[0]), &headers.XVendorJson)`)
+			assert.Contains(t, code, `runtime.BindStyledParameterWithOptions("simple", "X-Styled"`)
+
+			// Strict server serializes via runtime.JSONMarshal for JSON headers (passing
+			// the *T pointer directly for pointer fields—unguarded for required nullable
+			// headers so nil encodes as "null"—and &field for non-pointer required fields
+			// so pointer-receiver MarshalJSON implementations work) and direct setter for
+			// pass-through.
+			assert.Contains(t, code, `runtime.JSONMarshal(response.Headers.XJson)`)
+			assert.Contains(t, code, `runtime.JSONMarshal(&response.Headers.XVendorJson)`)
+			assert.Contains(t, code, `runtime.JSONMarshal(response.Headers.XRequiredNullableJson)`)
+			assert.NotContains(t, code, `if response.Headers.XRequiredNullableJson != nil`)
+			assert.Contains(t, code, b.setter+`("X-Plain", *response.Headers.XPlain)`)
+			assert.Contains(t, code, b.setter+`("X-Binary", response.Headers.XBinary)`)
+			assert.Contains(t, code, b.setter+`("X-Multi", *response.Headers.XMulti)`)
+			assert.Contains(t, code, `runtime.StyleParamWithOptions("simple", false, "X-Styled"`)
+
+			// Generated JSON must go through the runtime codec, never encoding/json directly.
+			assert.NotContains(t, code, "json.Marshal(")
+			assert.NotContains(t, code, "json.Unmarshal(")
+		})
+	}
+}
+
+func TestResponseHeaderContent_CustomJSONContentTypes(t *testing.T) {
+	const spec = `openapi: 3.0.3
+info: {title: custom-json-header, version: "1.0.0"}
+paths:
+  /items:
+    get:
+      operationId: getItems
+      responses:
+        '204':
+          description: ok
+          headers:
+            X-Widget:
+              content:
+                application/x-widget:
+                  schema:
+                    $ref: '#/components/schemas/Widget'
+components:
+  schemas:
+    Widget:
+      type: object
+      properties:
+        name:
+          type: string
+`
+	code, err := generateSpecErr(spec, func(c *Configuration) {
+		c.Generate.Models = true
+		c.Generate.Client = true
+		c.Generate.StdHTTPServer = true
+		c.Generate.Strict = true
+		c.OutputOptions.ContentTypes = map[string][]string{
+			"Widget+json": {"^application/x-widget$"},
+		}
+	})
+	require.NoError(t, err)
+	assertField(t, code, "XWidget", "*Widget")
+	assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(values[0]), &headers.XWidget)`)
+	assert.Contains(t, code, `runtime.JSONMarshal(response.Headers.XWidget)`)
+}
+
+func TestResponseHeaderContent_OpenAPI31Nullable(t *testing.T) {
+	const spec = `openapi: 3.1.0
+info: {title: oas31-header, version: "1.0.0"}
+paths:
+  /items:
+    get:
+      operationId: getItems
+      responses:
+        '204':
+          description: ok
+          headers:
+            X-Meta:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: ["object", "null"]
+                    properties:
+                      id:
+                        type: string
+`
+	t.Run("default pointer", func(t *testing.T) {
+		code, err := generateSpecErr(spec, func(c *Configuration) {
+			c.Generate.Models = true
+			c.Generate.Client = true
+			c.Generate.StdHTTPServer = true
+			c.Generate.Strict = true
+		})
+		require.NoError(t, err)
+		assert.Contains(t, code, "XMeta *struct {")
+		assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(values[0]), &headers.XMeta)`)
+		assert.Contains(t, code, `runtime.JSONMarshal(response.Headers.XMeta)`)
+		assert.NotContains(t, code, `if response.Headers.XMeta != nil`)
+	})
+
+	t.Run("nullable-type", func(t *testing.T) {
+		code, err := generateSpecErr(spec, func(c *Configuration) {
+			c.Generate.Models = true
+			c.Generate.Client = true
+			c.Generate.StdHTTPServer = true
+			c.Generate.Strict = true
+			c.OutputOptions.NullableType = true
+		})
+		require.NoError(t, err)
+		assert.Contains(t, code, "XMeta nullable.Nullable[struct {")
+		assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(values[0]), &headers.XMeta)`)
+		assert.Contains(t, code, `runtime.JSONMarshal(response.Headers.XMeta)`)
+	})
+}
+
+func TestResponseHeaderContent_EdgeCases(t *testing.T) {
+	t.Run("empty json content schema", func(t *testing.T) {
+		const spec = `openapi: 3.0.3
+info: {title: empty-json-header, version: "1.0.0"}
+paths:
+  /items:
+    get:
+      operationId: getItems
+      responses:
+        '204':
+          description: ok
+          headers:
+            X-Any:
+              content:
+                application/json: {}
+`
+		code, err := generateSpecErr(spec, func(c *Configuration) {
+			c.Generate.Models = true
+			c.Generate.Client = true
+			c.Generate.StdHTTPServer = true
+			c.Generate.Strict = true
+		})
+		require.NoError(t, err)
+		assertField(t, code, "XAny", "*any")
+		assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(values[0]), &headers.XAny)`)
+		assert.Contains(t, code, `runtime.JSONMarshal(response.Headers.XAny)`)
+	})
+
+	t.Run("x-go-type-import in content header", func(t *testing.T) {
+		const spec = `openapi: 3.0.3
+info: {title: header-import, version: "1.0.0"}
+paths:
+  /items:
+    get:
+      operationId: getItems
+      responses:
+        '204':
+          description: ok
+          headers:
+            X-Custom:
+              content:
+                application/json:
+                  schema:
+                    type: string
+                    x-go-type: custom.ID
+                    x-go-type-import:
+                      path: example.com/custom
+`
+		code, err := generateSpecErr(spec, func(c *Configuration) {
+			c.Generate.Models = true
+			c.Generate.Client = true
+			c.Generate.StdHTTPServer = true
+			c.Generate.Strict = true
+		})
+		require.NoError(t, err)
+		assert.Contains(t, code, `"example.com/custom"`)
+		assertField(t, code, "XCustom", "*custom.ID")
+	})
+
+	t.Run("generate-types-for-anonymous-schemas hoists header object", func(t *testing.T) {
+		const spec = `openapi: 3.0.3
+info: {title: anon-header, version: "1.0.0"}
+paths:
+  /items:
+    get:
+      operationId: getItems
+      responses:
+        '204':
+          description: ok
+          headers:
+            X-Meta:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+`
+		code, err := generateSpecErr(spec, func(c *Configuration) {
+			c.Generate.Models = true
+			c.Generate.Client = true
+			c.Generate.StdHTTPServer = true
+			c.Generate.Strict = true
+			c.OutputOptions.GenerateTypesForAnonymousSchemas = true
+		})
+		require.NoError(t, err)
+		assert.Contains(t, code, "type GetItems204ResponseHeadersXMeta struct {")
+		assertField(t, code, "XMeta", "*GetItems204ResponseHeadersXMeta")
+	})
+
+	t.Run("required nullable with x-go-type-skip-optional-pointer", func(t *testing.T) {
+		const spec = `openapi: 3.0.3
+info: {title: skip-opt-ptr-header, version: "1.0.0"}
+paths:
+  /items:
+    get:
+      operationId: getItems
+      responses:
+        '204':
+          description: ok
+          headers:
+            X-Skip-Ptr:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    nullable: true
+                    x-go-type-skip-optional-pointer: true
+                    properties:
+                      id:
+                        type: string
+`
+		code, err := generateSpecErr(spec, func(c *Configuration) {
+			c.Generate.Models = true
+			c.Generate.Client = true
+			c.Generate.StdHTTPServer = true
+			c.Generate.Strict = true
+		})
+		require.NoError(t, err)
+		assert.Contains(t, code, "XSkipPtr struct {")
+		assert.NotContains(t, code, "if response.Headers.XSkipPtr != nil")
+		assert.Contains(t, code, `runtime.JSONMarshal(&response.Headers.XSkipPtr)`)
+		assert.Contains(t, code, `runtime.JSONUnmarshal([]byte(values[0]), &headers.XSkipPtr)`)
+	})
+
+	t.Run("x-go-type-name in shared response header declared once", func(t *testing.T) {
+		const spec = `openapi: 3.0.3
+info: {title: shared-header-typename, version: "1.0.0"}
+paths:
+  /a:
+    get:
+      operationId: getA
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /b:
+    get:
+      operationId: getB
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+components:
+  responses:
+    BadRequest:
+      description: bad
+      headers:
+        X-Detail:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  kind:
+                    type: string
+                    enum: [bad_input, bad_auth]
+                    x-go-type-name: DetailKind
+`
+		code, err := generateSpecErr(spec, func(c *Configuration) {
+			c.Generate.Models = true
+			c.Generate.Client = true
+			c.Generate.StdHTTPServer = true
+			c.Generate.Strict = true
+		})
+		require.NoError(t, err)
+		assert.Equal(t, 1, strings.Count(code, "type DetailKind string"))
+	})
+}
+
+func TestResponseHeaderStyled_PreservesExistingTypes(t *testing.T) {
+	t.Run("styled object header not hoisted under generate-types-for-anonymous-schemas", func(t *testing.T) {
+		const spec = `openapi: 3.0.3
+info: {title: styled-anon-header, version: "1.0.0"}
+paths:
+  /items:
+    get:
+      operationId: getItems
+      responses:
+        '204':
+          description: ok
+          headers:
+            X-Styled-Obj:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+`
+		code, err := generateSpecErr(spec, func(c *Configuration) {
+			c.Generate.Models = true
+			c.Generate.Client = true
+			c.Generate.StdHTTPServer = true
+			c.Generate.Strict = true
+			c.OutputOptions.GenerateTypesForAnonymousSchemas = true
+		})
+		require.NoError(t, err)
+		assert.Contains(t, code, "XStyledObj *struct {")
+		assert.NotContains(t, code, "type GetItems204ResponseHeadersXStyledObj")
+	})
+
+	t.Run("styled object header with inline enum stays primitive string", func(t *testing.T) {
+		const spec = `openapi: 3.0.3
+info: {title: styled-enum-header, version: "1.0.0"}
+paths:
+  /items:
+    get:
+      operationId: getItems
+      responses:
+        '204':
+          description: ok
+          headers:
+            X-Styled-Obj:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [ok, fail]
+`
+		code, err := generateSpecErr(spec, func(c *Configuration) {
+			c.Generate.Models = true
+			c.Generate.Client = true
+			c.Generate.StdHTTPServer = true
+			c.Generate.Strict = true
+		})
+		require.NoError(t, err)
+		assert.Contains(t, code, "Status *string")
+		assert.NotContains(t, code, "GetItems204ResponseHeadersXStyledObjStatus")
+	})
+}
+
+func TestResponseHeaderContent_WebhooksAndCallbacksSkipUnusedHoistedTypes(t *testing.T) {
+	const spec = `openapi: 3.1.0
+info: {title: webhook-callback-headers, version: "1.0.0"}
+paths:
+  /subscribe:
+    post:
+      operationId: subscribe
+      responses:
+        '204':
+          description: ok
+          headers:
+            X-Path-Header:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      state:
+                        type: string
+                        enum: [active, paused]
+                    additionalProperties:
+                      type: string
+      callbacks:
+        onEvent:
+          '{$request.body#/url}':
+            post:
+              operationId: onEvent
+              responses:
+                '204':
+                  description: ok
+                  headers:
+                    X-Callback-Header:
+                      content:
+                        application/json:
+                          schema:
+                            type: object
+                            properties:
+                              status:
+                                type: string
+                                enum: [active, failed]
+                            additionalProperties:
+                              type: string
+webhooks:
+  itemChanged:
+    post:
+      operationId: itemChanged
+      responses:
+        '204':
+          description: ok
+          headers:
+            X-Webhook-Header:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      mode:
+                        type: string
+                        enum: [active, idle]
+                    additionalProperties:
+                      type: string
+`
+	code, err := generateSpecErr(spec, func(c *Configuration) {
+		c.Generate.Models = true
+		c.Generate.Client = true
+		c.Generate.StdHTTPServer = true
+		c.Generate.Strict = true
+		c.OutputOptions.GenerateTypesForAnonymousSchemas = true
+	})
+	require.NoError(t, err)
+
+	// Normal path operations still hoist and declare JSON content response header types.
+	assert.Contains(t, code, "type Subscribe204ResponseHeadersXPathHeader struct {")
+	assert.Contains(t, code, "type Subscribe204ResponseHeadersXPathHeaderState string")
+	// Because webhook/callback enums are not declared, the path enum's "active"
+	// constant stays unprefixed (no false conflict with webhook/callback header enums).
+	assert.Contains(t, code, `Active Subscribe204ResponseHeadersXPathHeaderState = "active"`)
+
+	// Webhook and callback operations do not generate response structs or response
+	// header structs, so they must not declare unused hoisted response-header types.
+	assert.NotContains(t, code, "OnEvent204ResponseHeaders")
+	assert.NotContains(t, code, "ItemChanged204ResponseHeaders")
+}

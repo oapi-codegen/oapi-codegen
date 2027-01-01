@@ -1,0 +1,61 @@
+# From issue-2782: required/optional nullable JSON response headers with default nullable-type: false.
+openapi: "3.0.3"
+info:
+  title: response-header-content-default-nullable
+  version: "1.0.0"
+paths:
+  /items:
+    get:
+      operationId: getItems
+      responses:
+        "200":
+          description: ok
+          headers:
+            X-Required-Nullable-Meta:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    nullable: true
+                    properties:
+                      id:
+                        type: string
+            X-Optional-Nullable-Meta:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    nullable: true
+                    properties:
+                      id:
+                        type: string
+            X-Required-Nullable-Skip-Ptr:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    nullable: true
+                    x-go-type-skip-optional-pointer: true
+                    properties:
+                      id:
+                        type: string
+            X-Required-Nullable-Styled:
+              required: true
+              schema:
+                type: string
+                nullable: true
+            X-Required-Text:
+              required: true
+              content:
+                text/plain:
+                  schema:
+                    type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean

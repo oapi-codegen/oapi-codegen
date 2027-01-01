@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../../../../configuration-schema.json
+# From issue-2782: default configuration (nullable-type: false).
+package: defaultnullable
+output: default_nullable.gen.go
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true
+  client: true

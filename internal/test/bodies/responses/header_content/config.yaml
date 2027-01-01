@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../../../../configuration-schema.json
+# From issue-2782
+package: responseheadercontent
+output: header_content.gen.go
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true
+  client: true
+output-options:
+  # Exercises all three optionality paths: T, *T, and nullable.Nullable[T].
+  nullable-type: true

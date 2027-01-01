@@ -1,0 +1,180 @@
+# From issue-2782: response headers declared with `content` (JSON and non-JSON).
+openapi: "3.0.3"
+info:
+  title: response-header-content
+  version: "1.0.0"
+paths:
+  /items:
+    get:
+      operationId: getItems
+      responses:
+        "200":
+          description: ok
+          headers:
+            X-Meta:
+              content:
+                application/json:
+                  schema:
+                    $ref: "#/components/schemas/Meta"
+            X-Required-Meta:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    $ref: "#/components/schemas/Meta"
+            X-Nullable-Meta:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    nullable: true
+                    properties:
+                      note:
+                        type: string
+            X-Required-Nullable-Meta:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    nullable: true
+                    properties:
+                      note:
+                        type: string
+            X-Vendor-Meta:
+              content:
+                application/vnd.api+json:
+                  schema:
+                    $ref: "#/components/schemas/Meta"
+            X-Inline-Meta:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    required:
+                      - state
+                    properties:
+                      state:
+                        type: string
+                        enum: [active, paused]
+            X-Union-Meta:
+              content:
+                application/json:
+                  schema:
+                    oneOf:
+                      - $ref: "#/components/schemas/Meta"
+                      - $ref: "#/components/schemas/Cursor"
+            X-Extra-Meta:
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                    additionalProperties:
+                      type: string
+            X-Raw-Text:
+              content:
+                text/plain:
+                  schema:
+                    type: string
+            X-Required-Text:
+              required: true
+              content:
+                text/plain:
+                  schema:
+                    type: string
+            X-Multi-Content:
+              content:
+                application/json:
+                  schema:
+                    $ref: "#/components/schemas/Meta"
+                text/plain:
+                  schema:
+                    type: string
+            X-Ref-Json-Header:
+              $ref: "#/components/headers/JsonHeader"
+            X-Ref-Text-Header:
+              $ref: "#/components/headers/TextHeader"
+            X-Pointer-Meta:
+              content:
+                application/json:
+                  schema:
+                    type: string
+                    x-go-type: PointerJSONHeader
+            X-Required-Pointer-Meta:
+              required: true
+              content:
+                application/json:
+                  schema:
+                    type: string
+                    x-go-type: PointerJSONHeader
+            X-Schema-Count:
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        "404":
+          $ref: "#/components/responses/NotFound"
+components:
+  headers:
+    JsonHeader:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Cursor"
+    TextHeader:
+      content:
+        text/plain:
+          schema:
+            type: string
+  responses:
+    NotFound:
+      description: not found
+      headers:
+        X-Error-Detail:
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - reason
+                properties:
+                  reason:
+                    type: string
+                    enum: [missing, deleted]
+        X-Error-Note:
+          content:
+            text/plain:
+              schema:
+                type: string
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+  schemas:
+    Meta:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+        count:
+          type: integer
+    Cursor:
+      type: object
+      required:
+        - next
+      properties:
+        next:
+          type: string

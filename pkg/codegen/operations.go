@@ -133,16 +133,23 @@ func (pd *ParameterDefinition) JsonTag() string {
 	return structTag(fieldTags)
 }
 
-func (pd *ParameterDefinition) IsJson() bool {
-	p := pd.Spec
-	if len(p.Content) == 1 {
-		for k := range p.Content {
-			if isJSONMediaType(k) {
-				return true
-			}
+// singleJSONContent returns the sole media type of content when content
+// declares exactly one entry and it is JSON (see isJSONMediaType).
+func singleJSONContent(content openapi3.Content) (*openapi3.MediaType, bool) {
+	if len(content) != 1 {
+		return nil, false
+	}
+	for mediaType, mt := range content {
+		if isJSONMediaType(mediaType) {
+			return mt, true
 		}
 	}
-	return false
+	return nil, false
+}
+
+func (pd *ParameterDefinition) IsJson() bool {
+	_, ok := singleJSONContent(pd.Spec.Content)
+	return ok
 }
 
 func (pd *ParameterDefinition) IsPassThrough() bool {
@@ -391,16 +398,11 @@ func describeParameters(params openapi3.Parameters, path []string, shared bool) 
 // string rather than decoded: its `content` is not JSON, or it lists more
 // than one media type, in which case there is no telling which to decode.
 func isPassThroughParameter(param *openapi3.Parameter) bool {
-	if param == nil {
+	if param == nil || len(param.Content) == 0 {
 		return false
 	}
-	if len(param.Content) > 1 {
-		return true
-	}
-	for mediaType := range param.Content {
-		return !isJSONMediaType(mediaType)
-	}
-	return false
+	_, ok := singleJSONContent(param.Content)
+	return !ok
 }
 
 // paramNeedsHoisting reports whether a parameter's schema produces a named
@@ -1771,6 +1773,14 @@ func (r ResponseContentDefinition) IsStreamingContentType() bool {
 	return false
 }
 
+type responseHeaderEncoding uint8
+
+const (
+	responseHeaderStyled responseHeaderEncoding = iota
+	responseHeaderJSON
+	responseHeaderPassThrough
+)
+
 type ResponseHeaderDefinition struct {
 	// SpecName is the header's name as the spec has it. Templates read Name
 	// instead.
@@ -1787,6 +1797,26 @@ type ResponseHeaderDefinition struct {
 	Nullable          bool
 	Deprecated        bool
 	DeprecationReason string
+	encoding          responseHeaderEncoding
+}
+
+// IsJson reports whether the header is encoded as JSON via a single JSON
+// media type under `content`.
+func (h ResponseHeaderDefinition) IsJson() bool {
+	return h.encoding == responseHeaderJSON
+}
+
+// IsPassThrough reports whether the header is read and written as an opaque
+// string: its `content` is a non-JSON media type, or lists more than one
+// media type.
+func (h ResponseHeaderDefinition) IsPassThrough() bool {
+	return h.encoding == responseHeaderPassThrough
+}
+
+// IsStyled reports whether the header is serialized with OpenAPI parameter
+// styling (`schema`).
+func (h ResponseHeaderDefinition) IsStyled() bool {
+	return h.encoding == responseHeaderStyled
 }
 
 // DeprecationComment returns a Go-style deprecation comment if the header is deprecated, otherwise returns an empty string.
@@ -2785,10 +2815,66 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 		var responseHeaderDefinitions []ResponseHeaderDefinition
 		for _, headerName := range SortedMapKeys(response.Headers) {
 			header := response.Headers[headerName]
-			contentSchema, err := GenerateGoSchema(header.Value.Schema, []string{})
+			if header == nil || header.Value == nil {
+				continue
+			}
+			headerGoName := SchemaNameToTypeName(headerName)
+			var headerTypePrefix string
+			if operationID != "" {
+				headerTypePrefix = operationID + UppercaseFirstCharacter(statusCode) + "ResponseHeaders"
+			} else {
+				headerTypePrefix = SchemaNameToTypeName(statusCode) + "ResponseHeaders"
+			}
+			headerTypeName := headerTypePrefix + headerGoName
+
+			var (
+				contentSchema Schema
+				schemaRef     *openapi3.SchemaRef
+				encoding      responseHeaderEncoding
+				err           error
+			)
+			if header.Value.Schema != nil || len(header.Value.Content) == 0 {
+				encoding = responseHeaderStyled
+				schemaRef = header.Value.Schema
+				contentSchema, err = GenerateGoSchema(schemaRef, []string{})
+			} else if mt, ok := singleJSONContent(header.Value.Content); ok {
+				encoding = responseHeaderJSON
+				if mt != nil {
+					schemaRef = mt.Schema
+				}
+				contentSchema, err = GenerateGoSchema(schemaRef, []string{headerTypeName})
+			} else {
+				encoding = responseHeaderPassThrough
+				contentSchema = Schema{
+					GoType:      "string",
+					Description: StringToGoComment(header.Value.Description),
+				}
+			}
 			if err != nil {
 				return nil, fmt.Errorf("error generating response header definition for %s header %q: %w", responseLabel, headerName, err)
 			}
+
+			// Hoist inline JSON content header schemas that need method-emitting
+			// boilerplate (UnionElements / AdditionalProperties) or anonymous
+			// object schemas when GenerateTypesForAnonymousSchemas is enabled,
+			// so the generated header structs reference a named type with its
+			// JSON marshalers. Styled (`schema:`) headers are left untouched so
+			// existing generated types do not change.
+			if encoding == responseHeaderJSON && contentSchema.RefType == "" &&
+				(len(contentSchema.UnionElements) != 0 || contentSchema.HasAdditionalProperties ||
+					(globalState.options.OutputOptions.GenerateTypesForAnonymousSchemas && len(contentSchema.Properties) > 0)) {
+				if externalPkg != "" {
+					contentSchema.RefType = fmt.Sprintf("%s.%s", externalPkg, headerTypeName)
+				} else {
+					contentSchema.AdditionalTypes = append(contentSchema.AdditionalTypes, TypeDefinition{
+						TypeName: headerTypeName,
+						JsonName: headerTypeName,
+						Schema:   contentSchema,
+					})
+					contentSchema.RefType = headerTypeName
+				}
+			}
+
 			// When the header component itself is an external `$ref` (it lives
 			// in another file) and its schema references a named type, that
 			// type is generated into the imported package, not this one. The
@@ -2796,16 +2882,13 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 			// "#/components/schemas/ETagSchema"), so GenerateGoSchema resolved
 			// it as a bare local name; qualify it with the header's external
 			// package so we emit "externalRef0.ETagSchema" instead of an
-			// undefined local "ETagSchema" (issue #2060). Guard on the schema
-			// being a reference so an external header with an inline primitive
-			// schema (e.g. `type: string`) is not turned into
-			// "externalRef0.string".
-			if header.Value.Schema != nil && header.Value.Schema.Ref != "" {
+			// undefined local "ETagSchema" (issue #2060).
+			if schemaRef != nil && header.Ref != "" && (encoding == responseHeaderJSON || schemaRef.Ref != "") {
 				ensureExternalRefsInSchema(&contentSchema, header.Ref)
 			}
 			var nullable bool
-			if header.Value.Schema != nil {
-				nullable = schemaIsNullable(header.Value.Schema.Value)
+			if schemaRef != nil {
+				nullable = schemaIsNullable(schemaRef.Value)
 			}
 			// A header object carries the same style/explode controls as a
 			// parameter, but has no `in` field: it is implicitly `in: header`,
@@ -2820,12 +2903,13 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 			}
 			headerDefinition := ResponseHeaderDefinition{
 				SpecName:  headerName,
-				GoName:    SchemaNameToTypeName(headerName),
+				GoName:    headerGoName,
 				Schema:    contentSchema,
 				SpecStyle: style,
 				Explode:   explode,
 				Required:  header.Value.Required || globalState.options.Compatibility.HeadersImplicitlyRequired,
 				Nullable:  nullable,
+				encoding:  encoding,
 			}
 			if header.Value.Deprecated {
 				headerDefinition.Deprecated = true
@@ -2889,11 +2973,19 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 				rd.Ref = refType
 				refSet[refType] = struct{}{}
 			}
-			// Ensure content schemas get the external ref qualifier so that
-			// non-fixed status code paths (e.g. "default") emit the qualified type.
+			// Ensure content and header schemas get the external ref qualifier
+			// so that non-fixed status code paths (e.g. "default") and client
+			// header structs emit the qualified type.
 			for i, rcd := range rd.Contents {
 				ensureExternalRefsInSchema(&rcd.Schema, responseOrRef.Ref)
 				rd.Contents[i] = rcd
+			}
+			for i, rhd := range rd.Headers {
+				if rhd.Schema.IsExternalRef() {
+					continue
+				}
+				ensureExternalRefsInSchema(&rhd.Schema, responseOrRef.Ref)
+				rd.Headers[i] = rhd
 			}
 		}
 		responseDefinitions = append(responseDefinitions, rd)
@@ -2930,6 +3022,16 @@ func GenerateTypeDefsForOperation(op OperationDefinition) []TypeDefinition {
 	for _, resp := range op.Responses {
 		for _, content := range resp.Contents {
 			typeDefs = append(typeDefs, withModelComments(content.Schema.AdditionalTypes)...)
+		}
+		// Webhooks and callbacks do not emit client response structs or strict
+		// response envelopes, so nothing references their response headers;
+		// skip declaring unused hoisted response-header types for them.
+		if !op.IsWebhook && !op.IsCallback {
+			for _, header := range resp.Headers {
+				if header.IsJson() {
+					typeDefs = append(typeDefs, withModelComments(header.Schema.AdditionalTypes)...)
+				}
+			}
 		}
 	}
 	return typeDefs
