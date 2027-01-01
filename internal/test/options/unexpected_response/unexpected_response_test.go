@@ -39,6 +39,18 @@ func TestDeclaredResponsesParse(t *testing.T) {
 		assert.Equal(t, []Thing{{Name: "a thing"}}, *rsp.JSON200)
 	})
 
+	// The setting does not change how a response is matched: a JSON response
+	// is found by "json" in the Content-Type, as it is without the setting,
+	// and so is one in another JSON media type than the spec declares.
+	t.Run("JSON in another JSON media type", func(t *testing.T) {
+		for _, contentType := range []string{"application/json; charset=utf-8", "application/vnd.things+json"} {
+			rsp, err := ParseListThingsResponse(response(200, contentType, things))
+			require.NoError(t, err, contentType)
+			require.NotNil(t, rsp.JSON200, contentType)
+			assert.Equal(t, []Thing{{Name: "a thing"}}, *rsp.JSON200, contentType)
+		}
+	})
+
 	t.Run("JSON for the default response", func(t *testing.T) {
 		rsp, err := ParseListThingsResponse(response(500, "application/json", apiError))
 		require.NoError(t, err)

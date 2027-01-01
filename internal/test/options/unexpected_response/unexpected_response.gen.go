@@ -821,9 +821,8 @@ func (c *ClientWithResponses) GetThingRawWithResponse(ctx context.Context, id st
 }
 
 // ErrOapiCodegenClientUnexpectedResponse is the error which the Parse...Response
-// functions return for a response which the spec does not declare for the
-// operation: a status code it does not list, or a Content-Type other than the
-// ones it lists for that status code. The response is returned with it.
+// functions return for a response which matches none of the responses the
+// spec declares for the operation. The response is returned with it.
 var ErrOapiCodegenClientUnexpectedResponse = errors.New("server returned an unexpected response")
 
 // ParsePingResponse parses an HTTP response from a PingWithResponse call

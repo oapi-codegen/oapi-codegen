@@ -376,7 +376,7 @@
         },
         "client-response-error-on-unexpected-response": {
           "type": "boolean",
-          "description": "Make the `Parse...Response` functions of `ClientWithResponses` return `ErrOapiCodegenClientUnexpectedResponse`, together with the response, for a response which the spec does not declare for the operation: a status code it does not list, or a Content-Type other than the ones it lists for that status code. A response whose declared media types are not all unmarshaled into typed fields is accepted with any Content-Type. By default such a response is returned without an error and with no typed field set."
+          "description": "Make the `Parse...Response` functions of `ClientWithResponses` return `ErrOapiCodegenClientUnexpectedResponse`, together with the response, for a response which matches none of the responses the spec declares for the operation. Responses are matched as they are without this setting: a response with a typed field by its status code and by a Content-Type of its format, so a JSON response matches any Content-Type containing `json`, unless its status code declares several JSON media types, which are then told apart by the whole Content-Type. A response whose declared media types are not all unmarshaled into typed fields is accepted with any Content-Type. By default such a response is returned without an error and with no typed field set."
         },
         "skip-client-response-content-type": {
           "type": "boolean",
