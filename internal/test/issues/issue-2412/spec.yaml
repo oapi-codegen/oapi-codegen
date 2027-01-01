@@ -49,3 +49,18 @@ components:
         - type: string
           enum:
             - y
+    # Negative case: a nullable member keeps the union. The member allows a
+    # null, which a required field of the bare primitive could not hold.
+    Ticket:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          anyOf:
+            - type: string
+              nullable: true
+            - type: string
+              enum:
+                - open
+                - closed

@@ -32,14 +32,16 @@ type Schema struct {
 	// enum's values, which a map cannot keep. See setEnumValues.
 	enumOrder []string
 
-	// UntypedEnum is set when this schema is a oneOf/anyOf of a primitive and
+	// OpenEnum is set when this schema is a oneOf/anyOf of a primitive and
 	// that same primitive constrained by an `enum` — i.e. "a value from this
 	// enum, or any other value of the same primitive type". The Go type stays
 	// the bare primitive (so any value is assignable without a conversion),
 	// but EnumValues is still populated so the known values are emitted as
-	// untyped constants — no distinct enum type and no Valid() method.
+	// constants of that primitive type — no distinct enum type and no Valid()
+	// or Values() method. output-options.skip-open-enum-via-union turns the
+	// detection off.
 	// See https://github.com/oapi-codegen/oapi-codegen/issues/2412
-	UntypedEnum bool
+	OpenEnum bool
 
 	Properties               []Property       // For an object, the fields with names
 	HasAdditionalProperties  bool             // Whether we support additional properties
@@ -412,16 +414,16 @@ type EnumDefinition struct {
 	// TypeName is the name of the enum's type, usually aliased from something.
 	TypeName string
 	// ConstType is the Go type assigned to the generated constants. It is
-	// usually the same as TypeName, but for an "untyped enum" (see
-	// Schema.UntypedEnum) it is the bare primitive type so the constants stay
+	// usually the same as TypeName, but for an open enum (see
+	// Schema.OpenEnum) it is the bare primitive type so the constants stay
 	// freely assignable to/from that primitive without a conversion.
 	ConstType string
 	// SkipValidate suppresses generation of the Valid() method for this enum.
-	// Set for untyped enums, where any value of the primitive type is legal so
+	// Set for open enums, where any value of the primitive type is legal so
 	// a membership check would be misleading.
 	SkipValidate bool
 	// SkipValues suppresses generation of the Values() method for this enum.
-	// Set for untyped enums: their type is an alias of the bare primitive,
+	// Set for open enums: their type is an alias of the bare primitive,
 	// which cannot carry methods.
 	SkipValues bool
 	// ValueWrapper wraps the value. It's used to conditionally apply quotes
@@ -1684,13 +1686,15 @@ func generateGoSchema(ctx genContext, sref *openapi3.SchemaRef, path []string) (
 	// Special case: a oneOf/anyOf that expresses "a value from this enum, or
 	// any other value of the same primitive type". We keep the Go type as the
 	// bare primitive — so any value is assignable without a conversion — but
-	// still emit the enum's known values as untyped constants.
+	// still emit the enum's known values as constants of that primitive.
+	// output-options.skip-open-enum-via-union turns this off, and the schema
+	// falls through to the standard union handling below.
 	// See https://github.com/oapi-codegen/oapi-codegen/issues/2412
-	if enumRef, ok := untypedEnumUnion(schema); ok {
+	if enumRef, ok := openEnumViaUnion(schema); ok && !ctx.run.skipOpenEnumViaUnion {
 		if err := oapiSchemaToGoType(ctx, enumRef.Value, path, &outSchema); err != nil {
-			return Schema{}, fmt.Errorf("error resolving primitive type for untyped enum: %w", err)
+			return Schema{}, fmt.Errorf("error resolving primitive type for open enum: %w", err)
 		}
-		outSchema.UntypedEnum = true
+		outSchema.OpenEnum = true
 		outSchema.DefineViaAlias = true
 		if err := outSchema.buildEnumValues(enumRef.Value.Enum, combinedSchemaExtensions(enumRef), path); err != nil {
 			return outSchema, err
@@ -2066,17 +2070,17 @@ func (s *Schema) buildEnumValues(enumSource []any, extensions map[string]any, pa
 	return nil
 }
 
-// untypedEnumUnion detects the "a value from this enum, or any other value of
+// openEnumViaUnion detects the "a value from this enum, or any other value of
 // the same primitive type" idiom: a oneOf/anyOf with exactly two primitive
 // members that share the same type and format, where one member constrains the
 // value with an `enum` and the other does not. On a match it returns the
 // enum-bearing member so the caller can render the bare primitive type plus the
-// enum's known values as untyped constants. See issue #2412.
+// enum's known values as constants of that primitive. See issue #2412.
 //
-// It is deliberately strict — exactly two members, both inline primitives — so
-// that anything more elaborate falls through to normal union generation rather
-// than silently losing structure.
-func untypedEnumUnion(schema *openapi3.Schema) (*openapi3.SchemaRef, bool) {
+// It is deliberately strict — exactly two members, both inline primitives,
+// neither nullable — so that anything more elaborate falls through to normal
+// union generation rather than silently losing structure.
+func openEnumViaUnion(schema *openapi3.Schema) (*openapi3.SchemaRef, bool) {
 	var members openapi3.SchemaRefs
 	switch {
 	case len(schema.OneOf) > 0 && schema.AnyOf == nil:
@@ -2106,6 +2110,11 @@ func untypedEnumUnion(schema *openapi3.Schema) (*openapi3.SchemaRef, bool) {
 	}
 	// Same primitive type and format.
 	if !slices.Equal(a.Value.Type.Slice(), b.Value.Type.Slice()) || a.Value.Format != b.Value.Format {
+		return nil, false
+	}
+	// A nullable member allows a null that the bare primitive could not
+	// hold, so the union, which can, stays.
+	if schemaIsNullable(a.Value) || schemaIsNullable(b.Value) {
 		return nil, false
 	}
 	// Exactly one member carries the enum constraint.

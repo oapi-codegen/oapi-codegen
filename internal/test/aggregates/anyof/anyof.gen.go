@@ -17,11 +17,32 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
-// Defines values for Issue1189TestFieldA.
+// Defines values for Issue1189TestFieldA1.
 const (
-	Issue1189TestFieldABar string = "bar"
-	Issue1189TestFieldAFoo string = "foo"
+	Issue1189TestFieldA1Bar Issue1189TestFieldA1 = "bar"
+	Issue1189TestFieldA1Foo Issue1189TestFieldA1 = "foo"
 )
+
+// Valid indicates whether the value is a known member of the Issue1189TestFieldA1 enum.
+func (e Issue1189TestFieldA1) Valid() bool {
+	switch e {
+	case Issue1189TestFieldA1Bar:
+		return true
+	case Issue1189TestFieldA1Foo:
+		return true
+	default:
+		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the Issue1189TestFieldA1 enum,
+// in the order the spec lists them.
+func (Issue1189TestFieldA1) Values() []Issue1189TestFieldA1 {
+	return []Issue1189TestFieldA1{
+		Issue1189TestFieldA1Foo,
+		Issue1189TestFieldA1Bar,
+	}
+}
 
 // Defines values for Issue1189TestFieldB.
 const (
@@ -50,11 +71,32 @@ func (Issue1189TestFieldB) Values() []Issue1189TestFieldB {
 	}
 }
 
-// Defines values for Issue1189TestFieldC.
+// Defines values for Issue1189TestFieldC1.
 const (
-	Issue1189TestFieldCBar string = "bar"
-	Issue1189TestFieldCFoo string = "foo"
+	Issue1189TestFieldC1Bar Issue1189TestFieldC1 = "bar"
+	Issue1189TestFieldC1Foo Issue1189TestFieldC1 = "foo"
 )
+
+// Valid indicates whether the value is a known member of the Issue1189TestFieldC1 enum.
+func (e Issue1189TestFieldC1) Valid() bool {
+	switch e {
+	case Issue1189TestFieldC1Bar:
+		return true
+	case Issue1189TestFieldC1Foo:
+		return true
+	default:
+		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the Issue1189TestFieldC1 enum,
+// in the order the spec lists them.
+func (Issue1189TestFieldC1) Values() []Issue1189TestFieldC1 {
+	return []Issue1189TestFieldC1{
+		Issue1189TestFieldC1Foo,
+		Issue1189TestFieldC1Bar,
+	}
+}
 
 // GetRefPetsDto defines model for GetRefPetsDto.
 type GetRefPetsDto struct {
@@ -94,19 +136,35 @@ type InlineRat struct {
 
 // Issue1189Test defines model for Issue1189Test.
 type Issue1189Test struct {
-	FieldA *Issue1189TestFieldA `json:"fieldA,omitempty"`
-	FieldB *Issue1189TestFieldB `json:"fieldB,omitempty"`
-	FieldC *Issue1189TestFieldC `json:"fieldC,omitempty"`
+	FieldA *Issue1189Test_FieldA `json:"fieldA,omitempty"`
+	FieldB *Issue1189TestFieldB  `json:"fieldB,omitempty"`
+	FieldC *Issue1189Test_FieldC `json:"fieldC,omitempty"`
 }
 
-// Issue1189TestFieldA defines model for Issue1189Test.FieldA.
-type Issue1189TestFieldA = string
+// Issue1189TestFieldA0 defines model for Issue1189Test.FieldA.0.
+type Issue1189TestFieldA0 = string
+
+// Issue1189TestFieldA1 defines model for Issue1189Test.FieldA.1.
+type Issue1189TestFieldA1 string
+
+// Issue1189Test_FieldA defines model for Issue1189Test.FieldA.
+type Issue1189Test_FieldA struct {
+	union json.RawMessage
+}
 
 // Issue1189TestFieldB defines model for Issue1189Test.FieldB.
 type Issue1189TestFieldB string
 
-// Issue1189TestFieldC defines model for Issue1189Test.FieldC.
-type Issue1189TestFieldC = string
+// Issue1189TestFieldC0 defines model for Issue1189Test.FieldC.0.
+type Issue1189TestFieldC0 = string
+
+// Issue1189TestFieldC1 defines model for Issue1189Test.FieldC.1.
+type Issue1189TestFieldC1 string
+
+// Issue1189Test_FieldC defines model for Issue1189Test.FieldC.
+type Issue1189Test_FieldC struct {
+	union json.RawMessage
+}
 
 // ParamAnyOf defines model for ParamAnyOf.
 type ParamAnyOf struct {
@@ -257,6 +315,164 @@ func (t GetRefPetsDto_Data) MarshalJSON() ([]byte, error) {
 }
 
 func (t *GetRefPetsDto_Data) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsIssue1189TestFieldA0 returns the union data inside the Issue1189Test_FieldA as a Issue1189TestFieldA0
+func (t Issue1189Test_FieldA) AsIssue1189TestFieldA0() (Issue1189TestFieldA0, error) {
+	var body Issue1189TestFieldA0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIssue1189TestFieldA0 overwrites any union data inside the Issue1189Test_FieldA as the provided Issue1189TestFieldA0
+func (t *Issue1189Test_FieldA) FromIssue1189TestFieldA0(v Issue1189TestFieldA0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeIssue1189TestFieldA0 performs a merge with any union data inside the Issue1189Test_FieldA, using the provided Issue1189TestFieldA0
+func (t *Issue1189Test_FieldA) MergeIssue1189TestFieldA0(v Issue1189TestFieldA0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsIssue1189TestFieldA1 returns the union data inside the Issue1189Test_FieldA as a Issue1189TestFieldA1
+func (t Issue1189Test_FieldA) AsIssue1189TestFieldA1() (Issue1189TestFieldA1, error) {
+	var body Issue1189TestFieldA1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIssue1189TestFieldA1 overwrites any union data inside the Issue1189Test_FieldA as the provided Issue1189TestFieldA1
+func (t *Issue1189Test_FieldA) FromIssue1189TestFieldA1(v Issue1189TestFieldA1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeIssue1189TestFieldA1 performs a merge with any union data inside the Issue1189Test_FieldA, using the provided Issue1189TestFieldA1
+func (t *Issue1189Test_FieldA) MergeIssue1189TestFieldA1(v Issue1189TestFieldA1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// UnmarshalText sets the union from the text of a path, query, header or cookie
+// parameter, which carries no JSON type.
+// The text is taken as a string.
+func (t *Issue1189Test_FieldA) UnmarshalText(text []byte) error {
+	b, err := runtime.JSONMarshal(string(text))
+	if err != nil {
+		return err
+	}
+	t.union = b
+	return nil
+}
+
+// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
+func (t *Issue1189Test_FieldA) Bind(src string) error {
+	return t.UnmarshalText([]byte(src))
+}
+
+func (t Issue1189Test_FieldA) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *Issue1189Test_FieldA) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsIssue1189TestFieldC0 returns the union data inside the Issue1189Test_FieldC as a Issue1189TestFieldC0
+func (t Issue1189Test_FieldC) AsIssue1189TestFieldC0() (Issue1189TestFieldC0, error) {
+	var body Issue1189TestFieldC0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIssue1189TestFieldC0 overwrites any union data inside the Issue1189Test_FieldC as the provided Issue1189TestFieldC0
+func (t *Issue1189Test_FieldC) FromIssue1189TestFieldC0(v Issue1189TestFieldC0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeIssue1189TestFieldC0 performs a merge with any union data inside the Issue1189Test_FieldC, using the provided Issue1189TestFieldC0
+func (t *Issue1189Test_FieldC) MergeIssue1189TestFieldC0(v Issue1189TestFieldC0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsIssue1189TestFieldC1 returns the union data inside the Issue1189Test_FieldC as a Issue1189TestFieldC1
+func (t Issue1189Test_FieldC) AsIssue1189TestFieldC1() (Issue1189TestFieldC1, error) {
+	var body Issue1189TestFieldC1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIssue1189TestFieldC1 overwrites any union data inside the Issue1189Test_FieldC as the provided Issue1189TestFieldC1
+func (t *Issue1189Test_FieldC) FromIssue1189TestFieldC1(v Issue1189TestFieldC1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeIssue1189TestFieldC1 performs a merge with any union data inside the Issue1189Test_FieldC, using the provided Issue1189TestFieldC1
+func (t *Issue1189Test_FieldC) MergeIssue1189TestFieldC1(v Issue1189TestFieldC1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// UnmarshalText sets the union from the text of a path, query, header or cookie
+// parameter, which carries no JSON type.
+// The text is taken as a string.
+func (t *Issue1189Test_FieldC) UnmarshalText(text []byte) error {
+	b, err := runtime.JSONMarshal(string(text))
+	if err != nil {
+		return err
+	}
+	t.union = b
+	return nil
+}
+
+// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
+func (t *Issue1189Test_FieldC) Bind(src string) error {
+	return t.UnmarshalText([]byte(src))
+}
+
+func (t Issue1189Test_FieldC) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *Issue1189Test_FieldC) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

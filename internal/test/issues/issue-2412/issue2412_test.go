@@ -1,6 +1,7 @@
 package issue2412
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -64,4 +65,18 @@ func TestInlinePropertyStaysString(t *testing.T) {
 func TestMoreThanTwoMembersStaysUnion(t *testing.T) {
 	assert.Equal(t, reflect.Struct, reflect.TypeOf(Mixed{}).Kind(),
 		"a 3-member anyOf should remain a union struct, not collapse to a string")
+}
+
+// TestNullableMemberStaysUnion verifies that a list with a nullable member is
+// not collapsed to a string: the union keeps the null that member allows,
+// which a required string field would turn into "".
+func TestNullableMemberStaysUnion(t *testing.T) {
+	assert.Equal(t, reflect.Struct, reflect.TypeOf(Ticket{}.Status).Kind(),
+		"a list with a nullable member should remain a union struct")
+
+	var ticket Ticket
+	require.NoError(t, json.Unmarshal([]byte(`{"status":null}`), &ticket))
+	out, err := json.Marshal(ticket)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"status":null}`, string(out))
 }

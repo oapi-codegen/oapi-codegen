@@ -375,6 +375,33 @@ External references inside a member, in its properties, items or `additionalProp
 
 ### `anyOf` and `oneOf`
 
+#### A primitive, or the same primitive with an enum
+
+An `anyOf` or `oneOf` of a primitive and the same primitive with an `enum` says "one of these known values, or any other value of the type":
+
+```yaml
+Source:
+  anyOf:
+    - type: string
+    - type: string
+      enum: [manual, api]
+```
+
+Every version generates the primitive, and a constant of that primitive type for each known value:
+
+```go
+const (
+	Api    string = "api"
+	Manual string = "manual"
+)
+
+type Source = string
+```
+
+There is no union, and no `Valid()` or `Values()` method, because any value of the type is allowed. This applies only to a list of exactly two inline members with the same type and format, one with an `enum` and one without. A `$ref` member, a third member, a different `format` or a nullable member leaves the list a union: a nullable member allows a `null` that the primitive could not hold.
+
+Before this was detected, such a schema generated a union like any other list. `output-options.skip-open-enum-via-union: true` brings that back.
+
 #### A list that only adds constraints
 
 A `oneOf` or `anyOf` often says which properties must be present, rather than listing alternative types:

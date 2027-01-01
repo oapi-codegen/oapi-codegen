@@ -75,6 +75,33 @@ const (
 	Rootly    string = "rootly"
 )
 
+// Defines values for TicketStatus1.
+const (
+	Closed TicketStatus1 = "closed"
+	Open   TicketStatus1 = "open"
+)
+
+// Valid indicates whether the value is a known member of the TicketStatus1 enum.
+func (e TicketStatus1) Valid() bool {
+	switch e {
+	case Closed:
+		return true
+	case Open:
+		return true
+	default:
+		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the TicketStatus1 enum,
+// in the order the spec lists them.
+func (TicketStatus1) Values() []TicketStatus1 {
+	return []TicketStatus1{
+		Open,
+		Closed,
+	}
+}
+
 // Event defines model for Event.
 type Event struct {
 	Source *EventSource `json:"source,omitempty"`
@@ -102,6 +129,22 @@ type Priority = string
 
 // Source defines model for Source.
 type Source = string
+
+// Ticket defines model for Ticket.
+type Ticket struct {
+	Status Ticket_Status `json:"status"`
+}
+
+// TicketStatus0 defines model for Ticket.Status.0.
+type TicketStatus0 = string
+
+// TicketStatus1 defines model for Ticket.Status.1.
+type TicketStatus1 string
+
+// Ticket_Status defines model for Ticket.Status.
+type Ticket_Status struct {
+	union json.RawMessage
+}
 
 // AsMixed0 returns the union data inside the Mixed as a Mixed0
 func (t Mixed) AsMixed0() (Mixed0, error) {
@@ -204,6 +247,85 @@ func (t Mixed) MarshalJSON() ([]byte, error) {
 }
 
 func (t *Mixed) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsTicketStatus0 returns the union data inside the Ticket_Status as a TicketStatus0
+func (t Ticket_Status) AsTicketStatus0() (TicketStatus0, error) {
+	var body TicketStatus0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTicketStatus0 overwrites any union data inside the Ticket_Status as the provided TicketStatus0
+func (t *Ticket_Status) FromTicketStatus0(v TicketStatus0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTicketStatus0 performs a merge with any union data inside the Ticket_Status, using the provided TicketStatus0
+func (t *Ticket_Status) MergeTicketStatus0(v TicketStatus0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsTicketStatus1 returns the union data inside the Ticket_Status as a TicketStatus1
+func (t Ticket_Status) AsTicketStatus1() (TicketStatus1, error) {
+	var body TicketStatus1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTicketStatus1 overwrites any union data inside the Ticket_Status as the provided TicketStatus1
+func (t *Ticket_Status) FromTicketStatus1(v TicketStatus1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTicketStatus1 performs a merge with any union data inside the Ticket_Status, using the provided TicketStatus1
+func (t *Ticket_Status) MergeTicketStatus1(v TicketStatus1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// UnmarshalText sets the union from the text of a path, query, header or cookie
+// parameter, which carries no JSON type.
+// The text is taken as a string.
+func (t *Ticket_Status) UnmarshalText(text []byte) error {
+	b, err := runtime.JSONMarshal(string(text))
+	if err != nil {
+		return err
+	}
+	t.union = b
+	return nil
+}
+
+// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
+func (t *Ticket_Status) Bind(src string) error {
+	return t.UnmarshalText([]byte(src))
+}
+
+func (t Ticket_Status) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *Ticket_Status) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

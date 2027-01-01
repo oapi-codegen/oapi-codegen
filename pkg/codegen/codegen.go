@@ -1805,19 +1805,19 @@ func GenerateEnums(t *template.Template, types []TypeDefinition) (string, error)
 			if tp.Schema.GoType == "string" {
 				wrapper = `"`
 			}
-			// For an untyped enum the constants are the bare primitive type and
+			// For an open enum the constants are the bare primitive type and
 			// carry no Valid() or Values() method, so any value remains
-			// assignable. See Schema.UntypedEnum and issue #2412.
+			// assignable. See Schema.OpenEnum and issue #2412.
 			constType := tp.TypeName
-			if tp.Schema.UntypedEnum {
+			if tp.Schema.OpenEnum {
 				constType = tp.Schema.GoType
 			}
 			enums = append(enums, EnumDefinition{
 				Schema:         tp.Schema,
 				TypeName:       tp.TypeName,
 				ConstType:      constType,
-				SkipValidate:   tp.Schema.UntypedEnum,
-				SkipValues:     tp.Schema.UntypedEnum,
+				SkipValidate:   tp.Schema.OpenEnum,
+				SkipValues:     tp.Schema.OpenEnum,
 				ValueWrapper:   wrapper,
 				PrefixTypeName: globalState.options.Compatibility.AlwaysPrefixEnumValues || tp.ForceEnumPrefix,
 			})
