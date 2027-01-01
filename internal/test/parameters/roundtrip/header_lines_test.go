@@ -152,6 +152,10 @@ func testHeaderLines(t *testing.T, handler http.Handler) {
 			"lines that hold lists":   {{"X-Array", "3,4"}, {"X-Array", "5"}},
 			"one line":                {{"X-Array", "3,4,5"}},
 			"exploded, several lines": {{"X-Array-Exploded", "3"}, {"X-Array-Exploded", "4,5"}},
+			// Whitespace around the commas is not part of the members (runtime
+			// v1.11.1). A proxy that folds the lines into one joins them with ", ".
+			"spaces after the commas": {{"X-Array", "3, 4"}, {"X-Array", "5"}},
+			"one line, folded":        {{"X-Array", "3, 4, 5"}},
 		} {
 			t.Run(name, func(t *testing.T) {
 				rec := send(t, lines)

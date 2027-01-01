@@ -229,6 +229,24 @@ func TestArrayResponseHeaderBindsEveryLine(t *testing.T) {
 	assert.Equal(t, 3, *parsed.Headers200.XTotal)
 }
 
+// The whitespace a server or a proxy puts after the commas of a list is not
+// part of its members (runtime v1.11.1).
+func TestArrayResponseHeaderWithSpacesAfterCommas(t *testing.T) {
+	rsp := makeResponse(200, nil, `{}`)
+	rsp.Header.Add("x-scores", "1")
+	rsp.Header.Add("x-scores", "2, 3")
+	rsp.Header.Add("x-link", "a, b")
+
+	parsed, err := ParseListLinksResponse(rsp)
+	require.NoError(t, err)
+
+	require.NotNil(t, parsed.Headers200)
+	require.NotNil(t, parsed.Headers200.XScores)
+	assert.Equal(t, []int{1, 2, 3}, *parsed.Headers200.XScores)
+	require.NotNil(t, parsed.Headers200.XLink)
+	assert.Equal(t, []string{"a", "b"}, *parsed.Headers200.XLink)
+}
+
 func TestArrayResponseHeaderOnOneLine(t *testing.T) {
 	parsed, err := ParseListLinksResponse(makeResponse(200, map[string]string{"x-link": "a,b,c"}, `{}`))
 	require.NoError(t, err)
