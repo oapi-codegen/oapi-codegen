@@ -6,10 +6,10 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/deepmap/oapi-codegen/examples/authenticated-api/echo/api"
-	"github.com/deepmap/oapi-codegen/pkg/middleware"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/labstack/echo/v4"
+	middleware "github.com/oapi-codegen/echo-middleware"
+	"github.com/oapi-codegen/oapi-codegen/v2/examples/authenticated-api/echo/api"
 )
 
 type server struct {
@@ -26,7 +26,7 @@ func NewServer() *server {
 }
 
 func CreateMiddleware(v JWSValidator) ([]echo.MiddlewareFunc, error) {
-	spec, err := api.GetSwagger()
+	spec, err := api.GetSpec()
 	if err != nil {
 		return nil, fmt.Errorf("loading spec: %w", err)
 	}

@@ -1,0 +1,278 @@
+openapi: "3.0.3"
+info:
+  title: Strict JSON responses keep their Go type's marshaler
+  version: "1.0.0"
+paths:
+  # The reproduction from issue #2705: a oneOf with an x-go-type that only
+  # implements json.Marshaler.
+  /event:
+    get:
+      operationId: getEvent
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventResponse"
+  /ptr-event:
+    get:
+      operationId: getPtrEvent
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                x-go-type: types.PtrEvent
+                x-go-type-import:
+                  path: github.com/oapi-codegen/oapi-codegen/v2/internal/test/servers/strict/custommarshal/types
+  /time:
+    get:
+      operationId: getTime
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: date-time
+  /date:
+    get:
+      operationId: getDate
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: date
+  /uuid:
+    get:
+      operationId: getUUID
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: uuid
+  # A generated model, given a MarshalJSON by hand-written code.
+  /pet:
+    get:
+      operationId: getPet
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pet"
+  # An inline object has no methods to recover, and is encoded as before.
+  /object:
+    get:
+      operationId: getObject
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string
+  /local-when:
+    get:
+      operationId: getLocalWhen
+      responses:
+        "200":
+          $ref: "#/components/responses/When"
+  /ext-when:
+    get:
+      operationId: getExtWhen
+      responses:
+        "200":
+          $ref: "./ext.yaml#/components/responses/When"
+  /ext-un:
+    get:
+      operationId: getExtUn
+      responses:
+        "200":
+          $ref: "./ext.yaml#/components/responses/Un"
+  /ext-custom:
+    get:
+      operationId: getExtCustom
+      responses:
+        "200":
+          $ref: "./ext.yaml#/components/responses/Custom"
+  /ext-local:
+    get:
+      operationId: getExtLocal
+      responses:
+        "200":
+          $ref: "./ext.yaml#/components/responses/Local"
+  # A response with headers, or without a fixed status code, holds its body in
+  # a Body field of the schema's Go type, which keeps that type's methods.
+  /headers-time:
+    get:
+      operationId: getHeadersTime
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-Trace:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: string
+                format: date-time
+  /default-time:
+    get:
+      operationId: getDefaultTime
+      responses:
+        default:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: date-time
+  # An instantiated generic x-go-type.
+  /generic:
+    get:
+      operationId: getGeneric
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                x-go-type: types.Box[string]
+                x-go-type-import:
+                  path: github.com/oapi-codegen/oapi-codegen/v2/internal/test/servers/strict/custommarshal/types
+  # A []byte type with a MarshalJSON: without it, the body is base64 encoded.
+  /raw:
+    get:
+      operationId: getRaw
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                x-go-type: json.RawMessage
+  # A $ref to a schema that is itself an alias of a type with a marshaler.
+  /ref-day:
+    get:
+      operationId: getRefDay
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Day"
+  # A second JSON media type has a response type and a visitor of its own.
+  /problem:
+    get:
+      operationId: getProblem
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: date
+            application/problem+json:
+              schema:
+                type: string
+                format: date
+  # The response types of these three are given a MarshalJSON or a MarshalText
+  # by hand-written code, which must keep being used.
+  /overridden-model:
+    get:
+      operationId: getOverriddenModel
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dog"
+  /overridden-json:
+    get:
+      operationId: getOverriddenJSON
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: date-time
+  /overridden-text:
+    get:
+      operationId: getOverriddenText
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: date-time
+components:
+  schemas:
+    EventResponse:
+      x-go-type: types.CustomEvent
+      x-go-type-import:
+        path: github.com/oapi-codegen/oapi-codegen/v2/internal/test/servers/strict/custommarshal/types
+      oneOf:
+        - $ref: "#/components/schemas/EventA"
+        - $ref: "#/components/schemas/EventB"
+    EventA:
+      type: object
+      required: [type, foo]
+      properties:
+        type:
+          type: string
+        foo:
+          type: string
+    EventB:
+      type: object
+      required: [type, bar]
+      properties:
+        type:
+          type: string
+        bar:
+          type: integer
+    Day:
+      type: string
+      format: date
+    Pet:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+    Dog:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+  responses:
+    When:
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: string
+            format: date-time

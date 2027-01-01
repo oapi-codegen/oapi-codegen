@@ -1,15 +1,40 @@
-{{- if gt (len .SecuritySchemeProviderNames) 0 }}
+{{- if and (gt (len .SecuritySchemeProviders) 0) opts.Compatibility.EnableAuthScopesOnContext }}
 const (
-{{range $ProviderName := .SecuritySchemeProviderNames}}
-    {{- $ProviderName | sanitizeGoIdentity | ucFirst}}Scopes = "{{$ProviderName}}.Scopes"
+{{range $Provider := .SecuritySchemeProviders}}
+    {{- if $Provider.ImportedScopes}}
+    {{- $Provider.Name | sanitizeGoIdentity | ucFirst}}Scopes = {{$Provider.ImportedScopes}}
+    {{- else}}
+    {{- $Provider.Name | sanitizeGoIdentity | ucFirst}}Scopes {{$Provider.Name | schemaNameToTypeName | lcFirst}}ContextKey = "{{$Provider.Name}}.Scopes"
+    {{- end}}
 {{end}}
 )
 {{end}}
 {{range $Enum := .EnumDefinitions}}
+{{- $values := $Enum.GetValues}}
 // Defines values for {{$Enum.TypeName}}.
 const (
-{{range $name, $value := $Enum.GetValues}}
-  {{$name}} {{$Enum.TypeName}} = {{$Enum.ValueWrapper}}{{$value}}{{$Enum.ValueWrapper -}}
+{{range $name, $value := $values}}
+  {{$name}} {{$Enum.ConstType}} = {{if $Enum.ValueWrapper}}{{$value | toGoString}}{{else}}{{$value}}{{end -}}
 {{end}}
 )
+{{if and (not $.SkipEnumValidate) (not $Enum.SkipValidate)}}
+// Valid indicates whether the value is a known member of the {{$Enum.TypeName}} enum.
+func (e {{$Enum.TypeName}}) Valid() bool {
+    switch e {
+    {{range $name, $value := $values}}case {{$name}}:
+        return true
+    {{end}}default:
+        return false
+    }
+}
+{{end -}}
+{{if and (not $.SkipEnumValues) (not $Enum.SkipValues)}}
+// Values returns a new slice containing all defined values of the {{$Enum.TypeName}} enum,
+// in the order the spec lists them.
+func ({{$Enum.TypeName}}) Values() []{{$Enum.TypeName}} {
+    return []{{$Enum.TypeName}}{
+{{range $Enum.GetOrderedValues}}        {{.Name}},
+{{end}}    }
+}
+{{end}}
 {{end}}

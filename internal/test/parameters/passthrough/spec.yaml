@@ -1,0 +1,31 @@
+openapi: 3.0.3
+info:
+  title: component-parameters-with-content
+  version: "1.0"
+paths:
+  /search/{filter}:
+    get:
+      operationId: search
+      parameters:
+        - $ref: "#/components/parameters/Filter"
+        - $ref: "#/components/parameters/Note"
+      responses:
+        "204":
+          description: OK
+components:
+  parameters:
+    Filter:
+      name: filter
+      in: path
+      required: true
+      content:
+        text/plain:
+          schema:
+            type: string
+    Note:
+      name: note
+      in: query
+      content:
+        text/plain:
+          schema:
+            type: string

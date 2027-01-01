@@ -1,0 +1,56 @@
+openapi: "3.0.0"
+info:
+  version: 1.0.0
+  title: Using complex schemas
+  description: An example of `anyOf`, `allOf` and `oneOf`
+components:
+  schemas:
+    # base types
+    Client:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+    Identity:
+      type: object
+      required:
+        - issuer
+      properties:
+        issuer:
+          type: string
+
+    # allOf merges the schemas it lists into one type
+    ClientWithId:
+      allOf:
+        - $ref: '#/components/schemas/Client'
+        - properties:
+            id:
+              type: integer
+          required:
+            - id
+
+    # a property several schemas declare is merged: here, the second schema
+    # adds a description and a length limit to Identity's `issuer`. Their
+    # types have to agree; `v3` reports an error when they can't
+    IdentityWithDuplicateField:
+      allOf:
+        - $ref: '#/components/schemas/Identity'
+        - properties:
+            issuer:
+              type: string
+              description: The URL of the issuer.
+              maxLength: 255
+
+    # anyOf results in a type that has an `AsClient`/`MergeClient`/`FromClient` and an `AsIdentity`/`MergeIdentity`/`FromIdentity` method so you can choose which of them you want to retrieve
+    ClientAndMaybeIdentity:
+      anyOf:
+        - $ref: '#/components/schemas/Client'
+        - $ref: '#/components/schemas/Identity'
+
+    # oneOf results in a type that has an `AsClient`/`MergeClient`/`FromClient` and an `AsIdentity`/`MergeIdentity`/`FromIdentity` method so you can choose which of them you want to retrieve
+    ClientOrIdentity:
+      oneOf:
+        - $ref: '#/components/schemas/Client'
+        - $ref: '#/components/schemas/Identity'

@@ -1,0 +1,138 @@
+// StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
+// distinct named types, so middleware written against one generated package
+// can be shared with every other generated package using the same framework.
+type StrictHandlerFunc = func(ctx iris.Context, request any) (any, error)
+type StrictMiddlewareFunc = func(f StrictHandlerFunc, operationID string) StrictHandlerFunc
+
+func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareFunc) ServerInterface {
+    return &strictHandler{ssi: ssi, middlewares: middlewares}
+}
+
+type strictHandler struct {
+    ssi StrictServerInterface
+    middlewares []StrictMiddlewareFunc
+}
+
+{{range .}}
+    {{$opid := .OperationId}}
+    {{if not .IsAlias}}
+    // {{$opid}} operation middleware
+    func (sh *strictHandler) {{.OperationId}}(ctx iris.Context{{genParamArgs .PathParams}}{{if .RequiresParamObject}}, params {{.OperationId}}Params{{end}}) {
+        var request {{$opid | ucFirst}}RequestObject
+
+        {{range .PathParams -}}
+            request.{{.GoName}} = {{.GoVariableName}}
+        {{end -}}
+
+        {{if .RequiresParamObject -}}
+            request.Params = params
+        {{end -}}
+
+        {{ if .HasMaskedRequestContentTypes -}}
+            request.ContentType = ctx.GetContentTypeRequested()
+        {{end -}}
+
+        {{$multipleBodies := gt (len .Bodies) 1 -}}
+        {{if $multipleBodies}}switch {{.RequestMediaTypeVars}} := mime.ParseMediaType(ctx.GetHeader("Content-Type")); { {{end}}
+        {{range .RequestBodiesByMediaType -}}
+            {{if $multipleBodies}}case {{.RequestMediaTypeCase}}: {{end}}
+                {{if .IsJSON }}
+                    var body {{$opid}}{{.NameTag}}RequestBody
+                    var err error
+                    // A request validator built on kin-openapi's openapi3filter with
+                    // KeepValidatedValue leaves the value it validated on the body. Bind
+                    // that value, matching member names exactly, so the handler receives
+                    // what was validated instead of a second, case-insensitive decode.
+                    if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+                        err = ctx.ReadJSON(&body)
+                    } else {
+                        // ReadJSON runs the application's validator after decoding; keep that.
+                        err = ctx.Application().Validate(&body)
+                    }
+                    if err != nil {
+                        {{if not .Required -}}
+                        if !errors.Is(err, io.EOF) {
+                            ctx.StopWithError(http.StatusBadRequest, err)
+                            return
+                        }
+                        {{else -}}
+                        ctx.StopWithError(http.StatusBadRequest, err)
+                        return
+                        {{end -}}
+                    } {{if not .Required -}} else { {{end}}
+                    request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = &body
+                    {{if not .Required -}} } {{end}}
+                {{else if .IsFormdata -}}
+                    if err := ctx.Request().ParseForm(); err != nil {
+                        ctx.StopWithError(http.StatusBadRequest, err)
+                        return
+                    }
+                    var body {{$opid}}{{.NameTag}}RequestBody
+                    if err := runtime.BindForm(&body, ctx.Request().Form, nil, nil); err != nil {
+                        ctx.StopWithError(http.StatusBadRequest, err)
+                        return
+                    }
+                    request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = &body
+                {{else if .IsMultipart -}}
+                    {{if eq .ContentType "multipart/form-data" -}}
+                    if reader, err := ctx.Request().MultipartReader(); err == nil {
+                        request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = reader
+                    } else {
+                        ctx.StopWithError(http.StatusBadRequest, err)
+                        return
+                    }
+                    {{else -}}
+                    if _, params, err := mime.ParseMediaType(ctx.Request().Header.Get("Content-Type")); err != nil {
+                        ctx.StopWithError(http.StatusBadRequest, err)
+                        return
+                    } else if boundary := params["boundary"]; boundary == "" {
+                        ctx.StopWithError(http.StatusBadRequest, http.ErrMissingBoundary)
+                        return
+                    } else {
+                        request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = multipart.NewReader(ctx.Request().Body, boundary)
+                    }
+                    {{end -}}
+                {{else if .IsText -}}
+                    data, err := io.ReadAll(ctx.Request().Body)
+                    if err != nil {
+                        ctx.StopWithError(http.StatusBadRequest, err)
+                        return
+                    }
+                    {{if not .Required -}}
+                    if len(data) > 0 {
+                    {{end -}}
+                    body := {{$opid}}{{.NameTag}}RequestBody(data)
+                    request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = &body
+                    {{if not .Required -}}
+                    }
+                    {{end -}}
+                {{else -}}
+                    request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = ctx.Request().Body
+                {{end}}{{/* if .IsJSON */ -}}
+        {{end}}{{/* range .RequestBodiesByMediaType */}}
+        {{- if $multipleBodies}}}{{end}}
+
+        handler := func(ctx iris.Context, request any) (any, error) {
+            return sh.ssi.{{.OperationId}}(ctx, request.({{$opid | ucFirst}}RequestObject))
+        }
+        for _, middleware := range sh.middlewares {
+            handler = middleware(handler, "{{.OperationId}}")
+        }
+
+        response, err := handler(ctx, request)
+
+        if err != nil {
+            ctx.StopWithError(http.StatusInternalServerError, err)
+            return
+        } else if validResponse, ok := response.({{$opid | ucFirst}}ResponseObject); ok {
+            if err := validResponse.Visit{{$opid}}Response(ctx); err != nil {
+                ctx.StopWithError(http.StatusInternalServerError, err)
+                return
+            }
+        } else if response != nil {
+            ctx.StopWithError(http.StatusInternalServerError, fmt.Errorf("unexpected response type: %T", response))
+            return
+        }
+    }
+    {{end}}
+{{end}}

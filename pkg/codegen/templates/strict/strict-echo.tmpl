@@ -1,25 +1,63 @@
-type StrictHandlerFunc func(ctx echo.Context, args interface{}) (interface{}, error)
+// StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
+// distinct named types, so middleware written against one generated package
+// can be shared with every other generated package using the same framework.
+type StrictHandlerFunc = func(ctx {{template "echo.ctxType" .}}, request any) (any, error)
+type StrictMiddlewareFunc = func(f StrictHandlerFunc, operationID string) StrictHandlerFunc
 
-type StrictMiddlewareFunc func(f StrictHandlerFunc, operationID string) StrictHandlerFunc
+type StrictEchoServerOptions struct {
+    // ResponseAbortedHandlerFunc is called when a response fails after its
+    // status line and headers have been sent: Visit*Response returned an
+    // error that wraps http.ErrAbortHandler. That is a response body that
+    // could not be read or written to the end, usually because the client
+    // went away. It is too late to send an error response, so this must not
+    // write to the response. The default panics with http.ErrAbortHandler,
+    // which makes net/http abort the response, so that the client sees a
+    // truncated one instead of one that looks complete. Set it to log or
+    // count the error; a handler that returns instead of panicking ends the
+    // response as it stands.
+    ResponseAbortedHandlerFunc func(ctx {{template "echo.ctxType" .}}, err error)
+}
 
 func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareFunc) ServerInterface {
-    return &strictHandler{ssi: ssi, middlewares: middlewares}
+    return NewStrictHandlerWithOptions(ssi, middlewares, StrictEchoServerOptions{})
+}
+
+func NewStrictHandlerWithOptions(ssi StrictServerInterface, middlewares []StrictMiddlewareFunc, options StrictEchoServerOptions) ServerInterface {
+    if options.ResponseAbortedHandlerFunc == nil {
+        options.ResponseAbortedHandlerFunc = func(ctx {{template "echo.ctxType" .}}, err error) {
+            panic(http.ErrAbortHandler)
+        }
+    }
+    return &strictHandler{ssi: ssi, middlewares: middlewares, options: options}
 }
 
 type strictHandler struct {
     ssi StrictServerInterface
     middlewares []StrictMiddlewareFunc
+    options StrictEchoServerOptions
+}
+
+// visitError takes the result of a Visit*Response method. An error that wraps
+// http.ErrAbortHandler happened after the status line and headers were sent,
+// when Echo's error handler can no longer answer with it, so it is passed to
+// ResponseAbortedHandlerFunc. Any other is returned for Echo to handle.
+func (sh *strictHandler) visitError(ctx {{template "echo.ctxType" .}}, err error) error {
+    if errors.Is(err, http.ErrAbortHandler) {
+        sh.options.ResponseAbortedHandlerFunc(ctx, err)
+        return nil
+    }
+    return err
 }
 
 {{range .}}
     {{$opid := .OperationId}}
+    {{if not .IsAlias}}
     // {{$opid}} operation middleware
-    func (sh *strictHandler) {{.OperationId}}(ctx echo.Context{{genParamArgs .PathParams}}{{if .RequiresParamObject}}, params {{.OperationId}}Params{{end}}) error {
+    func (sh *strictHandler) {{.OperationId}}(ctx {{template "echo.ctxType" .}}{{genParamArgs .PathParams}}{{if .RequiresParamObject}}, params {{.OperationId}}Params{{end}}) error {
         var request {{$opid | ucFirst}}RequestObject
 
         {{range .PathParams -}}
-            {{$varName := .GoVariableName -}}
-            request.{{$varName | ucFirst}} = {{$varName}}
+            request.{{.GoName}} = {{.GoVariableName}}
         {{end -}}
 
         {{if .RequiresParamObject -}}
@@ -31,16 +69,49 @@ type strictHandler struct {
         {{end -}}
 
         {{$multipleBodies := gt (len .Bodies) 1 -}}
-        {{range .Bodies -}}
-            {{if $multipleBodies}}if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), "{{.ContentType}}") { {{end}}
-                {{if eq .NameTag "JSON" -}}
+        {{if $multipleBodies}}switch {{.RequestMediaTypeVars}} := mime.ParseMediaType(ctx.Request().Header.Get("Content-Type")); { {{end}}
+        {{range .RequestBodiesByMediaType -}}
+            {{if $multipleBodies}}case {{.RequestMediaTypeCase}}: {{end}}
+                {{if .IsJSON -}}
                     var body {{$opid}}{{.NameTag}}RequestBody
-                    if err := ctx.Bind(&body); err != nil {
-                        return err
+                    var err error
+                    if {{block "strict.echo.binderVar" .}}binder{{end}}, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+                        // A request validator built on kin-openapi's openapi3filter with
+                        // KeepValidatedValue leaves the value it validated on the body. Bind
+                        // that value, matching member names exactly, so the handler receives
+                        // what was validated instead of a second, case-insensitive decode.
+                        // Otherwise bind only the request body, so that path and query
+                        // parameters are not also bound into the body struct.
+                        if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+                            err = {{block "strict.echo.bindBodyCall" .}}binder.BindBody{{end}}(ctx, &body)
+                            {{if not .DecodedByEchoBinder -}}
+                            // Echo's binder does not decode this media type, and answers it with
+                            // a bare 415. Say what is missing: which binder runs is up to the
+                            // application, so the body is not decoded here in its place.
+                            if he := (*echo.HTTPError)(nil); errors.As(err, &he) && he.Code == http.StatusUnsupportedMediaType {
+                                err = echo.NewHTTPError(http.StatusUnsupportedMediaType, fmt.Sprintf("Echo's binder does not decode the request's Content-Type %q; the server needs an echo.Binder that decodes it to accept the %s body this operation declares", ctx.Request().Header.Get("Content-Type"), {{.ContentType | toGoString}}))
+                            }
+                            {{end -}}
+                        }
+                    } else {
+                        // A custom binder is installed on the Echo instance; defer to it
+                        // entirely, since echo.Binder does not expose body-only binding and
+                        // the binder may do more than decode (for example call ctx.Validate).
+                        err = ctx.Bind(&body)
                     }
+                    if err != nil {
+                        {{if not .Required -}}
+                        if !errors.Is(err, io.EOF) {
+                            return err
+                        }
+                        {{else -}}
+                        return err
+                        {{end -}}
+                    } {{if not .Required -}} else { {{end}}
                     request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = &body
-                {{else if eq .NameTag "Formdata" -}}
-                    if form, err := ctx.FormParams(); err == nil {
+                    {{if not .Required -}} } {{end}}
+                {{else if .IsFormdata -}}
+                    if form, err := ctx.{{block "strict.echo.formValues" .}}FormParams{{end}}(); err == nil {
                         var body {{$opid}}{{.NameTag}}RequestBody
                         if err := runtime.BindForm(&body, form, nil, nil); err != nil {
                             return err
@@ -49,26 +120,42 @@ type strictHandler struct {
                     } else {
                         return err
                     }
-                {{else if eq .NameTag "Multipart" -}}
+                {{else if .IsMultipart -}}
+                    {{if eq .ContentType "multipart/form-data" -}}
                     if reader, err := ctx.Request().MultipartReader(); err != nil {
                         return err
                     } else {
                         request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = reader
                     }
-                {{else if eq .NameTag "Text" -}}
+                    {{else -}}
+                    if _, params, err := mime.ParseMediaType(ctx.Request().Header.Get("Content-Type")); err != nil {
+                        return err
+                    } else if boundary := params["boundary"]; boundary == "" {
+                        return http.ErrMissingBoundary
+                    } else {
+                        request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = multipart.NewReader(ctx.Request().Body, boundary)
+                    }
+                    {{end -}}
+                {{else if .IsText -}}
                     data, err := io.ReadAll(ctx.Request().Body)
                     if err != nil {
                         return err
                     }
+                    {{if not .Required -}}
+                    if len(data) > 0 {
+                    {{end -}}
                     body := {{$opid}}{{.NameTag}}RequestBody(data)
                     request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = &body
+                    {{if not .Required -}}
+                    }
+                    {{end -}}
                 {{else -}}
                     request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = ctx.Request().Body
-                {{end}}{{/* if eq .NameTag "JSON" */ -}}
-            {{if $multipleBodies}}}{{end}}
-        {{end}}{{/* range .Bodies */}}
+                {{end}}{{/* if .IsJSON */ -}}
+        {{end}}{{/* range .RequestBodiesByMediaType */}}
+        {{- if $multipleBodies}}}{{end}}
 
-        handler := func(ctx echo.Context, request interface{}) (interface{}, error){
+        handler := func(ctx {{template "echo.ctxType" .}}, request any) (any, error){
             return sh.ssi.{{.OperationId}}(ctx.Request().Context(), request.({{$opid | ucFirst}}RequestObject))
         }
         for _, middleware := range sh.middlewares {
@@ -80,10 +167,11 @@ type strictHandler struct {
         if err != nil {
             return err
         } else if validResponse, ok := response.({{$opid | ucFirst}}ResponseObject); ok {
-            return validResponse.Visit{{$opid}}Response(ctx.Response())
+            return sh.visitError(ctx, validResponse.Visit{{$opid}}Response(ctx.Response()))
         } else if response != nil {
-            return fmt.Errorf("Unexpected response type: %T", response)
+            return fmt.Errorf("unexpected response type: %T", response)
         }
         return nil
     }
+    {{end}}
 {{end}}

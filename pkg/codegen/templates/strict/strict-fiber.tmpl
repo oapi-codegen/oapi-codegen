@@ -1,0 +1,130 @@
+// StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
+// distinct named types, so middleware written against one generated package
+// can be shared with every other generated package using the same framework.
+type StrictHandlerFunc = func(ctx {{template "fiber.ctxType" .}}, args any) (any, error)
+type StrictMiddlewareFunc = func(f StrictHandlerFunc, operationID string) StrictHandlerFunc
+
+func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareFunc) ServerInterface {
+    return &strictHandler{ssi: ssi, middlewares: middlewares}
+}
+
+type strictHandler struct {
+    ssi StrictServerInterface
+    middlewares []StrictMiddlewareFunc
+}
+
+// validatedBodyLocalsKey is the c.Locals key under which fiber-middleware and
+// fiber-v3-middleware store the decoded request body value that passed
+// validation. It is defined here as well so generated code does not import the
+// middleware; keep it in sync with fibermiddleware.ValidatedBodyLocalsKey.
+const validatedBodyLocalsKey = "x-oapi-codegen-validated-body"
+
+{{range .}}
+    {{$opid := .OperationId}}
+    {{if not .IsAlias}}
+    // {{$opid}} operation middleware
+    func (sh *strictHandler) {{.OperationId}}(ctx {{template "fiber.ctxType" .}}{{genParamArgs .PathParams}}{{if .RequiresParamObject}}, params {{.OperationId}}Params{{end}}) error {
+        var request {{$opid | ucFirst}}RequestObject
+
+        {{range .PathParams -}}
+            {{$varName := .GoVariableName -}}
+            request.{{.GoName}} = {{.GoVariableName}}
+        {{end -}}
+
+        {{if .RequiresParamObject -}}
+            request.Params = params
+        {{end -}}
+
+        {{ if .HasMaskedRequestContentTypes -}}
+            request.ContentType = string(ctx.Request().Header.ContentType())
+        {{end -}}
+
+        {{$multipleBodies := gt (len .Bodies) 1 -}}
+        {{if $multipleBodies}}switch {{.RequestMediaTypeVars}} := mime.ParseMediaType(string(ctx.Request().Header.ContentType())); { {{end}}
+        {{range .RequestBodiesByMediaType -}}
+            {{if $multipleBodies}}case {{.RequestMediaTypeCase}}: {{end}}
+                {{if .IsJSON }}
+                    var body {{$opid}}{{.NameTag}}RequestBody
+                    var err error
+                    // The validation middleware stores the value a kin-openapi validator
+                    // validated in the Fiber context. Bind that value, matching member
+                    // names exactly, so the handler receives what was validated instead
+                    // of a second, case-insensitive decode.
+                    if v := ctx.Locals(validatedBodyLocalsKey); v == nil || runtime.BindJSONValue(v, &body) != nil {
+                        err = {{block "strict.fiber.bindBody" .}}ctx.BodyParser(&body){{end}}
+                        {{if not .DecodedByFiberBinder -}}
+                        // Fiber's binder does not know this media type, and refuses it
+                        // without saying so. Say what is missing: the body is not decoded
+                        // here in the binder's place.
+                        if errors.Is(err, fiber.ErrUnprocessableEntity) {
+                            err = fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf({{block "strict.fiber.refusedBodyMessage" .}}"Fiber's BodyParser does not decode the request's Content-Type %q, so the %s body this operation declares cannot be read"{{end}}, string(ctx.Request().Header.ContentType()), {{.ContentType | toGoString}}))
+                        }
+                        {{end -}}
+                    }
+                    if err != nil {
+                        {{if not .Required -}}
+                        if !errors.Is(err, io.EOF) {
+                            return fiber.NewError(fiber.StatusBadRequest, err.Error())
+                        }
+                        {{else -}}
+                        return fiber.NewError(fiber.StatusBadRequest, err.Error())
+                        {{end -}}
+                    } {{if not .Required -}} else { {{end}}
+                    request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = &body
+                    {{if not .Required -}} } {{end}}
+                {{else if .IsFormdata -}}
+                    var body {{$opid}}{{.NameTag}}RequestBody
+                    if err := {{template "strict.fiber.bindBody" .}}; err != nil {
+                        return fiber.NewError(fiber.StatusBadRequest, err.Error())
+                    }
+                    request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = &body
+                {{else if .IsMultipart -}}
+                    {{if eq .ContentType "multipart/form-data" -}}
+                    request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = multipart.NewReader(bytes.NewReader(ctx.Request().Body()), string(ctx.Request().Header.MultipartFormBoundary()))
+                    {{else -}}
+                    if _, params, err := mime.ParseMediaType(string(ctx.Request().Header.ContentType())); err != nil {
+                        return fiber.NewError(fiber.StatusBadRequest, err.Error())
+                    } else if boundary := params["boundary"]; boundary == "" {
+                        return fiber.NewError(fiber.StatusBadRequest, http.ErrMissingBoundary.Error())
+                    } else {
+                        request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = multipart.NewReader(bytes.NewReader(ctx.Request().Body()), boundary)
+                    }
+                    {{end -}}
+                {{else if .IsText -}}
+                    data := ctx.Request().Body()
+                    {{if not .Required -}}
+                    if len(data) > 0 {
+                    {{end -}}
+                    body := {{$opid}}{{.NameTag}}RequestBody(data)
+                    request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = &body
+                    {{if not .Required -}}
+                    }
+                    {{end -}}
+                {{else -}}
+                    request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = bytes.NewReader(ctx.Request().Body())
+                {{end}}{{/* if .IsJSON */ -}}
+        {{end}}{{/* range .RequestBodiesByMediaType */}}
+        {{- if $multipleBodies}}}{{end}}
+
+        handler := func(ctx {{template "fiber.ctxType" .}}, request any) (any, error) {
+            return sh.ssi.{{.OperationId}}(ctx.{{block "strict.fiber.reqContext" .}}UserContext{{end}}(), request.({{$opid | ucFirst}}RequestObject))
+        }
+        for _, middleware := range sh.middlewares {
+            handler = middleware(handler, "{{.OperationId}}")
+        }
+
+        response, err := handler(ctx, request)
+
+        if err != nil {
+            return err
+        } else if validResponse, ok := response.({{$opid | ucFirst}}ResponseObject); ok {
+            if err := validResponse.Visit{{$opid}}Response(ctx); err != nil {
+                return err
+            }
+        } else if response != nil {
+            return fmt.Errorf("unexpected response type: %T", response)
+        }
+        return nil
+    }
+    {{end}}
+{{end}}

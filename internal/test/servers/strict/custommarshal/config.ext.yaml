@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../../../../configuration-schema.json
+package: custommarshalext
+generate:
+  std-http-server: true
+  strict-server: true
+  models: true
+output: ext/ext.gen.go
+output-options:
+  skip-prune: true

@@ -2,23 +2,15 @@ package codegen
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/getkin/kin-openapi/openapi3"
 )
 
-func stringInSlice(a string, list []string) bool {
-	for _, b := range list {
-		if b == a {
-			return true
-		}
-	}
-	return false
-}
-
 type RefWrapper struct {
 	Ref       string
 	HasValue  bool
-	SourceRef interface{}
+	SourceRef any
 }
 
 func walkSwagger(swagger *openapi3.T, doFn func(RefWrapper) (bool, error)) error {
@@ -26,16 +18,31 @@ func walkSwagger(swagger *openapi3.T, doFn func(RefWrapper) (bool, error)) error
 		return nil
 	}
 
-	for _, p := range swagger.Paths {
-		for _, param := range p.Parameters {
-			_ = walkParameterRef(param, doFn)
+	if swagger.Paths != nil {
+		for _, pathItem := range swagger.Paths.Map() {
+			_ = walkPathItem(pathItem, doFn)
 		}
-		for _, op := range p.Operations() {
-			_ = walkOperation(op, doFn)
-		}
+	}
+	for _, webhook := range swagger.Webhooks {
+		_ = walkPathItem(webhook, doFn)
 	}
 
 	_ = walkComponents(swagger.Components, doFn)
+
+	return nil
+}
+
+func walkPathItem(pathItem *openapi3.PathItem, doFn func(RefWrapper) (bool, error)) error {
+	if pathItem == nil {
+		return nil
+	}
+
+	for _, parameter := range pathItem.Parameters {
+		_ = walkParameterRef(parameter, doFn)
+	}
+	for _, operation := range pathItem.Operations() {
+		_ = walkOperation(operation, doFn)
+	}
 
 	return nil
 }
@@ -52,8 +59,10 @@ func walkOperation(op *openapi3.Operation, doFn func(RefWrapper) (bool, error)) 
 
 	_ = walkRequestBodyRef(op.RequestBody, doFn)
 
-	for _, response := range op.Responses {
-		_ = walkResponseRef(response, doFn)
+	if op.Responses != nil {
+		for _, response := range op.Responses.Map() {
+			_ = walkResponseRef(response, doFn)
+		}
 	}
 
 	for _, callback := range op.Callbacks {
@@ -125,28 +134,54 @@ func walkSchemaRef(ref *openapi3.SchemaRef, doFn func(RefWrapper) (bool, error))
 		return nil
 	}
 
-	for _, ref := range ref.Value.OneOf {
-		_ = walkSchemaRef(ref, doFn)
+	for _, child := range schemaChildRefs(ref.Value) {
+		_ = walkSchemaRef(child, doFn)
 	}
-
-	for _, ref := range ref.Value.AnyOf {
-		_ = walkSchemaRef(ref, doFn)
-	}
-
-	for _, ref := range ref.Value.AllOf {
-		_ = walkSchemaRef(ref, doFn)
-	}
-
-	_ = walkSchemaRef(ref.Value.Not, doFn)
-	_ = walkSchemaRef(ref.Value.Items, doFn)
-
-	for _, ref := range ref.Value.Properties {
-		_ = walkSchemaRef(ref, doFn)
-	}
-
-	_ = walkSchemaRef(ref.Value.AdditionalProperties.Schema, doFn)
 
 	return nil
+}
+
+// schemaChildRefs returns every SchemaRef-bearing keyword supported by the
+// current kin-openapi Schema type. Keep this list in sync when that type grows.
+func schemaChildRefs(schema *openapi3.Schema) []*openapi3.SchemaRef {
+	if schema == nil {
+		return nil
+	}
+
+	refs := make([]*openapi3.SchemaRef, 0,
+		len(schema.OneOf)+len(schema.AnyOf)+len(schema.AllOf)+
+			len(schema.Properties)+len(schema.PrefixItems)+
+			len(schema.PatternProperties)+len(schema.DependentSchemas)+len(schema.Defs)+12)
+	refs = append(refs, schema.OneOf...)
+	refs = append(refs, schema.AnyOf...)
+	refs = append(refs, schema.AllOf...)
+	refs = append(refs, schema.Not, schema.Items)
+	for _, child := range schema.Properties {
+		refs = append(refs, child)
+	}
+	refs = append(refs, schema.AdditionalProperties.Schema)
+	refs = append(refs, schema.PrefixItems...)
+	refs = append(refs, schema.Contains)
+	for _, child := range schema.PatternProperties {
+		refs = append(refs, child)
+	}
+	for _, child := range schema.DependentSchemas {
+		refs = append(refs, child)
+	}
+	refs = append(refs,
+		schema.PropertyNames,
+		schema.UnevaluatedItems.Schema,
+		schema.UnevaluatedProperties.Schema,
+		schema.If,
+		schema.Then,
+		schema.Else,
+	)
+	for _, child := range schema.Defs {
+		refs = append(refs, child)
+	}
+	refs = append(refs, schema.ContentSchema)
+
+	return refs
 }
 
 func walkParameterRef(ref *openapi3.ParameterRef, doFn func(RefWrapper) (bool, error)) error {
@@ -172,16 +207,7 @@ func walkParameterRef(ref *openapi3.ParameterRef, doFn func(RefWrapper) (bool, e
 		_ = walkExampleRef(example, doFn)
 	}
 
-	for _, mediaType := range ref.Value.Content {
-		if mediaType == nil {
-			continue
-		}
-		_ = walkSchemaRef(mediaType.Schema, doFn)
-
-		for _, example := range mediaType.Examples {
-			_ = walkExampleRef(example, doFn)
-		}
-	}
+	_ = walkContent(ref.Value.Content, doFn)
 
 	return nil
 }
@@ -203,16 +229,7 @@ func walkRequestBodyRef(ref *openapi3.RequestBodyRef, doFn func(RefWrapper) (boo
 		return nil
 	}
 
-	for _, mediaType := range ref.Value.Content {
-		if mediaType == nil {
-			continue
-		}
-		_ = walkSchemaRef(mediaType.Schema, doFn)
-
-		for _, example := range mediaType.Examples {
-			_ = walkExampleRef(example, doFn)
-		}
-	}
+	_ = walkContent(ref.Value.Content, doFn)
 
 	return nil
 }
@@ -238,19 +255,34 @@ func walkResponseRef(ref *openapi3.ResponseRef, doFn func(RefWrapper) (bool, err
 		_ = walkHeaderRef(header, doFn)
 	}
 
-	for _, mediaType := range ref.Value.Content {
+	_ = walkContent(ref.Value.Content, doFn)
+
+	for _, link := range ref.Value.Links {
+		_ = walkLinkRef(link, doFn)
+	}
+
+	return nil
+}
+
+func walkContent(content openapi3.Content, doFn func(RefWrapper) (bool, error)) error {
+	for _, mediaType := range content {
 		if mediaType == nil {
 			continue
 		}
 		_ = walkSchemaRef(mediaType.Schema, doFn)
+		_ = walkSchemaRef(mediaType.ItemSchema, doFn)
 
 		for _, example := range mediaType.Examples {
 			_ = walkExampleRef(example, doFn)
 		}
-	}
-
-	for _, link := range ref.Value.Links {
-		_ = walkLinkRef(link, doFn)
+		for _, encoding := range mediaType.Encoding {
+			if encoding == nil {
+				continue
+			}
+			for _, header := range encoding.Headers {
+				_ = walkHeaderRef(header, doFn)
+			}
+		}
 	}
 
 	return nil
@@ -273,19 +305,8 @@ func walkCallbackRef(ref *openapi3.CallbackRef, doFn func(RefWrapper) (bool, err
 		return nil
 	}
 
-	for _, pathItem := range *ref.Value {
-		for _, parameter := range pathItem.Parameters {
-			_ = walkParameterRef(parameter, doFn)
-		}
-		_ = walkOperation(pathItem.Connect, doFn)
-		_ = walkOperation(pathItem.Delete, doFn)
-		_ = walkOperation(pathItem.Get, doFn)
-		_ = walkOperation(pathItem.Head, doFn)
-		_ = walkOperation(pathItem.Options, doFn)
-		_ = walkOperation(pathItem.Patch, doFn)
-		_ = walkOperation(pathItem.Post, doFn)
-		_ = walkOperation(pathItem.Put, doFn)
-		_ = walkOperation(pathItem.Trace, doFn)
+	for _, pathItem := range ref.Value.Map() {
+		_ = walkPathItem(pathItem, doFn)
 	}
 
 	return nil
@@ -309,6 +330,7 @@ func walkHeaderRef(ref *openapi3.HeaderRef, doFn func(RefWrapper) (bool, error))
 	}
 
 	_ = walkSchemaRef(ref.Value.Schema, doFn)
+	_ = walkContent(ref.Value.Content, doFn)
 
 	return nil
 }
@@ -377,18 +399,186 @@ func walkExampleRef(ref *openapi3.ExampleRef, doFn func(RefWrapper) (bool, error
 	return nil
 }
 
+// schemaKeywords are the keywords whose value is, or holds, a schema: the ones
+// schemaChildRefs reads. Keep the two in sync.
+var schemaKeywords = []string{
+	"oneOf", "anyOf", "allOf", "not", "items", "properties", "additionalProperties",
+	"prefixItems", "contains", "patternProperties", "dependentSchemas", "propertyNames",
+	"unevaluatedItems", "unevaluatedProperties", "if", "then", "else", "$defs", "contentSchema",
+}
+
+// refSiblingSchema returns the schema made of the keywords written next to a
+// schema $ref, or nil when there are none which could hold a reference.
+//
+// Since OpenAPI 3.1 a $ref may have sibling keywords, which apply alongside the
+// schema it refers to. kin-openapi does not expose them. What it does is make
+// the reference's Value a copy of the referenced schema, with one more allOf
+// entry holding the siblings, so that entry is what this returns. The only
+// trace of the siblings it leaves in the open is that it writes them back when
+// marshaling the reference, which is how this tells whether there are any.
+func refSiblingSchema(ref *openapi3.SchemaRef, isOpenAPI31OrLater bool) *openapi3.SchemaRef {
+	// Before 3.1 a $ref replaces the object it is in, siblings and all.
+	if !isOpenAPI31OrLater || ref.Ref == "" || ref.Value == nil || len(ref.Value.AllOf) == 0 {
+		return nil
+	}
+
+	marshaled, err := ref.MarshalYAML()
+	if err != nil {
+		return nil
+	}
+	written, ok := marshaled.(map[string]any)
+	if !ok {
+		return nil
+	}
+	if !slices.ContainsFunc(schemaKeywords, func(keyword string) bool {
+		_, ok := written[keyword]
+		return ok
+	}) {
+		return nil
+	}
+
+	siblings := ref.Value.AllOf[len(ref.Value.AllOf)-1]
+	if siblings == nil || siblings.Ref != "" {
+		return nil
+	}
+	return siblings
+}
+
+// findComponentRefs returns the references to components made anywhere in
+// the document, including in components which nothing uses.
 func findComponentRefs(swagger *openapi3.T) []string {
 	refs := []string{}
+	if swagger == nil {
+		return refs
+	}
 
-	_ = walkSwagger(swagger, func(ref RefWrapper) (bool, error) {
-		if ref.Ref != "" {
-			refs = append(refs, ref.Ref)
-			return false, nil
-		}
-		return true, nil
-	})
+	_ = walkSwagger(swagger, newRefRecorder(swagger, &refs))
 
 	return refs
+}
+
+// findUsedComponentRefs returns the references to components made by the
+// paths and webhooks, and by the components they use, directly or through
+// other components. References made only by components which nothing uses
+// are left out, so components which refer only to each other, or to
+// themselves, are not counted as used.
+func findUsedComponentRefs(swagger *openapi3.T) []string {
+	refs := []string{}
+	if swagger == nil {
+		return refs
+	}
+	record := newRefRecorder(swagger, &refs)
+
+	if swagger.Paths != nil {
+		for _, pathItem := range swagger.Paths.Map() {
+			_ = walkPathItem(pathItem, record)
+		}
+	}
+	for _, webhook := range swagger.Webhooks {
+		_ = walkPathItem(webhook, record)
+	}
+	// Security schemes are used by name rather than by $ref, and are never
+	// pruned, so what they refer to is used too.
+	if swagger.Components != nil {
+		for _, securityScheme := range swagger.Components.SecuritySchemes {
+			_ = walkSecuritySchemeRef(securityScheme, record)
+		}
+	}
+
+	walkers := componentWalkers(swagger.Components)
+	walked := make(map[string]bool, len(walkers))
+	// Walking a component can append more references to refs.
+	for i := 0; i < len(refs); i++ {
+		ref := refs[i]
+		walk, ok := walkers[ref]
+		if !ok || walked[ref] {
+			continue
+		}
+		walked[ref] = true
+		walk(record)
+	}
+
+	return refs
+}
+
+// componentWalkers returns a function to walk each component which
+// removeOrphanedComponents can remove, keyed by the reference to it.
+func componentWalkers(components *openapi3.Components) map[string]func(func(RefWrapper) (bool, error)) {
+	walkers := map[string]func(func(RefWrapper) (bool, error)){}
+	if components == nil {
+		return walkers
+	}
+
+	for key, schema := range components.Schemas {
+		walkers[fmt.Sprintf("#/components/schemas/%s", key)] = func(doFn func(RefWrapper) (bool, error)) {
+			_ = walkSchemaRef(schema, doFn)
+		}
+	}
+	for key, param := range components.Parameters {
+		walkers[fmt.Sprintf("#/components/parameters/%s", key)] = func(doFn func(RefWrapper) (bool, error)) {
+			_ = walkParameterRef(param, doFn)
+		}
+	}
+	for key, requestBody := range components.RequestBodies {
+		walkers[fmt.Sprintf("#/components/requestBodies/%s", key)] = func(doFn func(RefWrapper) (bool, error)) {
+			_ = walkRequestBodyRef(requestBody, doFn)
+		}
+	}
+	for key, response := range components.Responses {
+		walkers[fmt.Sprintf("#/components/responses/%s", key)] = func(doFn func(RefWrapper) (bool, error)) {
+			_ = walkResponseRef(response, doFn)
+		}
+	}
+	for key, header := range components.Headers {
+		walkers[fmt.Sprintf("#/components/headers/%s", key)] = func(doFn func(RefWrapper) (bool, error)) {
+			_ = walkHeaderRef(header, doFn)
+		}
+	}
+	for key, example := range components.Examples {
+		walkers[fmt.Sprintf("#/components/examples/%s", key)] = func(doFn func(RefWrapper) (bool, error)) {
+			_ = walkExampleRef(example, doFn)
+		}
+	}
+	for key, link := range components.Links {
+		walkers[fmt.Sprintf("#/components/links/%s", key)] = func(doFn func(RefWrapper) (bool, error)) {
+			_ = walkLinkRef(link, doFn)
+		}
+	}
+	for key, callback := range components.Callbacks {
+		walkers[fmt.Sprintf("#/components/callbacks/%s", key)] = func(doFn func(RefWrapper) (bool, error)) {
+			_ = walkCallbackRef(callback, doFn)
+		}
+	}
+
+	return walkers
+}
+
+// newRefRecorder returns a function for the walk functions, which appends
+// each reference to a component to refs.
+func newRefRecorder(swagger *openapi3.T, refs *[]string) func(RefWrapper) (bool, error) {
+	isOpenAPI31OrLater := swagger.IsOpenAPI31OrLater()
+
+	var record func(ref RefWrapper) (bool, error)
+	record = func(ref RefWrapper) (bool, error) {
+		if ref.Ref == "" {
+			return true, nil
+		}
+		*refs = append(*refs, ref.Ref)
+
+		// Stop here: what the reference resolves to is not written in this
+		// place. If it is a part of this document, the walk gets to it on its
+		// own. If it is a part of another one, the references within it are
+		// relative to that document, and would be mistaken for references to
+		// the components of this one.
+		//
+		// The keywords written next to the reference are a part of this
+		// document though, wherever the reference itself leads.
+		if schemaRef, ok := ref.SourceRef.(*openapi3.SchemaRef); ok {
+			_ = walkSchemaRef(refSiblingSchema(schemaRef, isOpenAPI31OrLater), record)
+		}
+		return false, nil
+	}
+	return record
 }
 
 func removeOrphanedComponents(swagger *openapi3.T, refs []string) int {
@@ -400,7 +590,7 @@ func removeOrphanedComponents(swagger *openapi3.T, refs []string) int {
 
 	for key := range swagger.Components.Schemas {
 		ref := fmt.Sprintf("#/components/schemas/%s", key)
-		if !stringInSlice(ref, refs) {
+		if !slices.Contains(refs, ref) {
 			countRemoved++
 			delete(swagger.Components.Schemas, key)
 		}
@@ -408,7 +598,7 @@ func removeOrphanedComponents(swagger *openapi3.T, refs []string) int {
 
 	for key := range swagger.Components.Parameters {
 		ref := fmt.Sprintf("#/components/parameters/%s", key)
-		if !stringInSlice(ref, refs) {
+		if !slices.Contains(refs, ref) {
 			countRemoved++
 			delete(swagger.Components.Parameters, key)
 		}
@@ -419,7 +609,7 @@ func removeOrphanedComponents(swagger *openapi3.T, refs []string) int {
 
 	// for key, _ := range swagger.Components.SecuritySchemes {
 	// 	ref := fmt.Sprintf("#/components/securitySchemes/%s", key)
-	// 	if !stringInSlice(ref, refs) {
+	// 	if !slices.Contains(refs, ref) {
 	// 		countRemoved++
 	// 		delete(swagger.Components.SecuritySchemes, key)
 	// 	}
@@ -427,7 +617,7 @@ func removeOrphanedComponents(swagger *openapi3.T, refs []string) int {
 
 	for key := range swagger.Components.RequestBodies {
 		ref := fmt.Sprintf("#/components/requestBodies/%s", key)
-		if !stringInSlice(ref, refs) {
+		if !slices.Contains(refs, ref) {
 			countRemoved++
 			delete(swagger.Components.RequestBodies, key)
 		}
@@ -435,7 +625,7 @@ func removeOrphanedComponents(swagger *openapi3.T, refs []string) int {
 
 	for key := range swagger.Components.Responses {
 		ref := fmt.Sprintf("#/components/responses/%s", key)
-		if !stringInSlice(ref, refs) {
+		if !slices.Contains(refs, ref) {
 			countRemoved++
 			delete(swagger.Components.Responses, key)
 		}
@@ -443,7 +633,7 @@ func removeOrphanedComponents(swagger *openapi3.T, refs []string) int {
 
 	for key := range swagger.Components.Headers {
 		ref := fmt.Sprintf("#/components/headers/%s", key)
-		if !stringInSlice(ref, refs) {
+		if !slices.Contains(refs, ref) {
 			countRemoved++
 			delete(swagger.Components.Headers, key)
 		}
@@ -451,7 +641,7 @@ func removeOrphanedComponents(swagger *openapi3.T, refs []string) int {
 
 	for key := range swagger.Components.Examples {
 		ref := fmt.Sprintf("#/components/examples/%s", key)
-		if !stringInSlice(ref, refs) {
+		if !slices.Contains(refs, ref) {
 			countRemoved++
 			delete(swagger.Components.Examples, key)
 		}
@@ -459,7 +649,7 @@ func removeOrphanedComponents(swagger *openapi3.T, refs []string) int {
 
 	for key := range swagger.Components.Links {
 		ref := fmt.Sprintf("#/components/links/%s", key)
-		if !stringInSlice(ref, refs) {
+		if !slices.Contains(refs, ref) {
 			countRemoved++
 			delete(swagger.Components.Links, key)
 		}
@@ -467,7 +657,7 @@ func removeOrphanedComponents(swagger *openapi3.T, refs []string) int {
 
 	for key := range swagger.Components.Callbacks {
 		ref := fmt.Sprintf("#/components/callbacks/%s", key)
-		if !stringInSlice(ref, refs) {
+		if !slices.Contains(refs, ref) {
 			countRemoved++
 			delete(swagger.Components.Callbacks, key)
 		}
@@ -477,11 +667,5 @@ func removeOrphanedComponents(swagger *openapi3.T, refs []string) int {
 }
 
 func pruneUnusedComponents(swagger *openapi3.T) {
-	for {
-		refs := findComponentRefs(swagger)
-		countRemoved := removeOrphanedComponents(swagger, refs)
-		if countRemoved < 1 {
-			break
-		}
-	}
+	removeOrphanedComponents(swagger, findUsedComponentRefs(swagger))
 }

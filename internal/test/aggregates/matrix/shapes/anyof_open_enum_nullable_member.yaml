@@ -1,0 +1,15 @@
+versions: [v1, v2, v3]
+description: >-
+  anyof_open_enum with a nullable member: not an open enum. The member allows
+  a null that the bare string could not hold, so the list stays a union.
+  From issue #2412.
+subject:
+  anyOf:
+    - type: string
+      nullable: true
+    - type: string
+      enum: [manual, api]
+samples:
+  - '"manual"'
+  - '"anything else"'
+  - 'null'

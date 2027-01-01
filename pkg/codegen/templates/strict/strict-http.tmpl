@@ -1,10 +1,23 @@
-type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, args interface{}) (interface{}, error)
-
-type StrictMiddlewareFunc func(f StrictHandlerFunc, operationID string) StrictHandlerFunc
+// StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
+// distinct named types, so middleware written against one generated package
+// can be shared with every other generated package using the same framework.
+type StrictHandlerFunc = func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
+type StrictMiddlewareFunc = func(f StrictHandlerFunc, operationID string) StrictHandlerFunc
 
 type StrictHTTPServerOptions struct {
     RequestErrorHandlerFunc  func(w http.ResponseWriter, r *http.Request, err error)
     ResponseErrorHandlerFunc func(w http.ResponseWriter, r *http.Request, err error)
+    // ResponseAbortedHandlerFunc is called when a response fails after its
+    // status line and headers have been sent: Visit*Response returned an
+    // error that wraps http.ErrAbortHandler. That is a response body that
+    // could not be read or written to the end, usually because the client
+    // went away. It is too late to send an error response, so this must not
+    // write to the response. The default panics with http.ErrAbortHandler,
+    // which makes net/http abort the response, so that the client sees a
+    // truncated one instead of one that looks complete. Set it to log or
+    // count the error; a handler that returns instead of panicking ends the
+    // response as it stands.
+    ResponseAbortedHandlerFunc func(w http.ResponseWriter, r *http.Request, err error)
 }
 
 func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareFunc) ServerInterface {
@@ -15,10 +28,28 @@ func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareF
         ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
             http.Error(w, err.Error(), http.StatusInternalServerError)
         },
+        ResponseAbortedHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+            panic(http.ErrAbortHandler)
+        },
     }}
 }
 
 func NewStrictHandlerWithOptions(ssi StrictServerInterface, middlewares []StrictMiddlewareFunc, options StrictHTTPServerOptions) ServerInterface {
+    if options.RequestErrorHandlerFunc == nil {
+        options.RequestErrorHandlerFunc = func(w http.ResponseWriter, r *http.Request, err error) {
+            http.Error(w, err.Error(), http.StatusBadRequest)
+        }
+    }
+    if options.ResponseErrorHandlerFunc == nil {
+        options.ResponseErrorHandlerFunc = func(w http.ResponseWriter, r *http.Request, err error) {
+            http.Error(w, err.Error(), http.StatusInternalServerError)
+        }
+    }
+    if options.ResponseAbortedHandlerFunc == nil {
+        options.ResponseAbortedHandlerFunc = func(w http.ResponseWriter, r *http.Request, err error) {
+            panic(http.ErrAbortHandler)
+        }
+    }
     return &strictHandler{ssi: ssi, middlewares: middlewares, options: options}
 }
 
@@ -28,15 +59,27 @@ type strictHandler struct {
     options StrictHTTPServerOptions
 }
 
+// visitError passes an error that a Visit*Response method returned to the
+// handler for it. An error that wraps http.ErrAbortHandler happened after the
+// status line and headers were sent, when an error response can no longer be
+// sent.
+func (sh *strictHandler) visitError(w http.ResponseWriter, r *http.Request, err error) {
+    if errors.Is(err, http.ErrAbortHandler) {
+        sh.options.ResponseAbortedHandlerFunc(w, r, err)
+        return
+    }
+    sh.options.ResponseErrorHandlerFunc(w, r, err)
+}
+
 {{range .}}
     {{$opid := .OperationId}}
+    {{if not .IsAlias}}
     // {{$opid}} operation middleware
     func (sh *strictHandler) {{.OperationId}}(w http.ResponseWriter, r *http.Request{{genParamArgs .PathParams}}{{if .RequiresParamObject}}, params {{.OperationId}}Params{{end}}) {
         var request {{$opid | ucFirst}}RequestObject
 
         {{range .PathParams -}}
-            {{$varName := .GoVariableName -}}
-            request.{{$varName | ucFirst}} = {{$varName}}
+            request.{{.GoName}} = {{.GoVariableName}}
         {{end -}}
 
         {{if .RequiresParamObject -}}
@@ -48,16 +91,25 @@ type strictHandler struct {
         {{end -}}
 
         {{$multipleBodies := gt (len .Bodies) 1 -}}
-        {{range .Bodies -}}
-            {{if $multipleBodies}}if strings.HasPrefix(r.Header.Get("Content-Type"), "{{.ContentType}}") { {{end}}
-                {{if eq .NameTag "JSON" -}}
+        {{if $multipleBodies}}switch {{.RequestMediaTypeVars}} := mime.ParseMediaType(r.Header.Get("Content-Type")); { {{end}}
+        {{range .RequestBodiesByMediaType -}}
+            {{if $multipleBodies}}case {{.RequestMediaTypeCase}}: {{end}}
+                {{if .IsJSON }}
                     var body {{$opid}}{{.NameTag}}RequestBody
-                    if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+                    if err := runtime.BindJSONBody(r, &body); err != nil {
+                        {{if not .Required -}}
+                        if !errors.Is(err, io.EOF) {
+                            sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+                            return
+                        }
+                        {{else -}}
                         sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
                         return
-                    }
+                        {{end -}}
+                    } {{if not .Required -}} else { {{end}}
                     request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = &body
-                {{else if eq .NameTag "Formdata" -}}
+                    {{if not .Required -}} } {{end}}
+                {{else if .IsFormdata -}}
                     if err := r.ParseForm(); err != nil {
                         sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode formdata: %w", err))
                         return
@@ -68,28 +120,46 @@ type strictHandler struct {
                         return
                     }
                     request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = &body
-                {{else if eq .NameTag "Multipart" -}}
+                {{else if .IsMultipart -}}
+                    {{if eq .ContentType "multipart/form-data" -}}
                     if reader, err := r.MultipartReader(); err != nil {
                         sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
                         return
                     } else {
                         request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = reader
                     }
-                {{else if eq .NameTag "Text" -}}
+                    {{else -}}
+                    if _, params, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil {
+                        sh.options.RequestErrorHandlerFunc(w, r, err)
+                        return
+                    } else if boundary := params["boundary"]; boundary == "" {
+                        sh.options.RequestErrorHandlerFunc(w, r, http.ErrMissingBoundary)
+                        return
+                    } else {
+                        request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = multipart.NewReader(r.Body, boundary)
+                    }
+                    {{end -}}
+                {{else if .IsText -}}
                     data, err := io.ReadAll(r.Body)
                     if err != nil {
                         sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't read body: %w", err))
                         return
                     }
+                    {{if not .Required -}}
+                    if len(data) > 0 {
+                    {{end -}}
                     body := {{$opid}}{{.NameTag}}RequestBody(data)
                     request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = &body
+                    {{if not .Required -}}
+                    }
+                    {{end -}}
                 {{else -}}
                     request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = r.Body
-                {{end}}{{/* if eq .NameTag "JSON" */ -}}
-            {{if $multipleBodies}}}{{end}}
-        {{end}}{{/* range .Bodies */}}
+                {{end}}{{/* if .IsJSON */ -}}
+        {{end}}{{/* range .RequestBodiesByMediaType */}}
+        {{- if $multipleBodies}}}{{end}}
 
-        handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+        handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
             return sh.ssi.{{.OperationId}}(ctx, request.({{$opid | ucFirst}}RequestObject))
         }
         for _, middleware := range sh.middlewares {
@@ -102,10 +172,11 @@ type strictHandler struct {
             sh.options.ResponseErrorHandlerFunc(w, r, err)
         } else if validResponse, ok := response.({{$opid | ucFirst}}ResponseObject); ok {
             if err := validResponse.Visit{{$opid}}Response(w); err != nil {
-                sh.options.ResponseErrorHandlerFunc(w, r, err)
+                sh.visitError(w, r, err)
             }
         } else if response != nil {
-            sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("Unexpected response type: %T", response))
+            sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
         }
     }
+    {{end}}
 {{end}}

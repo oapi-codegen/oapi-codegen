@@ -1,0 +1,29 @@
+openapi: "3.2.0"
+info: {title: valid, version: "1.0.0"}
+paths:
+  /cache:
+    query:
+      operationId: queryCache
+      responses:
+        '200': {description: ok}
+    additionalOperations:
+      PURGE:
+        operationId: purgeCache
+        responses:
+          '204': {description: ok}
+      M-SEARCH:
+        operationId: searchCache
+        responses:
+          '200': {description: ok}
+      # OpenAPI's path item has no connect field.
+      CONNECT:
+        operationId: connectCache
+        responses:
+          '200': {description: ok}
+webhooks:
+  cacheChanged:
+    additionalOperations:
+      NOTIFY:
+        operationId: cacheChanged
+        responses:
+          '204': {description: ok}

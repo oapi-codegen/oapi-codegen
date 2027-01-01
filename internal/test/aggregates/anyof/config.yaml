@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../../../../configuration-schema.json
+package: aggregatesanyof
+output: anyof.gen.go
+# Union of flags used across all folded sources:
+#   - models  : base for all cases
+#   - client  : all four sources generate a client
+#   - echo-server: issue-1189, any_of/codegen/inline, any_of/codegen/ref_schema all use echo-server
+generate:
+  models: true
+  client: true
+  echo-server: true
+output-options:
+  # Issue1189Test's fieldA and fieldC are the open-enum idiom (a string, or a
+  # string with an enum). This fixture keeps them as the unions they have
+  # always generated as here; the anyof_open_enum shape in ../matrix covers
+  # the default.
+  skip-open-enum-via-union: true

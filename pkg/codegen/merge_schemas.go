@@ -1,228 +1,156 @@
 package codegen
 
+// This file holds the allOf code that every schema-merging-behavior version
+// shares: the dispatch on the version in effect, and the generator's plumbing
+// around a version's merge, such as naming a recursive composition. The
+// versions' own code is in merge_schemas_v1.go, merge_schemas_v2.go and
+// merge_schemas_v3.go. A change here changes what every version generates,
+// so the versions move in step.
+
 import (
-	"errors"
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
 )
 
-// MergeSchemas merges all the fields in the schemas supplied into one giant schema.
-// The idea is that we merge all fields together into one schema.
-func MergeSchemas(allOf []*openapi3.SchemaRef, path []string) (Schema, error) {
-	// If someone asked for the old way, for backward compatibility, return the
-	// old style result.
-	if globalState.options.Compatibility.OldMergeSchemas {
-		return mergeSchemasV1(allOf, path)
+// inProgressAllOf returns, for a composition that an enclosing frame is
+// already generating, a schema that refers to the type that frame is building,
+// instead of inlining the body a second time, which is what used to recurse
+// until the stack ran out (issue #2542). ok is false when no frame is.
+func (ctx genContext) inProgressAllOf(schema *openapi3.Schema, skipOptionalPointer bool) (Schema, bool) {
+	frame, ok := ctx.inProgress[schema]
+	if !ok {
+		return Schema{}, false
 	}
-	return mergeSchemas(allOf, path)
+	frame.consulted = true
+	return Schema{
+		GoType:              frame.typeName,
+		RefType:             frame.typeName,
+		DefineViaAlias:      true,
+		SkipOptionalPointer: skipOptionalPointer,
+		OAPISchema:          schema,
+	}, true
 }
 
-func mergeSchemas(allOf []*openapi3.SchemaRef, path []string) (Schema, error) {
-	n := len(allOf)
-
-	if n == 1 {
-		return GenerateGoSchema(allOf[0], path)
+// finishAllOf settles the schema a version merged for a composition: it
+// remembers the type the composition is an alias of, points OAPISchema back
+// at the composition, keeps the description and
+// x-go-type-skip-optional-pointer the caller passes, and names the composition
+// when something underneath referred back to it (see mergeFrame).
+func finishAllOf(ctx genContext, frame *mergeFrame, schema *openapi3.Schema, merged Schema, description string, extensions map[string]any, skipOptionalPointer bool) (Schema, error) {
+	// The composition generated as an alias of another type, such as the
+	// $ref of `allOf: [$ref X]`: remember that type's schema, which
+	// OAPISchema no longer points to, so generatesMarshalJSON can tell that X
+	// has a generated MarshalJSON, which a strict-server envelope has to
+	// delegate to.
+	if merged.DefineViaAlias && merged.OAPISchema != nil && merged.OAPISchema != schema {
+		merged.aliasOf = merged.OAPISchema
 	}
-
-	schema, err := valueWithPropagatedRef(allOf[0])
-	if err != nil {
-		return Schema{}, err
+	merged.OAPISchema = schema
+	// Description is metadata, not a structural constraint, so it doesn't go
+	// through the merge (issue #1960).
+	if description != "" {
+		merged.Description = description
 	}
-
-	for i := 1; i < n; i++ {
-		var err error
-		oneOfSchema, err := valueWithPropagatedRef(allOf[i])
-		if err != nil {
-			return Schema{}, err
-		}
-		schema, err = mergeOpenapiSchemas(schema, oneOfSchema, true)
-		if err != nil {
-			return Schema{}, fmt.Errorf("error merging schemas for AllOf: %w", err)
-		}
+	// x-go-type on the composition returned from generateGoSchema before the
+	// merge. x-go-type-skip-optional-pointer only overrides the merged value
+	// when the composition sets it itself; otherwise it would clobber the
+	// value the merge took from a member that carries the extension (issue
+	// #1957).
+	if _, ok := extensions[extPropGoTypeSkipOptionalPointer]; ok {
+		merged.SkipOptionalPointer = skipOptionalPointer
 	}
-	return GenerateGoSchema(openapi3.NewSchemaRef("", &schema), path)
-}
-
-// valueWithPropagatedRef returns a copy of ref schema with its Properties refs
-// updated if ref itself is external. Otherwise, return ref.Value as-is.
-func valueWithPropagatedRef(ref *openapi3.SchemaRef) (openapi3.Schema, error) {
-	if len(ref.Ref) == 0 || ref.Ref[0] == '#' {
-		return *ref.Value, nil
-	}
-
-	pathParts := strings.Split(ref.Ref, "#")
-	if len(pathParts) != 2 {
-		return openapi3.Schema{}, fmt.Errorf("unsupported reference: %s", ref.Ref)
-	}
-	remoteComponent, _ := pathParts[0], pathParts[1]
-
-	// remote ref
-	schema := *ref.Value
-	for _, value := range schema.Properties {
-		if len(value.Ref) > 0 && value.Ref[0] == '#' {
-			// local reference, should propagate remote
-			value.Ref = remoteComponent + value.Ref
-		}
-	}
-
-	return schema, nil
-}
-
-func mergeAllOf(allOf []*openapi3.SchemaRef) (openapi3.Schema, error) {
-	var schema openapi3.Schema
-	for _, schemaRef := range allOf {
-		var err error
-		schema, err = mergeOpenapiSchemas(schema, *schemaRef.Value, true)
-		if err != nil {
-			return openapi3.Schema{}, fmt.Errorf("error merging schemas for AllOf: %w", err)
-		}
-	}
-	return schema, nil
-}
-
-// mergeOpenapiSchemas merges two openAPI schemas and returns the schema
-// all of whose fields are composed.
-func mergeOpenapiSchemas(s1, s2 openapi3.Schema, allOf bool) (openapi3.Schema, error) {
-	var result openapi3.Schema
-	if s1.Extensions != nil || s2.Extensions != nil {
-		result.Extensions = make(map[string]interface{})
-		if s1.Extensions != nil {
-			for k, v := range s1.Extensions {
-				result.Extensions[k] = v
+	// Something underneath referred back to this composition, so it has
+	// to resolve to a named type. When nothing did — the overwhelmingly
+	// common case — fall through with the anonymous struct this has
+	// always produced, byte for byte.
+	if frame.consulted {
+		switch {
+		case merged.RefType == frame.typeName:
+			// Already defined under the promised name: generating the
+			// merged body hoisted it (generate-types-for-anonymous-schemas).
+		case merged.RefType != "":
+			// The name handed to the recursive members is not the one the
+			// type ended up with, so those references would dangle. Fail
+			// loudly rather than emit code that does not compile.
+			return Schema{}, fmt.Errorf(
+				"recursive allOf composition at %s was generated as %q but its self-references were resolved to %q",
+				strings.Join(ctx.nameHint, "."), merged.RefType, frame.typeName)
+		case ctx.rootPosition:
+			// GenerateTypesForSchemas names this one, from renameSchema
+			// rather than from the path, so the name handed to the
+			// members above is not the one it will be defined under.
+			// Believed unreachable (see genContext.rootPosition); say so
+			// rather than emit code that will not compile.
+			return Schema{}, fmt.Errorf(
+				"recursive allOf composition at the root of %s is not supported: give the composition its own schema",
+				strings.Join(ctx.nameHint, "."))
+		default:
+			typeDef := TypeDefinition{
+				TypeName: frame.typeName,
+				JsonName: strings.Join(ctx.nameHint, "."),
+				Schema:   merged,
 			}
-		}
-		if s2.Extensions != nil {
-			for k, v := range s2.Extensions {
-				// TODO: Check for collisions
-				result.Extensions[k] = v
-			}
+			merged.AdditionalTypes = append(merged.AdditionalTypes, typeDef)
+			merged.RefType = frame.typeName
 		}
 	}
+	return merged, nil
+}
 
-	result.OneOf = append(s1.OneOf, s2.OneOf...)
+// schemaMerger merges the members of an allOf into one Schema.
+type schemaMerger func(ctx genContext, allOf []*openapi3.SchemaRef, path []string) (Schema, error)
 
-	// We are going to make AllOf transitive, so that merging an AllOf that
-	// contains AllOf's will result in a flat object.
-	var err error
-	if s1.AllOf != nil {
-		var merged openapi3.Schema
-		merged, err = mergeAllOf(s1.AllOf)
-		if err != nil {
-			return openapi3.Schema{}, fmt.Errorf("error transitive merging AllOf on schema 1")
+// schemaMergerFor returns the allOf merge of v1 or v2, which generateAllOf
+// hands to generateAllOfV2, which they share. v3's merge takes more than a
+// schemaMerger does (see allOfOptions), and generateAllOfV3 calls it itself.
+func schemaMergerFor(version string) schemaMerger {
+	switch version {
+	case SchemaMergingV1:
+		return mergeSchemasV1
+	case SchemaMergingV2:
+		return mergeSchemasV2
+	default:
+		// generateAllOf asks only for the versions that share
+		// generateAllOfV2; a new one of those has to be added here too.
+		panic(fmt.Sprintf("no allOf merge for schema-merging-behavior %q", version))
+	}
+}
+
+// generateAllOf lowers a schema with allOf for generateGoSchema, the way the
+// schema-merging-behavior in effect does. v1 and v2 share v2's code, which is
+// handed the version's own merge of the members.
+func generateAllOf(ctx genContext, schema *openapi3.Schema, path []string, extensions map[string]any, skipOptionalPointer bool) (Schema, error) {
+	version := ctx.run.merging
+	if version == SchemaMergingV3 {
+		return generateAllOfV3(ctx, schema, path, extensions, skipOptionalPointer)
+	}
+	return generateAllOfV2(ctx, schema, path, extensions, skipOptionalPointer, schemaMergerFor(version))
+}
+
+// nonNullTypes returns a type array's entries other than "null".
+func nonNullTypes(t *openapi3.Types) []string {
+	var out []string
+	for _, typ := range t.Slice() {
+		if typ != openapi3.TypeNull {
+			out = append(out, typ)
 		}
-		s1 = merged
 	}
-	if s2.AllOf != nil {
-		var merged openapi3.Schema
-		merged, err = mergeAllOf(s2.AllOf)
-		if err != nil {
-			return openapi3.Schema{}, fmt.Errorf("error transitive merging AllOf on schema 2")
-		}
-		s2 = merged
+	return out
+}
+
+// sameSchema reports whether two schema positions describe the same schema:
+// the same $ref, or inline schemas with the same content. kin-openapi's
+// source-location metadata is not part of the JSON encoding, so two identical
+// schemas declared in different places compare equal.
+func sameSchema(r1, r2 *openapi3.SchemaRef) bool {
+	if r1.Ref != "" || r2.Ref != "" {
+		return r1.Ref == r2.Ref
 	}
-
-	result.AllOf = append(s1.AllOf, s2.AllOf...)
-
-	if s1.Type != "" && s2.Type != "" && s1.Type != s2.Type {
-		return openapi3.Schema{}, errors.New("can not merge incompatible types")
-	}
-	result.Type = s1.Type
-
-	if s1.Format != s2.Format {
-		return openapi3.Schema{}, errors.New("can not merge incompatible formats")
-	}
-	result.Format = s1.Format
-
-	// For Enums, do we union, or intersect? This is a bit vague. I choose
-	// to be more permissive and union.
-	result.Enum = append(s1.Enum, s2.Enum...)
-
-	// I don't know how to handle two different defaults.
-	if s1.Default != nil || s2.Default != nil {
-		return openapi3.Schema{}, errors.New("merging two sets of defaults is undefined")
-	}
-	if s1.Default != nil {
-		result.Default = s1.Default
-	}
-	if s2.Default != nil {
-		result.Default = s2.Default
-	}
-
-	// We skip Example
-	// We skip ExternalDocs
-
-	// If two schemas disagree on any of these flags, we error out.
-	if s1.UniqueItems != s2.UniqueItems {
-		return openapi3.Schema{}, errors.New("merging two schemas with different UniqueItems")
-
-	}
-	result.UniqueItems = s1.UniqueItems
-
-	if s1.ExclusiveMin != s2.ExclusiveMin {
-		return openapi3.Schema{}, errors.New("merging two schemas with different ExclusiveMin")
-
-	}
-	result.ExclusiveMin = s1.ExclusiveMin
-
-	if s1.ExclusiveMax != s2.ExclusiveMax {
-		return openapi3.Schema{}, errors.New("merging two schemas with different ExclusiveMax")
-
-	}
-	result.ExclusiveMax = s1.ExclusiveMax
-
-	if s1.Nullable != s2.Nullable {
-		return openapi3.Schema{}, errors.New("merging two schemas with different Nullable")
-
-	}
-	result.Nullable = s1.Nullable
-
-	if s1.ReadOnly != s2.ReadOnly {
-		return openapi3.Schema{}, errors.New("merging two schemas with different ReadOnly")
-
-	}
-	result.ReadOnly = s1.ReadOnly
-
-	if s1.WriteOnly != s2.WriteOnly {
-		return openapi3.Schema{}, errors.New("merging two schemas with different WriteOnly")
-
-	}
-	result.WriteOnly = s1.WriteOnly
-
-	if s1.AllowEmptyValue != s2.AllowEmptyValue {
-		return openapi3.Schema{}, errors.New("merging two schemas with different AllowEmptyValue")
-
-	}
-	result.AllowEmptyValue = s1.AllowEmptyValue
-
-	// Required. We merge these.
-	result.Required = append(s1.Required, s2.Required...)
-
-	// We merge all properties
-	result.Properties = make(map[string]*openapi3.SchemaRef)
-	for k, v := range s1.Properties {
-		result.Properties[k] = v
-	}
-	for k, v := range s2.Properties {
-		// TODO: detect conflicts
-		result.Properties[k] = v
-	}
-
-	if SchemaHasAdditionalProperties(&s1) && SchemaHasAdditionalProperties(&s2) {
-		return openapi3.Schema{}, errors.New("merging two schemas with additional properties, this is unhandled")
-	}
-	if s1.AdditionalProperties.Schema != nil {
-		result.AdditionalProperties.Schema = s1.AdditionalProperties.Schema
-	}
-	if s2.AdditionalProperties.Schema != nil {
-		result.AdditionalProperties.Schema = s2.AdditionalProperties.Schema
-	}
-
-	// Allow discriminators for allOf merges, but disallow for one/anyOfs.
-	if !allOf && (s1.Discriminator != nil || s2.Discriminator != nil) {
-		return openapi3.Schema{}, errors.New("merging two schemas with discriminators is not supported")
-	}
-
-	return result, nil
+	b1, err1 := json.Marshal(r1.Value)
+	b2, err2 := json.Marshal(r2.Value)
+	return err1 == nil && err2 == nil && bytes.Equal(b1, b2)
 }
