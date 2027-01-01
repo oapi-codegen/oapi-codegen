@@ -2040,6 +2040,10 @@ func OperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, error) {
 		// Each path can have a number of operations, POST, GET, OPTIONS, etc.
 		pathOps := pathItem.Operations()
 		for _, opName := range SortedMapKeys(pathOps) {
+			// The method is written into line comments as it is too.
+			if err := checkHTTPMethod(opName, fmt.Sprintf("HTTP method in path %q", requestPath)); err != nil {
+				return nil, err
+			}
 			// NOTE that this is a reference to the existing copy of the Operation, so any modifications will modify our shared copy of the spec
 			op := pathOps[opName]
 
@@ -2238,6 +2242,9 @@ func WebhookOperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, er
 
 		pathOps := pathItem.Operations()
 		for _, opName := range SortedMapKeys(pathOps) {
+			if err := checkHTTPMethod(opName, fmt.Sprintf("HTTP method in webhook %q", webhookName)); err != nil {
+				return nil, err
+			}
 			op := pathOps[opName]
 
 			// Prefer an explicit operationId on the webhook operation;
@@ -2396,6 +2403,9 @@ func CallbackOperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, e
 
 					cbOps := cbPathItem.Operations()
 					for _, opName := range SortedMapKeys(cbOps) {
+						if err := checkHTTPMethod(opName, fmt.Sprintf("HTTP method in callback %q", callbackName)); err != nil {
+							return nil, err
+						}
 						op := cbOps[opName]
 
 						operationId := op.OperationID

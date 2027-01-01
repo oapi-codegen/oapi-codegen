@@ -554,6 +554,8 @@ paths:
         # ...
 ```
 
+A key of `additionalOperations` is the method exactly as it is sent in the request. It can be any method HTTP allows: a name of letters, digits and the characters `` !#$%&'*+-.^_`|~ ``. Methods are case-sensitive, so `purge` and `PURGE` are different methods. A method which has a field of its own in the path item (`GET`, `PUT`, `POST`, `DELETE`, `OPTIONS`, `HEAD`, `PATCH`, `TRACE`, `QUERY`) is declared with that field and not under `additionalOperations`. `oapi-codegen` reports any other key as an error, and names the path, webhook or callback it is in.
+
 These are generated like any other operation, for clients, servers and strict servers. Route registration uses each router's string-method API. Some routers only accept methods they have been told about, and because that is application-wide state (one process often hosts several generated packages), the generated code never registers methods itself. Your application does it once, at startup, before any routes are registered:
 
 - **Chi**: call `chi.RegisterMethod` for each custom method before `Handler`/`HandlerFromMux`, otherwise route registration panics with `chi: 'QUERY' http method is not supported`:
