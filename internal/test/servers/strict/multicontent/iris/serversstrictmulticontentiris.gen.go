@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"path"
@@ -829,10 +830,10 @@ func (sh *strictHandler) Upload(ctx iris.Context) {
 	var request UploadRequestObject
 
 	request.ContentType = ctx.GetContentTypeRequested()
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "image/jpeg") {
+	switch mediaType, _, _ := mime.ParseMediaType(ctx.GetHeader("Content-Type")); {
+	case mediaType == "image/jpeg":
 		request.Body = ctx.Request().Body
-	}
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "image/png") {
+	case mediaType == "image/png":
 		request.Body = ctx.Request().Body
 	}
 

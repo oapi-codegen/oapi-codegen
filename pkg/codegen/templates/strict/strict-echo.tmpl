@@ -69,8 +69,9 @@ func (sh *strictHandler) visitError(ctx {{template "echo.ctxType" .}}, err error
         {{end -}}
 
         {{$multipleBodies := gt (len .Bodies) 1 -}}
-        {{range .Bodies -}}
-            {{if $multipleBodies}}if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), {{.ContentType | toGoString}}) { {{end}}
+        {{if $multipleBodies}}switch {{.RequestMediaTypeVars}} := mime.ParseMediaType(ctx.Request().Header.Get("Content-Type")); { {{end}}
+        {{range .RequestBodiesByMediaType -}}
+            {{if $multipleBodies}}case {{.RequestMediaTypeCase}}: {{end}}
                 {{if .IsJSON -}}
                     var body {{$opid}}{{.NameTag}}RequestBody
                     var err error
@@ -151,8 +152,8 @@ func (sh *strictHandler) visitError(ctx {{template "echo.ctxType" .}}, err error
                 {{else -}}
                     request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = ctx.Request().Body
                 {{end}}{{/* if .IsJSON */ -}}
-            {{if $multipleBodies}}}{{end}}
-        {{end}}{{/* range .Bodies */}}
+        {{end}}{{/* range .RequestBodiesByMediaType */}}
+        {{- if $multipleBodies}}}{{end}}
 
         handler := func(ctx {{template "echo.ctxType" .}}, request any) (any, error){
             return sh.ssi.{{.OperationId}}(ctx.Request().Context(), request.({{$opid | ucFirst}}RequestObject))

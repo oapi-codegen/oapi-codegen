@@ -1633,7 +1633,8 @@ func (sh *strictHandler) MultipartRelatedExample(ctx echo.Context) error {
 func (sh *strictHandler) MultipleRequestAndResponseTypes(ctx echo.Context) error {
 	var request MultipleRequestAndResponseTypesRequestObject
 
-	if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), "application/json") {
+	switch mediaType, _, _ := mime.ParseMediaType(ctx.Request().Header.Get("Content-Type")); {
+	case mediaType == "application/json":
 		var body MultipleRequestAndResponseTypesJSONRequestBody
 		var err error
 		if binder, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
@@ -1659,8 +1660,7 @@ func (sh *strictHandler) MultipleRequestAndResponseTypes(ctx echo.Context) error
 		} else {
 			request.JSONBody = &body
 		}
-	}
-	if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), "application/x-www-form-urlencoded") {
+	case mediaType == "application/x-www-form-urlencoded":
 		if form, err := ctx.FormParams(); err == nil {
 			var body MultipleRequestAndResponseTypesFormdataRequestBody
 			if err := runtime.BindForm(&body, form, nil, nil); err != nil {
@@ -1670,18 +1670,15 @@ func (sh *strictHandler) MultipleRequestAndResponseTypes(ctx echo.Context) error
 		} else {
 			return err
 		}
-	}
-	if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), "image/png") {
+	case mediaType == "image/png":
 		request.Body = ctx.Request().Body
-	}
-	if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), "multipart/form-data") {
+	case mediaType == "multipart/form-data":
 		if reader, err := ctx.Request().MultipartReader(); err != nil {
 			return err
 		} else {
 			request.MultipartBody = reader
 		}
-	}
-	if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), "text/plain") {
+	case mediaType == "text/plain":
 		data, err := io.ReadAll(ctx.Request().Body)
 		if err != nil {
 			return err

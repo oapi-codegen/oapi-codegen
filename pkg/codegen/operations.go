@@ -1244,6 +1244,49 @@ func (o *OperationDefinition) RequestObjectBodies() []RequestBodyDefinition {
 	return bodies
 }
 
+// A strict server hands its handler the request body which the operation
+// declares for the media type of the request. It parses the Content-Type
+// header once, into the two variables named here, and tries the declared
+// bodies as the cases of one switch: RequestBodiesByMediaType gives their
+// order, and RequestMediaTypeCase the condition of each.
+const (
+	requestMediaTypeVar       = "mediaType"
+	requestMediaTypeParamsVar = "mediaTypeParams"
+)
+
+// RequestMediaTypeVars returns the variables a strict server assigns the
+// result of mime.ParseMediaType to, for the Content-Type of the request. The
+// parameters have a variable only if a declared media type has parameters to
+// compare them with. The error has none: a parameter which cannot be parsed
+// still leaves the media type, and a header which cannot be parsed at all
+// leaves it empty, which no declared media type is.
+func (o *OperationDefinition) RequestMediaTypeVars() string {
+	params := "_"
+	if slices.ContainsFunc(o.Bodies, func(body RequestBodyDefinition) bool {
+		_, declared := body.mediaType()
+		return len(declared) > 0
+	}) {
+		params = requestMediaTypeParamsVar
+	}
+	return requestMediaTypeVar + ", " + params + ", _"
+}
+
+// RequestBodiesByMediaType returns the bodies in the order in which a strict
+// server tries them for a request, which gets the first whose media type it
+// names. That is the order of Bodies, but for a media type declared with
+// parameters, such as application/json; profile="a": it comes before the
+// same media type declared with fewer or none, which would otherwise take
+// its requests.
+func (o *OperationDefinition) RequestBodiesByMediaType() []RequestBodyDefinition {
+	bodies := slices.Clone(o.Bodies)
+	slices.SortStableFunc(bodies, func(a, b RequestBodyDefinition) int {
+		_, paramsA := a.mediaType()
+		_, paramsB := b.mediaType()
+		return cmp.Compare(len(paramsB), len(paramsA))
+	})
+	return bodies
+}
+
 // RequestBodyDefinition describes a request body
 type RequestBodyDefinition struct {
 	// Is this body required, or optional?
@@ -1400,6 +1443,40 @@ func (r RequestBodyDefinition) DecodedByFiberBinder() bool {
 	}
 	return mediaType == "application/json" ||
 		(strings.HasPrefix(mediaType, "application/") && strings.HasSuffix(mediaType, "+json"))
+}
+
+// mediaType returns the media type this body is declared for, as
+// mime.ParseMediaType gives that of a request: in lower case, and apart from
+// its parameters, whose names are in lower case too.
+//
+// A key which is no media type is compared as it is written. No request
+// names it, since its Content-Type cannot be parsed either.
+func (r RequestBodyDefinition) mediaType() (string, map[string]string) {
+	mediaType, params, err := mime.ParseMediaType(r.ContentType)
+	if mediaType == "" {
+		return strings.ToLower(strings.TrimSpace(r.ContentType)), nil
+	}
+	if err != nil {
+		// The parameters could not be parsed, and the media type could.
+		return mediaType, nil
+	}
+	return mediaType, params
+}
+
+// RequestMediaTypeCase returns the Go expression by which a strict server
+// tells that a request is for this body: the request names its media type,
+// whatever the case, and has every parameter the media type is declared
+// with. Parameters the request has besides, such as a charset, are not
+// compared. So a request for application/json-patch+json is not one for
+// application/json, and one for application/json; charset=utf-8 is.
+func (r RequestBodyDefinition) RequestMediaTypeCase() string {
+	mediaType, params := r.mediaType()
+	var expr strings.Builder
+	expr.WriteString(requestMediaTypeVar + " == " + StringToGoString(mediaType))
+	for _, name := range SortedMapKeys(params) {
+		expr.WriteString(" && " + requestMediaTypeParamsVar + "[" + StringToGoString(name) + "] == " + StringToGoString(params[name]))
+	}
+	return expr.String()
 }
 
 // IsFormdata returns whether this body is form-urlencoded

@@ -533,7 +533,7 @@ This is how each backend's strict server decodes a JSON request body:
 
 This applies to JSON request bodies in strict servers only:
 
-- When an operation declares several request media types, the generated code picks one by the request's `Content-Type`.
+- When an operation declares several request media types, the generated code picks one by the media type in the request's `Content-Type`. The case of its name and the parameters of the request, such as `charset`, make no difference. A media type declared with parameters, such as `application/json; version=2`, is for the requests which have those parameters.
 - Form, multipart and `text/plain` bodies work on every backend, and a body in any other media type is handed to your handler as an `io.Reader`.
 - A server that is not strict leaves the request body to your handler.
 - A client has no router. It has typed request methods for JSON, form and text bodies and a `WithBody` method for anything else, and `ClientWithResponses` decodes JSON, YAML and XML responses.
