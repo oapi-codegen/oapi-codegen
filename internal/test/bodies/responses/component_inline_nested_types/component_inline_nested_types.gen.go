@@ -37,6 +37,15 @@ func (e BadRequestCode) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the BadRequestCode enum,
+// in the order the spec lists them.
+func (BadRequestCode) Values() []BadRequestCode {
+	return []BadRequestCode{
+		BadRequestCodeInvalidId,
+		BadRequestCodeMissingId,
+	}
+}
+
 // Defines values for ServiceErrorReasons.
 const (
 	ServiceErrorReasonsOverloaded ServiceErrorReasons = "overloaded"
@@ -52,6 +61,15 @@ func (e ServiceErrorReasons) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the ServiceErrorReasons enum,
+// in the order the spec lists them.
+func (ServiceErrorReasons) Values() []ServiceErrorReasons {
+	return []ServiceErrorReasons{
+		ServiceErrorReasonsTimeout,
+		ServiceErrorReasonsOverloaded,
 	}
 }
 
@@ -73,6 +91,15 @@ func (e ListThings400JSONResponseBodyCode) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the ListThings400JSONResponseBodyCode enum,
+// in the order the spec lists them.
+func (ListThings400JSONResponseBodyCode) Values() []ListThings400JSONResponseBodyCode {
+	return []ListThings400JSONResponseBodyCode{
+		ListThings400JSONResponseBodyCodeInvalidId,
+		ListThings400JSONResponseBodyCodeMissingId,
+	}
+}
+
 // Defines values for ListThings422JSONResponseBodyReasons.
 const (
 	ListThings422JSONResponseBodyReasonsOverloaded ListThings422JSONResponseBodyReasons = "overloaded"
@@ -88,6 +115,15 @@ func (e ListThings422JSONResponseBodyReasons) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the ListThings422JSONResponseBodyReasons enum,
+// in the order the spec lists them.
+func (ListThings422JSONResponseBodyReasons) Values() []ListThings422JSONResponseBodyReasons {
+	return []ListThings422JSONResponseBodyReasons{
+		ListThings422JSONResponseBodyReasonsTimeout,
+		ListThings422JSONResponseBodyReasonsOverloaded,
 	}
 }
 

@@ -41,6 +41,16 @@ func (e Color) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Color enum,
+// in the order the spec lists them.
+func (Color) Values() []Color {
+	return []Color{
+		ColorRed,
+		ColorGreen,
+		ColorBlue,
+	}
+}
+
 // Defines values for InlineHolderList.
 const (
 	InlineHolderListBlue  InlineHolderList = "blue"
@@ -56,6 +66,15 @@ func (e InlineHolderList) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the InlineHolderList enum,
+// in the order the spec lists them.
+func (InlineHolderList) Values() []InlineHolderList {
+	return []InlineHolderList{
+		InlineHolderListGreen,
+		InlineHolderListBlue,
 	}
 }
 
@@ -77,6 +96,15 @@ func (e InlineHolderMap) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the InlineHolderMap enum,
+// in the order the spec lists them.
+func (InlineHolderMap) Values() []InlineHolderMap {
+	return []InlineHolderMap{
+		InlineHolderMapGreen,
+		InlineHolderMapBlue,
+	}
+}
+
 // Defines values for InlineHolderOne.
 const (
 	InlineHolderOneBlue  InlineHolderOne = "blue"
@@ -92,6 +120,15 @@ func (e InlineHolderOne) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the InlineHolderOne enum,
+// in the order the spec lists them.
+func (InlineHolderOne) Values() []InlineHolderOne {
+	return []InlineHolderOne{
+		InlineHolderOneGreen,
+		InlineHolderOneBlue,
 	}
 }
 
@@ -113,6 +150,15 @@ func (e Subject) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Subject enum,
+// in the order the spec lists them.
+func (Subject) Values() []Subject {
+	return []Subject{
+		SubjectGreen,
+		SubjectBlue,
+	}
+}
+
 // Defines values for InlineSubjectResponse.
 const (
 	InlineSubjectResponseBlue  InlineSubjectResponse = "blue"
@@ -128,6 +174,15 @@ func (e InlineSubjectResponse) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the InlineSubjectResponse enum,
+// in the order the spec lists them.
+func (InlineSubjectResponse) Values() []InlineSubjectResponse {
+	return []InlineSubjectResponse{
+		InlineSubjectResponseGreen,
+		InlineSubjectResponseBlue,
 	}
 }
 
@@ -149,6 +204,15 @@ func (e InlineSubjectBody) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the InlineSubjectBody enum,
+// in the order the spec lists them.
+func (InlineSubjectBody) Values() []InlineSubjectBody {
+	return []InlineSubjectBody{
+		InlineSubjectBodyGreen,
+		InlineSubjectBodyBlue,
+	}
+}
+
 // Defines values for BodyComponentInlineJSONBody.
 const (
 	BodyComponentInlineJSONBodyBlue  BodyComponentInlineJSONBody = "blue"
@@ -167,6 +231,15 @@ func (e BodyComponentInlineJSONBody) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the BodyComponentInlineJSONBody enum,
+// in the order the spec lists them.
+func (BodyComponentInlineJSONBody) Values() []BodyComponentInlineJSONBody {
+	return []BodyComponentInlineJSONBody{
+		BodyComponentInlineJSONBodyGreen,
+		BodyComponentInlineJSONBodyBlue,
+	}
+}
+
 // Defines values for BodyInlineJSONBody.
 const (
 	BodyInlineJSONBodyBlue  BodyInlineJSONBody = "blue"
@@ -182,6 +255,15 @@ func (e BodyInlineJSONBody) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the BodyInlineJSONBody enum,
+// in the order the spec lists them.
+func (BodyInlineJSONBody) Values() []BodyInlineJSONBody {
+	return []BodyInlineJSONBody{
+		BodyInlineJSONBodyGreen,
+		BodyInlineJSONBodyBlue,
 	}
 }
 

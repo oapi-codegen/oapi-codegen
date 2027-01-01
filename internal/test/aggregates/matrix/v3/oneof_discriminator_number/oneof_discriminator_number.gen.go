@@ -35,6 +35,14 @@ func (e InlineHolderList0Version) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the InlineHolderList0Version enum,
+// in the order the spec lists them.
+func (InlineHolderList0Version) Values() []InlineHolderList0Version {
+	return []InlineHolderList0Version{
+		InlineHolderList0VersionN1,
+	}
+}
+
 // Defines values for InlineHolderList1Version.
 const (
 	InlineHolderList1VersionN25 InlineHolderList1Version = 2.5
@@ -47,6 +55,14 @@ func (e InlineHolderList1Version) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the InlineHolderList1Version enum,
+// in the order the spec lists them.
+func (InlineHolderList1Version) Values() []InlineHolderList1Version {
+	return []InlineHolderList1Version{
+		InlineHolderList1VersionN25,
 	}
 }
 
@@ -65,6 +81,14 @@ func (e InlineHolderMap0Version) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the InlineHolderMap0Version enum,
+// in the order the spec lists them.
+func (InlineHolderMap0Version) Values() []InlineHolderMap0Version {
+	return []InlineHolderMap0Version{
+		InlineHolderMap0VersionN1,
+	}
+}
+
 // Defines values for InlineHolderMap1Version.
 const (
 	InlineHolderMap1VersionN25 InlineHolderMap1Version = 2.5
@@ -77,6 +101,14 @@ func (e InlineHolderMap1Version) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the InlineHolderMap1Version enum,
+// in the order the spec lists them.
+func (InlineHolderMap1Version) Values() []InlineHolderMap1Version {
+	return []InlineHolderMap1Version{
+		InlineHolderMap1VersionN25,
 	}
 }
 
@@ -95,6 +127,14 @@ func (e InlineHolderOne0Version) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the InlineHolderOne0Version enum,
+// in the order the spec lists them.
+func (InlineHolderOne0Version) Values() []InlineHolderOne0Version {
+	return []InlineHolderOne0Version{
+		InlineHolderOne0VersionN1,
+	}
+}
+
 // Defines values for InlineHolderOne1Version.
 const (
 	InlineHolderOne1VersionN25 InlineHolderOne1Version = 2.5
@@ -107,6 +147,14 @@ func (e InlineHolderOne1Version) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the InlineHolderOne1Version enum,
+// in the order the spec lists them.
+func (InlineHolderOne1Version) Values() []InlineHolderOne1Version {
+	return []InlineHolderOne1Version{
+		InlineHolderOne1VersionN25,
 	}
 }
 
@@ -125,6 +173,14 @@ func (e Subject0Version) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Subject0Version enum,
+// in the order the spec lists them.
+func (Subject0Version) Values() []Subject0Version {
+	return []Subject0Version{
+		Subject0VersionN1,
+	}
+}
+
 // Defines values for Subject1Version.
 const (
 	Subject1VersionN25 Subject1Version = 2.5
@@ -137,6 +193,14 @@ func (e Subject1Version) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the Subject1Version enum,
+// in the order the spec lists them.
+func (Subject1Version) Values() []Subject1Version {
+	return []Subject1Version{
+		Subject1VersionN25,
 	}
 }
 
@@ -155,6 +219,14 @@ func (e InlineSubjectResponse0Version) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the InlineSubjectResponse0Version enum,
+// in the order the spec lists them.
+func (InlineSubjectResponse0Version) Values() []InlineSubjectResponse0Version {
+	return []InlineSubjectResponse0Version{
+		InlineSubjectResponse0VersionN1,
+	}
+}
+
 // Defines values for InlineSubjectResponse1Version.
 const (
 	InlineSubjectResponse1VersionN25 InlineSubjectResponse1Version = 2.5
@@ -167,6 +239,14 @@ func (e InlineSubjectResponse1Version) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the InlineSubjectResponse1Version enum,
+// in the order the spec lists them.
+func (InlineSubjectResponse1Version) Values() []InlineSubjectResponse1Version {
+	return []InlineSubjectResponse1Version{
+		InlineSubjectResponse1VersionN25,
 	}
 }
 
@@ -185,6 +265,14 @@ func (e InlineSubjectBody0Version) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the InlineSubjectBody0Version enum,
+// in the order the spec lists them.
+func (InlineSubjectBody0Version) Values() []InlineSubjectBody0Version {
+	return []InlineSubjectBody0Version{
+		InlineSubjectBody0VersionN1,
+	}
+}
+
 // Defines values for InlineSubjectBody1Version.
 const (
 	InlineSubjectBody1VersionN25 InlineSubjectBody1Version = 2.5
@@ -197,6 +285,14 @@ func (e InlineSubjectBody1Version) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the InlineSubjectBody1Version enum,
+// in the order the spec lists them.
+func (InlineSubjectBody1Version) Values() []InlineSubjectBody1Version {
+	return []InlineSubjectBody1Version{
+		InlineSubjectBody1VersionN25,
 	}
 }
 
@@ -215,6 +311,14 @@ func (e BodyComponentInlineJSONBody0Version) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the BodyComponentInlineJSONBody0Version enum,
+// in the order the spec lists them.
+func (BodyComponentInlineJSONBody0Version) Values() []BodyComponentInlineJSONBody0Version {
+	return []BodyComponentInlineJSONBody0Version{
+		BodyComponentInlineJSONBody0VersionN1,
+	}
+}
+
 // Defines values for BodyComponentInlineJSONBody1Version.
 const (
 	BodyComponentInlineJSONBody1VersionN25 BodyComponentInlineJSONBody1Version = 2.5
@@ -227,6 +331,14 @@ func (e BodyComponentInlineJSONBody1Version) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the BodyComponentInlineJSONBody1Version enum,
+// in the order the spec lists them.
+func (BodyComponentInlineJSONBody1Version) Values() []BodyComponentInlineJSONBody1Version {
+	return []BodyComponentInlineJSONBody1Version{
+		BodyComponentInlineJSONBody1VersionN25,
 	}
 }
 
@@ -245,6 +357,14 @@ func (e BodyComponentInline200JSONResponseBody0Version) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the BodyComponentInline200JSONResponseBody0Version enum,
+// in the order the spec lists them.
+func (BodyComponentInline200JSONResponseBody0Version) Values() []BodyComponentInline200JSONResponseBody0Version {
+	return []BodyComponentInline200JSONResponseBody0Version{
+		BodyComponentInline200JSONResponseBody0VersionN1,
+	}
+}
+
 // Defines values for BodyComponentInline200JSONResponseBody1Version.
 const (
 	BodyComponentInline200JSONResponseBody1VersionN25 BodyComponentInline200JSONResponseBody1Version = 2.5
@@ -257,6 +377,14 @@ func (e BodyComponentInline200JSONResponseBody1Version) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the BodyComponentInline200JSONResponseBody1Version enum,
+// in the order the spec lists them.
+func (BodyComponentInline200JSONResponseBody1Version) Values() []BodyComponentInline200JSONResponseBody1Version {
+	return []BodyComponentInline200JSONResponseBody1Version{
+		BodyComponentInline200JSONResponseBody1VersionN25,
 	}
 }
 
@@ -275,6 +403,14 @@ func (e BodyInlineJSONBody0Version) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the BodyInlineJSONBody0Version enum,
+// in the order the spec lists them.
+func (BodyInlineJSONBody0Version) Values() []BodyInlineJSONBody0Version {
+	return []BodyInlineJSONBody0Version{
+		BodyInlineJSONBody0VersionN1,
+	}
+}
+
 // Defines values for BodyInlineJSONBody1Version.
 const (
 	BodyInlineJSONBody1VersionN25 BodyInlineJSONBody1Version = 2.5
@@ -287,6 +423,14 @@ func (e BodyInlineJSONBody1Version) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the BodyInlineJSONBody1Version enum,
+// in the order the spec lists them.
+func (BodyInlineJSONBody1Version) Values() []BodyInlineJSONBody1Version {
+	return []BodyInlineJSONBody1Version{
+		BodyInlineJSONBody1VersionN25,
 	}
 }
 
@@ -305,6 +449,14 @@ func (e BodyInline200JSONResponseBody0Version) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the BodyInline200JSONResponseBody0Version enum,
+// in the order the spec lists them.
+func (BodyInline200JSONResponseBody0Version) Values() []BodyInline200JSONResponseBody0Version {
+	return []BodyInline200JSONResponseBody0Version{
+		BodyInline200JSONResponseBody0VersionN1,
+	}
+}
+
 // Defines values for BodyInline200JSONResponseBody1Version.
 const (
 	BodyInline200JSONResponseBody1VersionN25 BodyInline200JSONResponseBody1Version = 2.5
@@ -317,6 +469,14 @@ func (e BodyInline200JSONResponseBody1Version) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the BodyInline200JSONResponseBody1Version enum,
+// in the order the spec lists them.
+func (BodyInline200JSONResponseBody1Version) Values() []BodyInline200JSONResponseBody1Version {
+	return []BodyInline200JSONResponseBody1Version{
+		BodyInline200JSONResponseBody1VersionN25,
 	}
 }
 

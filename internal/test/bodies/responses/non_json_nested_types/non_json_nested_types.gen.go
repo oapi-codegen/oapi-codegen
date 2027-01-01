@@ -40,6 +40,15 @@ func (e ListSubmissions400FormdataResponseBodyCause) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the ListSubmissions400FormdataResponseBodyCause enum,
+// in the order the spec lists them.
+func (ListSubmissions400FormdataResponseBodyCause) Values() []ListSubmissions400FormdataResponseBodyCause {
+	return []ListSubmissions400FormdataResponseBodyCause{
+		ListSubmissions400FormdataResponseBodyCauseExpired,
+		ListSubmissions400FormdataResponseBodyCauseRevoked,
+	}
+}
+
 // Defines values for ListSubmissions406TextResponseBodyLevel.
 const (
 	Fatal   ListSubmissions406TextResponseBodyLevel = "fatal"
@@ -55,6 +64,15 @@ func (e ListSubmissions406TextResponseBodyLevel) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the ListSubmissions406TextResponseBodyLevel enum,
+// in the order the spec lists them.
+func (ListSubmissions406TextResponseBodyLevel) Values() []ListSubmissions406TextResponseBodyLevel {
+	return []ListSubmissions406TextResponseBodyLevel{
+		Warning,
+		Fatal,
 	}
 }
 
@@ -76,6 +94,15 @@ func (e CreateSubmission400FormdataResponseBodyCause) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the CreateSubmission400FormdataResponseBodyCause enum,
+// in the order the spec lists them.
+func (CreateSubmission400FormdataResponseBodyCause) Values() []CreateSubmission400FormdataResponseBodyCause {
+	return []CreateSubmission400FormdataResponseBodyCause{
+		CreateSubmission400FormdataResponseBodyCauseExpired,
+		CreateSubmission400FormdataResponseBodyCauseRevoked,
+	}
+}
+
 // Defines values for ListThings422ApplicationHalPlusJSONResponseBodyField.
 const (
 	ListThings422ApplicationHalPlusJSONResponseBodyFieldName ListThings422ApplicationHalPlusJSONResponseBodyField = "name"
@@ -91,6 +118,15 @@ func (e ListThings422ApplicationHalPlusJSONResponseBodyField) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the ListThings422ApplicationHalPlusJSONResponseBodyField enum,
+// in the order the spec lists them.
+func (ListThings422ApplicationHalPlusJSONResponseBodyField) Values() []ListThings422ApplicationHalPlusJSONResponseBodyField {
+	return []ListThings422ApplicationHalPlusJSONResponseBodyField{
+		ListThings422ApplicationHalPlusJSONResponseBodyFieldName,
+		ListThings422ApplicationHalPlusJSONResponseBodyFieldSize,
 	}
 }
 
@@ -112,6 +148,15 @@ func (e ListThings400XMLResponseBodyCode) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the ListThings400XMLResponseBodyCode enum,
+// in the order the spec lists them.
+func (ListThings400XMLResponseBodyCode) Values() []ListThings400XMLResponseBodyCode {
+	return []ListThings400XMLResponseBodyCode{
+		InvalidId,
+		MissingId,
+	}
+}
+
 // Defines values for ListThings409YAMLResponseBodyHoldersKind.
 const (
 	Service ListThings409YAMLResponseBodyHoldersKind = "service"
@@ -127,6 +172,15 @@ func (e ListThings409YAMLResponseBodyHoldersKind) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the ListThings409YAMLResponseBodyHoldersKind enum,
+// in the order the spec lists them.
+func (ListThings409YAMLResponseBodyHoldersKind) Values() []ListThings409YAMLResponseBodyHoldersKind {
+	return []ListThings409YAMLResponseBodyHoldersKind{
+		User,
+		Service,
 	}
 }
 
@@ -148,6 +202,15 @@ func (e ListThings409YAMLResponseBodyReason) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the ListThings409YAMLResponseBodyReason enum,
+// in the order the spec lists them.
+func (ListThings409YAMLResponseBodyReason) Values() []ListThings409YAMLResponseBodyReason {
+	return []ListThings409YAMLResponseBodyReason{
+		QueueFull,
+		JobLocked,
+	}
+}
+
 // Defines values for ListThings422HALJSONResponseBodyField.
 const (
 	ListThings422HALJSONResponseBodyFieldName ListThings422HALJSONResponseBodyField = "name"
@@ -163,6 +226,15 @@ func (e ListThings422HALJSONResponseBodyField) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the ListThings422HALJSONResponseBodyField enum,
+// in the order the spec lists them.
+func (ListThings422HALJSONResponseBodyField) Values() []ListThings422HALJSONResponseBodyField {
+	return []ListThings422HALJSONResponseBodyField{
+		ListThings422HALJSONResponseBodyFieldName,
+		ListThings422HALJSONResponseBodyFieldSize,
 	}
 }
 
@@ -184,6 +256,15 @@ func (e ListThings500XMLResponseBodySeverity) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the ListThings500XMLResponseBodySeverity enum,
+// in the order the spec lists them.
+func (ListThings500XMLResponseBodySeverity) Values() []ListThings500XMLResponseBodySeverity {
+	return []ListThings500XMLResponseBodySeverity{
+		Low,
+		High,
+	}
+}
+
 // Defines values for ThingCreated400XMLResponseBodyProblem.
 const (
 	Rejected    ThingCreated400XMLResponseBodyProblem = "rejected"
@@ -199,6 +280,15 @@ func (e ThingCreated400XMLResponseBodyProblem) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the ThingCreated400XMLResponseBodyProblem enum,
+// in the order the spec lists them.
+func (ThingCreated400XMLResponseBodyProblem) Values() []ThingCreated400XMLResponseBodyProblem {
+	return []ThingCreated400XMLResponseBodyProblem{
+		Unreachable,
+		Rejected,
 	}
 }
 
@@ -2241,6 +2331,15 @@ func (e FormFailureFormdataResponseBodyCause) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the FormFailureFormdataResponseBodyCause enum,
+// in the order the spec lists them.
+func (FormFailureFormdataResponseBodyCause) Values() []FormFailureFormdataResponseBodyCause {
+	return []FormFailureFormdataResponseBodyCause{
+		FormFailureFormdataResponseBodyCauseExpired,
+		FormFailureFormdataResponseBodyCauseRevoked,
+	}
+}
+
 // Defines values for TextFailureTextResponseBodyLevel.
 const (
 	TextFailureTextResponseBodyLevelFatal   TextFailureTextResponseBodyLevel = "fatal"
@@ -2256,6 +2355,15 @@ func (e TextFailureTextResponseBodyLevel) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the TextFailureTextResponseBodyLevel enum,
+// in the order the spec lists them.
+func (TextFailureTextResponseBodyLevel) Values() []TextFailureTextResponseBodyLevel {
+	return []TextFailureTextResponseBodyLevel{
+		TextFailureTextResponseBodyLevelWarning,
+		TextFailureTextResponseBodyLevelFatal,
 	}
 }
 

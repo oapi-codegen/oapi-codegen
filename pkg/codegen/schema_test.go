@@ -2157,3 +2157,65 @@ func TestResolvePropertyGoFieldNameCollisions_AllowsBlankFields(t *testing.T) {
 		assert.Equal(t, map[string]string{"a": "_", "b": "_", "c": "C"}, fieldNames(schema))
 	}
 }
+
+// GetOrderedValues has to name exactly the constants GetValues does, whatever
+// prefix or suffix collision handling gave them, and list them in spec order.
+func TestEnumDefinitionGetOrderedValues(t *testing.T) {
+	enum := func(typeName string, prefix bool, names, values []string, verbatim ...string) EnumDefinition {
+		var schema Schema
+		schema.setEnumValues(names, values)
+		for _, name := range verbatim {
+			if schema.verbatimEnumNames == nil {
+				schema.verbatimEnumNames = make(map[string]struct{})
+			}
+			schema.verbatimEnumNames[name] = struct{}{}
+		}
+		return EnumDefinition{Schema: schema, TypeName: typeName, PrefixTypeName: prefix}
+	}
+
+	tests := map[string]struct {
+		enum EnumDefinition
+		want []EnumValue
+	}{
+		"spec order, not name order": {
+			enum: enum("Level", false, []string{"N1", "N2", "N10"}, []string{"1", "2", "10"}),
+			want: []EnumValue{{"N1", "1"}, {"N2", "2"}, {"N10", "10"}},
+		},
+		"prefixed with the type name": {
+			enum: enum("Color", true, []string{"Red", "Green"}, []string{"red", "green"}),
+			want: []EnumValue{{"ColorRed", "red"}, {"ColorGreen", "green"}},
+		},
+		// The spec states FooBar verbatim, and the prefix turns Bar into
+		// FooBar as well, so the derived name takes a suffix.
+		"prefix collides with a verbatim name": {
+			enum: enum("Foo", true, []string{"Bar", "FooBar", "Baz"}, []string{"b", "fb", "z"}, "FooBar"),
+			want: []EnumValue{{"FooBar1", "b"}, {"FooBar", "fb"}, {"FooBaz", "z"}},
+		},
+		// Two values that share a name share a constant, which holds the
+		// later value and is listed once.
+		"repeated name": {
+			enum: enum("Dup", false, []string{"B", "A", "B"}, []string{"1", "2", "3"}),
+			want: []EnumValue{{"B", "3"}, {"A", "2"}},
+		},
+		"no recorded order falls back to name order": {
+			enum: EnumDefinition{
+				Schema:   Schema{EnumValues: map[string]string{"Zulu": "z", "Alpha": "a"}},
+				TypeName: "Plain",
+			},
+			want: []EnumValue{{"Alpha", "a"}, {"Zulu", "z"}},
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			got := tt.enum.GetOrderedValues()
+			assert.Equal(t, tt.want, got)
+
+			asMap := make(map[string]string, len(got))
+			for _, v := range got {
+				asMap[v.Name] = v.Value
+			}
+			assert.Equal(t, tt.enum.GetValues(), asMap)
+			assert.Len(t, got, len(asMap), "a constant is listed twice")
+		})
+	}
+}
