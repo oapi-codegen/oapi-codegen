@@ -1,0 +1,10 @@
+openapi: "3.2.0"
+info: {title: t, version: "1.0.0"}
+paths:
+  /cache:
+    additionalOperations:
+      # POST has a field of its own in the path item.
+      POST:
+        operationId: fillCache
+        responses:
+          '204': {description: ok}

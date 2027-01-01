@@ -1,0 +1,137 @@
+openapi: "3.0.3"
+info:
+  title: x-go-type-name on schemas that several places use
+  version: 1.0.0
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      parameters:
+        - $ref: '#/components/parameters/filter'
+      responses:
+        "200":
+          $ref: '#/components/responses/page'
+        # The same shared response under two keys of one operation.
+        "400":
+          $ref: '#/components/responses/problem'
+        default:
+          $ref: '#/components/responses/problem'
+    post:
+      operationId: createWidget
+      parameters:
+        - $ref: '#/components/parameters/filter'
+      requestBody:
+        $ref: '#/components/requestBodies/widget'
+      responses:
+        "200":
+          $ref: '#/components/responses/page'
+        "400":
+          $ref: '#/components/responses/problem'
+        "406":
+          $ref: '#/components/responses/xmlProblem'
+    put:
+      operationId: replaceWidget
+      requestBody:
+        $ref: '#/components/requestBodies/widget'
+      responses:
+        "204":
+          description: replaced
+        "406":
+          $ref: '#/components/responses/xmlProblem'
+        "409":
+          $ref: '#/components/responses/formProblem'
+    delete:
+      operationId: deleteWidget
+      responses:
+        "204":
+          description: deleted
+        "409":
+          $ref: '#/components/responses/formProblem'
+components:
+  parameters:
+    # A shared parameter. No component declares its nested types, so the two
+    # operations which use it did, each under the same name.
+    filter:
+      name: filter
+      in: query
+      schema:
+        type: object
+        properties:
+          size:
+            type: string
+            enum: [small, large]
+            x-go-type-name: FilterSize
+  requestBodies:
+    # A shared request body. The component declares WidgetKind, and so did
+    # each operation.
+    widget:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [kind]
+            properties:
+              kind:
+                type: string
+                enum: [gear, lever]
+                x-go-type-name: WidgetKind
+  responses:
+    # From issue-2751: a shared JSON response. The component declares
+    # ProblemCode and ProblemDetail, and so did each operation.
+    problem:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code]
+            properties:
+              code:
+                type: string
+                enum: [invalid_id, missing_id]
+                x-go-type-name: ProblemCode
+              detail:
+                type: object
+                x-go-type-name: ProblemDetail
+                properties:
+                  field:
+                    type: string
+    # The root of a shared JSON response.
+    page:
+      description: A page of widgets
+      content:
+        application/json:
+          schema:
+            type: object
+            x-go-type-name: WidgetPage
+            properties:
+              next:
+                type: string
+    # A shared XML response has no types of the component's, so the operations
+    # which use it declared XmlProblemSeverity once each.
+    xmlProblem:
+      description: Not acceptable
+      content:
+        application/xml:
+          schema:
+            type: object
+            properties:
+              severity:
+                type: string
+                enum: [minor, major]
+                x-go-type-name: XmlProblemSeverity
+    # A shared form response: the same again, and the strict server's envelope
+    # for the component names the type as well.
+    formProblem:
+      description: Conflict
+      content:
+        application/x-www-form-urlencoded:
+          schema:
+            type: object
+            required: [state]
+            properties:
+              state:
+                type: string
+                enum: [locked, archived]
+                x-go-type-name: FormProblemState

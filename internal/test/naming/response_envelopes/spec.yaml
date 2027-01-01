@@ -1,0 +1,79 @@
+openapi: 3.0.3
+info:
+  title: Strict response envelopes under resolve-type-name-collisions
+  version: 1.0.0
+paths:
+  /outcome:
+    get:
+      operationId: getOutcome
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        # Uses the Outcome schema, so that it is generated beside the
+        # response of the same name.
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Outcome'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/Error'
+components:
+  schemas:
+    Outcome:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+  responses:
+    # A schema and a response share a name, so the resolver calls the
+    # response's model type OutcomeResponse. Its envelope stays
+    # OutcomeJSONResponse.
+    Outcome:
+      description: The outcome
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [result]
+            properties:
+              result:
+                type: string
+    # The same, where the response's content is the schema of that name.
+    Error:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    # From issue-2746: a response with several JSON media types gets a model
+    # type per media type from the resolver, though nothing else is called
+    # BadRequest. Its envelopes stay BadRequestJSONResponse and
+    # BadRequestApplicationProblemPlusJSONResponse.
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message]
+            properties:
+              message:
+                type: string
+        application/problem+json:
+          schema:
+            type: object
+            required: [title]
+            properties:
+              title:
+                type: string

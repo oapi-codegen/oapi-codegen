@@ -1,0 +1,45 @@
+openapi: 3.0.3
+info:
+  title: Strict multipart wildcard responses
+  version: "1.0.0"
+paths:
+  /wildcard:
+    get:
+      operationId: GetWildcardMultipart
+      responses:
+        default:
+          description: The handler chooses the concrete multipart media type
+          content:
+            multipart/*:
+              schema:
+                type: object
+  /wildcard-fixed-status:
+    get:
+      operationId: GetWildcardMultipartFixedStatus
+      responses:
+        "200":
+          description: The handler chooses the concrete multipart media type
+          content:
+            multipart/*:
+              schema:
+                type: object
+  /form-data:
+    get:
+      operationId: GetFormData
+      responses:
+        "200":
+          description: Fixed multipart/form-data response
+          content:
+            multipart/form-data:
+              schema:
+                type: object
+  /mixed:
+    get:
+      operationId: GetMixed
+      responses:
+        "200":
+          description: Fixed multipart/mixed response
+          content:
+            multipart/mixed:
+              schema:
+                type: object

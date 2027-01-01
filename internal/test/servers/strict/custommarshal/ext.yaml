@@ -1,0 +1,55 @@
+openapi: "3.0.3"
+info:
+  title: Reusable responses $ref'd from another package
+  version: "1.0.0"
+paths: {}
+components:
+  schemas:
+    Thing:
+      type: object
+      required: [thing]
+      properties:
+        thing:
+          type: string
+    Other:
+      type: object
+      required: [other]
+      properties:
+        other:
+          type: integer
+  responses:
+    # A format type: the envelope is `type WhenJSONResponse time.Time`.
+    When:
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: string
+            format: date-time
+    # An inline union: in the consuming package, the content's Go type is the
+    # union's struct literal, not the envelope's, so it must not be converted.
+    Un:
+      description: OK
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/Thing"
+              - $ref: "#/components/schemas/Other"
+    # An x-go-type from an imported package.
+    Custom:
+      description: OK
+      content:
+        application/json:
+          schema:
+            x-go-type: types.CustomEvent
+            x-go-type-import:
+              path: github.com/oapi-codegen/oapi-codegen/v2/internal/test/servers/strict/custommarshal/types
+    # An x-go-type declared in the ext package itself, which the consuming
+    # package can't name, so it must not be converted.
+    Local:
+      description: OK
+      content:
+        application/json:
+          schema:
+            x-go-type: Stamp
