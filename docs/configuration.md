@@ -91,6 +91,7 @@ output-options:
   skip-enum-validate: false
   skip-enum-values: false
   skip-enum-via-oneof: false
+  skip-open-enum-via-union: false   # true: an anyOf/oneOf of a primitive and the same primitive with an enum stays a union, instead of the primitive plus constants
   lenient-union-accessors: false   # schema-merging-behavior v3 only: see <a href="schema-merging.md#variants-with-additionalproperties-false">schema-merging.md</a>
   generate-types-for-anonymous-schemas: false
   # How OpenAPI type/format combinations map to Go types; user-specified

@@ -1,0 +1,13 @@
+versions: [v1, v2, v3]
+description: >-
+  anyOf of a string and the same string with an enum: one of these known
+  values, or any other string. It is the string, with a constant for each
+  known value. From issue #2412.
+subject:
+  anyOf:
+    - type: string
+    - type: string
+      enum: [manual, api]
+samples:
+  - '"manual"'
+  - '"anything else"'

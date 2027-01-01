@@ -548,6 +548,16 @@ type OutputOptions struct {
 	// named constants. Set this to true to fall through to the standard union
 	// generator instead.
 	SkipEnumViaOneOf bool `yaml:"skip-enum-via-oneof,omitempty"`
+	// SkipOpenEnumViaUnion disables detection of the open-enum idiom: an
+	// `anyOf` or `oneOf` of exactly two inline members of the same primitive
+	// type and format, neither of them nullable, one with an `enum` and one
+	// without, which says "one of these known values, or any other value of
+	// the type". Such a schema is normally emitted as the bare primitive
+	// (`type Source = string`) with a constant of that primitive type for
+	// each known value, and no `Valid()` or `Values()` method. Set this to
+	// true to fall through to the standard union generator instead, which is
+	// what every such schema generated before this detection was added.
+	SkipOpenEnumViaUnion bool `yaml:"skip-open-enum-via-union,omitempty"`
 	// LenientUnionAccessors makes a union's As* methods ignore the properties
 	// a variant with `additionalProperties: false` doesn't declare, as they
 	// do for any other variant. By default, with schema-merging-behavior v3,

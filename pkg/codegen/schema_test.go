@@ -1962,10 +1962,164 @@ components:
         - type: number
         - type: string
 `
-	code := generateSpec(t, spec)
+	// Color is the open-enum idiom, which is a union only when its detection
+	// is off.
+	code := generateSpec(t, spec, func(c *Configuration) {
+		c.OutputOptions.SkipOpenEnumViaUnion = true
+	})
 	assert.Contains(t, code, "// parameter, which carries no JSON type.\n// The text is taken as a string.\nfunc (t *Color) UnmarshalText(")
 	assert.Contains(t, code, "// Text that is exactly a JSON number, with nothing around it, is taken as one; anything else is a string.\nfunc (t *Amount) UnmarshalText(")
 	assert.NotContains(t, code, "a JSON ,")
+}
+
+// TestOpenEnumViaUnion: an anyOf or oneOf of a primitive and the same primitive
+// with an enum generates the primitive and constants of it under every
+// schema-merging version, and a union when skip-open-enum-via-union is set.
+func TestOpenEnumViaUnion(t *testing.T) {
+	const spec = `openapi: 3.0.0
+info: {title: repro, version: "1.0.0"}
+paths: {}
+components:
+  schemas:
+    Source:
+      anyOf:
+        - type: string
+        - type: string
+          enum: [manual, api]
+    Event:
+      type: object
+      properties:
+        level:
+          oneOf:
+            - type: integer
+              enum: [1, 2]
+            - type: integer
+`
+	for _, version := range []string{SchemaMergingV1, SchemaMergingV2, SchemaMergingV3} {
+		t.Run(version, func(t *testing.T) {
+			withVersion := func(c *Configuration) {
+				c.Compatibility.SchemaMergingBehavior = version
+			}
+
+			code := generateSpec(t, spec, withVersion)
+			assert.Contains(t, code, "type Source = string\n")
+			assert.Regexp(t, `\n\tManual +string = "manual"\n`, code)
+			assert.Regexp(t, `\n\tApi +string = "api"\n`, code)
+			assert.Contains(t, code, "type EventLevel = int\n")
+			assertField(t, code, "Level", "*EventLevel")
+			assert.Regexp(t, `\n\tN1 +int = 1\n`, code)
+			assert.NotContains(t, code, "union json.RawMessage")
+			assert.NotContains(t, code, ") Valid() bool")
+			assert.NotContains(t, code, ") Values() []")
+
+			code = generateSpec(t, spec, withVersion, func(c *Configuration) {
+				c.OutputOptions.SkipOpenEnumViaUnion = true
+			})
+			assert.Contains(t, code, "type Source struct {\n\tunion json.RawMessage\n}")
+			assert.Contains(t, code, "type Source0 = string\n")
+			assert.Contains(t, code, "type Source1 string\n")
+			assert.Regexp(t, `\n\tManual +Source1 = "manual"\n`, code)
+			assert.Contains(t, code, "func (t Source) AsSource1() (Source1, error) {")
+			assert.Contains(t, code, "func (e Source1) Valid() bool {")
+			assertField(t, code, "Level", "*Event_Level")
+			assert.Contains(t, code, "type EventLevel0 int\n")
+		})
+	}
+}
+
+// TestOpenEnumViaUnionNullableMember: a nullable member allows a null that the
+// bare primitive could not hold, so such a list stays a union.
+func TestOpenEnumViaUnionNullableMember(t *testing.T) {
+	const spec = `openapi: 3.0.0
+info: {title: repro, version: "1.0.0"}
+paths: {}
+components:
+  schemas:
+    BareNullable:
+      anyOf:
+        - type: string
+          nullable: true
+        - type: string
+          enum: [a, b]
+    EnumNullable:
+      oneOf:
+        - type: string
+        - type: string
+          nullable: true
+          enum: [c, d]
+    Holder:
+      type: object
+      required: [status]
+      properties:
+        status:
+          anyOf:
+            - type: string
+              nullable: true
+            - type: string
+              enum: [e, f]
+`
+	code := generateSpec(t, spec)
+	assert.Contains(t, code, "type BareNullable struct {\n\tunion json.RawMessage\n}")
+	assert.Contains(t, code, "type EnumNullable struct {\n\tunion json.RawMessage\n}")
+	assertField(t, code, "Status", "Holder_Status")
+	assert.NotContains(t, code, "= string = ")
+
+	// The option makes no difference to a list that was never the idiom.
+	assert.Equal(t, code, generateSpec(t, spec, func(c *Configuration) {
+		c.OutputOptions.SkipOpenEnumViaUnion = true
+	}))
+}
+
+// TestOpenEnumViaUnionOtherListsStayUnions: detection is strict. A list that is
+// anything but two inline members of one type and format, one of them with an
+// enum, is the union it has always been.
+func TestOpenEnumViaUnionOtherListsStayUnions(t *testing.T) {
+	const spec = `openapi: 3.0.0
+info: {title: repro, version: "1.0.0"}
+paths: {}
+components:
+  schemas:
+    Plain:
+      type: string
+    ThreeMembers:
+      anyOf:
+        - type: string
+        - type: string
+          enum: [a]
+        - type: string
+          enum: [b]
+    RefMember:
+      anyOf:
+        - $ref: '#/components/schemas/Plain'
+        - type: string
+          enum: [c]
+    DifferentFormats:
+      oneOf:
+        - type: string
+          format: date
+        - type: string
+          enum: [d]
+    DifferentTypes:
+      oneOf:
+        - type: integer
+        - type: string
+          enum: [e]
+    TwoEnums:
+      anyOf:
+        - type: string
+          enum: [f]
+        - type: string
+          enum: [g]
+`
+	code := generateSpec(t, spec)
+	for _, name := range []string{"ThreeMembers", "RefMember", "DifferentFormats", "DifferentTypes", "TwoEnums"} {
+		assert.Contains(t, code, "type "+name+" struct {\n\tunion json.RawMessage\n}")
+	}
+
+	// The option makes no difference to a list that was never the idiom.
+	assert.Equal(t, code, generateSpec(t, spec, func(c *Configuration) {
+		c.OutputOptions.SkipOpenEnumViaUnion = true
+	}))
 }
 
 // TestUnionOfScalarUnionsBindsText: a union whose branch is itself a union of

@@ -135,6 +135,8 @@ type runSettings struct {
 	// typesForAnonymousSchemas is
 	// output-options.generate-types-for-anonymous-schemas.
 	typesForAnonymousSchemas bool
+	// skipOpenEnumViaUnion is output-options.skip-open-enum-via-union.
+	skipOpenEnumViaUnion bool
 }
 
 // currentRunSettings reads the runSettings of the run's configuration.
@@ -147,6 +149,7 @@ func currentRunSettings() runSettings {
 		merging:                  merging,
 		lenientUnionAccessors:    globalState.options.OutputOptions.LenientUnionAccessors,
 		typesForAnonymousSchemas: globalState.options.OutputOptions.GenerateTypesForAnonymousSchemas,
+		skipOpenEnumViaUnion:     globalState.options.OutputOptions.SkipOpenEnumViaUnion,
 	}
 }
 
