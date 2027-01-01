@@ -92,11 +92,15 @@ func (siw *ServerInterfaceWrapper) {{$opid}}(c *gin.Context) {
       {{range .HeaderParams}}// ------------- {{if .Required}}Required{{else}}Optional{{end}} header parameter "{{.ParamName}}" -------------
         if valueList, found := headers[http.CanonicalHeaderKey("{{.ParamName}}")]; found {
           var {{.GoName}} {{.TypeDef}}
+          {{if .IsRepeatableHeader -}}
+          {{template "server.joinHeaderLines"}}
+          {{- else -}}
           n := len(valueList)
           if n != 1 {
             siw.ErrorHandler(c, fmt.Errorf("Expected one value for {{.ParamName}}, got %d", n), http.StatusBadRequest)
             return
           }
+          {{- end}}
 
         {{if .IsPassThrough}}
           {{.GoName}} = valueList[0]

@@ -154,6 +154,17 @@ func (pd *ParameterDefinition) IsStyled() bool {
 	return p.Schema != nil
 }
 
+// IsRepeatableHeader reports whether this is a header parameter that may
+// arrive on several header lines: one whose schema is an array. The lines of
+// a header carry one list, the same as a single line with commas between its
+// members (RFC 9110, section 5.3), and commas are also what separates the
+// members of an array in a header, so the generated server joins the lines
+// before it binds them. Every other header parameter has to arrive on exactly
+// one line.
+func (pd *ParameterDefinition) IsRepeatableHeader() bool {
+	return pd.In == "header" && pd.IsStyled() && pd.SchemaType() == "array"
+}
+
 // Style returns the parameter's serialization style for the templates, as
 // the contents of a string literal (see goStringContent).
 func (pd *ParameterDefinition) Style() string {
@@ -1938,6 +1949,13 @@ func (h ResponseHeaderDefinition) SchemaType() string {
 		}
 	}
 	return ""
+}
+
+// IsRepeatableHeader reports whether this header may arrive on several header
+// lines: one whose schema is an array. The generated client joins the lines
+// before it binds them. See ParameterDefinition.IsRepeatableHeader.
+func (h ResponseHeaderDefinition) IsRepeatableHeader() bool {
+	return h.SchemaType() == "array"
 }
 
 // SchemaTypes returns the members of this header's OpenAPI 3.1 multi-type

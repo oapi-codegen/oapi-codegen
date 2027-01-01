@@ -153,7 +153,9 @@ func Parse{{genResponseTypeName $opid | ucFirst}}(rsp *http.Response) (*{{genRes
     fields. Binding is lenient: an absent header (even a required one) leaves
     the field at its zero value rather than failing the parse, mirroring the
     body unmarshal's tolerance of spec-violating servers. A present header
-    that fails to bind to its declared type is an error. */ -}}
+    that fails to bind to its declared type is an error. An array header binds
+    every one of its lines, which carry one list; any other header binds its
+    first line. */ -}}
     {{$headerResponses := responsesWithHeaders .Responses}}
     {{- if $headerResponses}}
     switch {
@@ -164,7 +166,7 @@ func Parse{{genResponseTypeName $opid | ucFirst}}(rsp *http.Response) (*{{genRes
         {{- range .Headers}}
         if values := rsp.Header.Values("{{.Name}}"); len(values) > 0 {
             var value {{.Schema.TypeDecl}}
-            if err := runtime.BindStyledParameterWithOptions("simple", "{{.Name}}", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: {{.Required}}, Type: "{{.SchemaType}}", Format: "{{.SchemaFormat}}"{{unionTypes .SchemaTypes}}}); err != nil {
+            if err := runtime.BindStyledParameterWithOptions("simple", "{{.Name}}", {{if .IsRepeatableHeader}}strings.Join(values, ","){{else}}values[0]{{end}}, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: {{.Required}}, Type: "{{.SchemaType}}", Format: "{{.SchemaFormat}}"{{unionTypes .SchemaTypes}}}); err != nil {
                 return nil, err
             }
             {{- if .IsNullable}}

@@ -68,6 +68,12 @@ type PetMovedParams struct {
 	XSource string  `json:"X-Source"`
 }
 
+// PetTaggedParams defines parameters for PetTagged.
+type PetTaggedParams struct {
+	XTags     []string `json:"X-Tags"`
+	XPriority *int     `json:"X-Priority,omitempty"`
+}
+
 // PetStatusChangedJSONRequestBody defines body for PetStatusChanged for application/json ContentType.
 type PetStatusChangedJSONRequestBody = PetStatusEvent
 
@@ -264,6 +270,9 @@ type WebhookInitiatorInterface interface {
 	PetStatusChangedWithBody(ctx context.Context, targetURL string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	PetStatusChanged(ctx context.Context, targetURL string, body PetStatusChangedJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PetTagged fires the petTagged webhook
+	PetTagged(ctx context.Context, targetURL string, params *PetTaggedParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 func (p *WebhookInitiator) PetMoved(ctx context.Context, targetURL string, params *PetMovedParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -292,6 +301,18 @@ func (p *WebhookInitiator) PetStatusChangedWithBody(ctx context.Context, targetU
 
 func (p *WebhookInitiator) PetStatusChanged(ctx context.Context, targetURL string, body PetStatusChangedJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPetStatusChangedWebhookRequest(targetURL, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := p.applyWebhookEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return p.Client.Do(req)
+}
+
+func (p *WebhookInitiator) PetTagged(ctx context.Context, targetURL string, params *PetTaggedParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPetTaggedWebhookRequest(targetURL, params)
 	if err != nil {
 		return nil, err
 	}
@@ -381,6 +402,49 @@ func NewPetStatusChangedWebhookRequestWithBody(targetURL string, contentType str
 
 	req.Header.Add("Content-Type", contentType)
 
+	return req, nil
+}
+
+// NewPetTaggedWebhookRequest builds a POST request for the petTagged webhook
+func NewPetTaggedWebhookRequest(targetURL string, params *PetTaggedParams) (*http.Request, error) {
+	var err error
+	_ = err
+
+	reqURL, err := url.Parse(targetURL)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, reqURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XTags != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Tags", params.XTags, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "array", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Tags", headerParam0)
+		}
+
+		if params.XPriority != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "X-Priority", *params.XPriority, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Priority", headerParam1)
+		}
+
+	}
 	return req, nil
 }
 
@@ -523,6 +587,9 @@ type WebhookReceiverInterface interface {
 	// Notifies subscribers that a pet's status changed.
 	// HandlePetStatusChangedWebhook handles the POST webhook for petStatusChanged.
 	HandlePetStatusChangedWebhook(w http.ResponseWriter, r *http.Request)
+	// Notifies subscribers that a pet was tagged.
+	// HandlePetTaggedWebhook handles the POST webhook for petTagged.
+	HandlePetTaggedWebhook(w http.ResponseWriter, r *http.Request, params PetTaggedParams)
 }
 
 // WebhookReceiverMiddlewareFunc wraps an http.Handler with cross-
@@ -617,6 +684,70 @@ func PetStatusChangedWebhookHandler(si WebhookReceiverInterface, errHandler func
 	}
 	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		si.HandlePetStatusChangedWebhook(w, r)
+	})
+	for _, mw := range middlewares {
+		h = mw(h)
+	}
+	return h
+}
+
+// PetTaggedWebhookHandler returns the http.Handler for the petTagged webhook.
+// Mount this at the URL path advertised to webhook senders. errHandler
+// may be nil; if so, parameter-binding errors return 400 with the error
+// message. Middlewares are applied in the order provided -- the last
+// argument becomes the outermost wrapper.
+func PetTaggedWebhookHandler(si WebhookReceiverInterface, errHandler func(w http.ResponseWriter, r *http.Request, err error), middlewares ...WebhookReceiverMiddlewareFunc) http.Handler {
+	if errHandler == nil {
+		errHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		}
+	}
+	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var err error
+		_ = err
+
+		// Parameter object where we will unmarshal all parameters from the request.
+		var params PetTaggedParams
+
+		// ------------- Required header parameter "X-Tags" -------------
+		if valueList, found := r.Header[http.CanonicalHeaderKey("X-Tags")]; found {
+			var XTags []string
+			// An array may arrive on several header lines. They carry one list, the
+			// same as a single line with commas between its members.
+			valueList = []string{strings.Join(valueList, ",")}
+
+			err = runtime.BindStyledParameterWithOptions("simple", "X-Tags", valueList[0], &XTags, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "array", Format: ""})
+			if err != nil {
+				errHandler(w, r, &InvalidParamFormatError{ParamName: "X-Tags", Err: err})
+				return
+			}
+
+			params.XTags = XTags
+		} else {
+			err := fmt.Errorf("header parameter X-Tags is required, but not found")
+			errHandler(w, r, &RequiredHeaderError{ParamName: "X-Tags", Err: err})
+			return
+		}
+
+		// ------------- Optional header parameter "X-Priority" -------------
+		if valueList, found := r.Header[http.CanonicalHeaderKey("X-Priority")]; found {
+			var XPriority int
+			n := len(valueList)
+			if n != 1 {
+				errHandler(w, r, &TooManyValuesForParamError{ParamName: "X-Priority", Count: n})
+				return
+			}
+
+			err = runtime.BindStyledParameterWithOptions("simple", "X-Priority", valueList[0], &XPriority, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""})
+			if err != nil {
+				errHandler(w, r, &InvalidParamFormatError{ParamName: "X-Priority", Err: err})
+				return
+			}
+
+			params.XPriority = &XPriority
+		}
+
+		si.HandlePetTaggedWebhook(w, r, params)
 	})
 	for _, mw := range middlewares {
 		h = mw(h)

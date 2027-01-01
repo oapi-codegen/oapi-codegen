@@ -95,6 +95,25 @@ paths:
             "retry-after":
               schema:
                 type: integer
+  /links:
+    get:
+      # From issue-994: an array header that arrives on several header lines binds every line.
+      operationId: listLinks
+      responses:
+        200:
+          description: "links"
+          headers:
+            "x-link":
+              schema:
+                type: array
+                items:
+                  type: string
+            "x-scores":
+              schema:
+                $ref: "#/components/schemas/scores"
+            "x-total":
+              schema:
+                type: integer
 components:
   responses:
     NotFound:
@@ -114,3 +133,7 @@ components:
       properties:
         foo:
           type: string
+    scores:
+      type: array
+      items:
+        type: integer

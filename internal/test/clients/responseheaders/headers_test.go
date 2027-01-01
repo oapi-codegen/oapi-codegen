@@ -207,3 +207,33 @@ func TestStartJobBareRangeStillBindsDefaultHeadersOn500(t *testing.T) {
 	require.NotNil(t, rsp.HeadersDefault.RetryAfter)
 	assert.Equal(t, 3, *rsp.HeadersDefault.RetryAfter)
 }
+
+// From issue-994: an array header may arrive on several header lines, which
+// carry one list. Only the first line used to be bound.
+func TestArrayResponseHeaderBindsEveryLine(t *testing.T) {
+	rsp := makeResponse(200, map[string]string{"x-total": "3"}, `{}`)
+	rsp.Header.Add("x-link", "a")
+	rsp.Header.Add("x-link", "b,c")
+	rsp.Header.Add("x-scores", "1")
+	rsp.Header.Add("x-scores", "2")
+
+	parsed, err := ParseListLinksResponse(rsp)
+	require.NoError(t, err)
+
+	require.NotNil(t, parsed.Headers200)
+	require.NotNil(t, parsed.Headers200.XLink)
+	assert.Equal(t, []string{"a", "b", "c"}, *parsed.Headers200.XLink)
+	require.NotNil(t, parsed.Headers200.XScores)
+	assert.Equal(t, []int{1, 2}, *parsed.Headers200.XScores)
+	require.NotNil(t, parsed.Headers200.XTotal)
+	assert.Equal(t, 3, *parsed.Headers200.XTotal)
+}
+
+func TestArrayResponseHeaderOnOneLine(t *testing.T) {
+	parsed, err := ParseListLinksResponse(makeResponse(200, map[string]string{"x-link": "a,b,c"}, `{}`))
+	require.NoError(t, err)
+
+	require.NotNil(t, parsed.Headers200)
+	require.NotNil(t, parsed.Headers200.XLink)
+	assert.Equal(t, []string{"a", "b", "c"}, *parsed.Headers200.XLink)
+}

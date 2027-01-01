@@ -1230,6 +1230,38 @@ func TestParameterDefinitionSchemaType(t *testing.T) {
 	assert.Nil(t, paramWithTypes(&openapi3.Types{"string"}).SchemaTypes())
 }
 
+// Issue #994: only a header parameter with an array schema may arrive on
+// several header lines, which the generated server joins before it binds them.
+func TestParameterDefinitionIsRepeatableHeader(t *testing.T) {
+	resetGlobalState(t)
+	globalState.is31 = true
+
+	schemaOf := func(types ...string) *openapi3.SchemaRef {
+		t := openapi3.Types(types)
+		return &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &t}}
+	}
+	param := func(in string, spec openapi3.Parameter) *ParameterDefinition {
+		return &ParameterDefinition{In: in, Spec: &spec}
+	}
+
+	assert.True(t, param("header", openapi3.Parameter{Schema: schemaOf("array")}).IsRepeatableHeader())
+	assert.True(t, param("header", openapi3.Parameter{Schema: schemaOf("array", "null")}).IsRepeatableHeader(),
+		"null is the nullability marker, not the parameter's type")
+	assert.True(t, param("header", openapi3.Parameter{
+		Schema: &openapi3.SchemaRef{Ref: "#/components/schemas/Tags", Value: schemaOf("array").Value},
+	}).IsRepeatableHeader(), "a referenced array is an array")
+
+	assert.False(t, param("header", openapi3.Parameter{Schema: schemaOf("string")}).IsRepeatableHeader())
+	assert.False(t, param("header", openapi3.Parameter{Schema: schemaOf("object")}).IsRepeatableHeader())
+	assert.False(t, param("header", openapi3.Parameter{Schema: schemaOf("array", "string")}).IsRepeatableHeader(),
+		"a union that may be a string is not always a list")
+	assert.False(t, param("header", openapi3.Parameter{
+		Content: openapi3.Content{"application/json": &openapi3.MediaType{Schema: schemaOf("array")}},
+	}).IsRepeatableHeader(), "a JSON array is one value, not a list of header members")
+	assert.False(t, param("query", openapi3.Parameter{Schema: schemaOf("array")}).IsRepeatableHeader())
+	assert.False(t, param("cookie", openapi3.Parameter{Schema: schemaOf("array")}).IsRepeatableHeader())
+}
+
 // fieldNames returns the Go field name of each of schema's properties, by JSON
 // name.
 func fieldNames(schema Schema) map[string]string {

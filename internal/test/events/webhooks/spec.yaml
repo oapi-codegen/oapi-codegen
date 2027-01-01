@@ -50,6 +50,26 @@ webhooks:
       responses:
         '204':
           description: Acknowledged
+  # From issue-994: an array header may arrive on several header lines
+  petTagged:
+    post:
+      operationId: PetTagged
+      summary: Notifies subscribers that a pet was tagged.
+      parameters:
+        - name: X-Tags
+          in: header
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+        - name: X-Priority
+          in: header
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Acknowledged
 
 components:
   schemas:
