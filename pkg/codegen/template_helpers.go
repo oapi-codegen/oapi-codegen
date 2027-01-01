@@ -34,6 +34,12 @@ const (
 	prefixLeastSpecific = "9"
 
 	defaultClientTypeName = "Client"
+
+	// unexpectedResponseErrorName is the name of the error which
+	// client-with-responses.tmpl declares, and which a Parse...Response
+	// function returns for a response the spec does not declare, with
+	// output-options.client-response-error-on-unexpected-response.
+	unexpectedResponseErrorName = "ErrOapiCodegenClientUnexpectedResponse"
 )
 
 var (
@@ -132,7 +138,12 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 		panic(err)
 	}
 
-	if len(typeDefinitions) == 0 {
+	// With client-response-error-on-unexpected-response, a response which none
+	// of the cases matches is an error, so the switch is needed even when
+	// there is nothing to unmarshal.
+	errOnUnexpected := globalState.options.OutputOptions.ClientResponseErrorOnUnexpectedResponse
+
+	if len(typeDefinitions) == 0 && !errOnUnexpected {
 		// No types.
 		return ""
 	}
@@ -291,6 +302,51 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 		}
 	}
 
+	// With client-response-error-on-unexpected-response, every response which
+	// the spec declares needs a case, or it would be reported as unexpected.
+	// The cases above leave out the responses there is nothing to unmarshal
+	// for: a default response without content, and one in a media type which
+	// has no typed field, because it has no schema or is not JSON, YAML or
+	// XML. Each of them gets a case for its status code alone, whatever the
+	// Content-Type. These go in the group which is written last, so that they
+	// shadow none of the cases above.
+	if errOnUnexpected && responses != nil {
+		decodedContentTypes := make(map[string]map[string]struct{})
+		for _, typeDefinition := range typeDefinitions {
+			if decodedContentTypes[typeDefinition.ResponseName] == nil {
+				decodedContentTypes[typeDefinition.ResponseName] = make(map[string]struct{})
+			}
+			decodedContentTypes[typeDefinition.ResponseName][typeDefinition.ContentTypeName] = struct{}{}
+		}
+		for _, responseName := range SortedMapKeys(responses.Map()) {
+			responseRef := responses.Value(responseName)
+			if responseRef == nil || responseRef.Value == nil {
+				continue
+			}
+			caseAction := ""
+			if len(responseRef.Value.Content) == 0 {
+				if responseName != "default" {
+					// This one has its case already.
+					continue
+				}
+				caseAction = "break // No content-type"
+			}
+			for _, contentTypeName := range SortedMapKeys(responseRef.Value.Content) {
+				if _, decoded := decodedContentTypes[responseName][contentTypeName]; !decoded {
+					caseAction = fmt.Sprintf("break // Content-type (%s) not unmarshaled", goCommentText(contentTypeName))
+					break
+				}
+			}
+			if caseAction == "" {
+				continue
+			}
+			caseClauseKey := "case " + getConditionOfResponseName("rsp.StatusCode", responseName) + ":"
+			if _, found := unhandledCaseClauses[prefixLeastSpecific+caseClauseKey]; !found {
+				unhandledCaseClauses[prefixLeastSpecific+caseClauseKey] = fmt.Sprintf("%s\n%s\n", caseClauseKey, caseAction)
+			}
+		}
+	}
+
 	if len(handledCaseClauses)+len(unhandledCaseClauses) == 0 {
 		// switch would be empty.
 		return ""
@@ -307,6 +363,9 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 	for _, caseClauseKey := range SortedMapKeys(unhandledCaseClauses) {
 
 		fmt.Fprintf(buffer, "%s\n", unhandledCaseClauses[caseClauseKey])
+	}
+	if errOnUnexpected {
+		fmt.Fprintf(buffer, "default:\nreturn response, %s\n", unexpectedResponseErrorName)
 	}
 	fmt.Fprintf(buffer, "}\n")
 
