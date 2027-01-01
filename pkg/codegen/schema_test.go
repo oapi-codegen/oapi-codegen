@@ -2070,6 +2070,58 @@ components:
 	}))
 }
 
+// TestOpenEnumViaUnionOtherListsStayUnions: detection is strict. A list that is
+// anything but two inline members of one type and format, one of them with an
+// enum, is the union it has always been.
+func TestOpenEnumViaUnionOtherListsStayUnions(t *testing.T) {
+	const spec = `openapi: 3.0.0
+info: {title: repro, version: "1.0.0"}
+paths: {}
+components:
+  schemas:
+    Plain:
+      type: string
+    ThreeMembers:
+      anyOf:
+        - type: string
+        - type: string
+          enum: [a]
+        - type: string
+          enum: [b]
+    RefMember:
+      anyOf:
+        - $ref: '#/components/schemas/Plain'
+        - type: string
+          enum: [c]
+    DifferentFormats:
+      oneOf:
+        - type: string
+          format: date
+        - type: string
+          enum: [d]
+    DifferentTypes:
+      oneOf:
+        - type: integer
+        - type: string
+          enum: [e]
+    TwoEnums:
+      anyOf:
+        - type: string
+          enum: [f]
+        - type: string
+          enum: [g]
+`
+	code := generateSpec(t, spec)
+	for _, name := range []string{"ThreeMembers", "RefMember", "DifferentFormats", "DifferentTypes", "TwoEnums"} {
+		assert.Contains(t, code, "type "+name+" struct {\n\tunion json.RawMessage\n}")
+	}
+
+	// The option makes no difference to a list that was never the idiom.
+	assert.Equal(t, code, generateSpec(t, spec, func(c *Configuration) {
+		c.OutputOptions.SkipOpenEnumViaUnion = true
+	}))
+}
+
 // TestUnionOfScalarUnionsBindsText: a union whose branch is itself a union of
 // scalars, here through a $ref, can still be bound from parameter text. A
 // union that contains itself cannot, and working that out must terminate.
