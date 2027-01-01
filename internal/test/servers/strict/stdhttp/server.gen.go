@@ -1842,7 +1842,7 @@ func (sh *strictHandler) MultipartRelatedExample(w http.ResponseWriter, r *http.
 func (sh *strictHandler) MultipleRequestAndResponseTypes(w http.ResponseWriter, r *http.Request) {
 	var request MultipleRequestAndResponseTypesRequestObject
 
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err == nil && mt == "application/json" {
 
 		var body MultipleRequestAndResponseTypesJSONRequestBody
 		if err := runtime.BindJSONBody(r, &body); err != nil {
@@ -1854,7 +1854,7 @@ func (sh *strictHandler) MultipleRequestAndResponseTypes(w http.ResponseWriter, 
 			request.JSONBody = &body
 		}
 	}
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded") {
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err == nil && mt == "application/x-www-form-urlencoded" {
 		if err := r.ParseForm(); err != nil {
 			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode formdata: %w", err))
 			return
@@ -1866,10 +1866,10 @@ func (sh *strictHandler) MultipleRequestAndResponseTypes(w http.ResponseWriter, 
 		}
 		request.FormdataBody = &body
 	}
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "image/png") {
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err == nil && mt == "image/png" {
 		request.Body = r.Body
 	}
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err == nil && mt == "multipart/form-data" {
 		if reader, err := r.MultipartReader(); err != nil {
 			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
 			return
@@ -1877,7 +1877,7 @@ func (sh *strictHandler) MultipleRequestAndResponseTypes(w http.ResponseWriter, 
 			request.MultipartBody = reader
 		}
 	}
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "text/plain") {
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err == nil && mt == "text/plain" {
 		data, err := io.ReadAll(r.Body)
 		if err != nil {
 			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't read body: %w", err))
@@ -2361,33 +2361,33 @@ func (sh *strictHandler) UnionExample(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"AA==",
+	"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",
+	"vwMAAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -113,7 +113,7 @@ func (sh *strictHandler) visitError(ctx *gin.Context, err error) {
 
         {{$multipleBodies := gt (len .Bodies) 1 -}}
         {{range .Bodies -}}
-            {{if $multipleBodies}}if strings.HasPrefix(ctx.GetHeader("Content-Type"), {{.ContentType | toGoString}}) { {{end}}
+            {{if $multipleBodies}}if mt, _, err := mime.ParseMediaType(ctx.GetHeader("Content-Type")); err == nil && mt == {{.ContentType | toGoString}} { {{end}}
                 {{if .IsJSON }}
                     var body {{$opid}}{{.NameTag}}RequestBody
                     var err error

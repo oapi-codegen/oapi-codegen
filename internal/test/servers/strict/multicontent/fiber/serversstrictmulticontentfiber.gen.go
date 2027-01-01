@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"path"
@@ -871,10 +872,10 @@ func (sh *strictHandler) Upload(ctx *fiber.Ctx) error {
 	var request UploadRequestObject
 
 	request.ContentType = string(ctx.Request().Header.ContentType())
-	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "image/jpeg") {
+	if mt, _, err := mime.ParseMediaType(string(ctx.Request().Header.ContentType())); err == nil && mt == "image/jpeg" {
 		request.Body = bytes.NewReader(ctx.Request().Body())
 	}
-	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "image/png") {
+	if mt, _, err := mime.ParseMediaType(string(ctx.Request().Header.ContentType())); err == nil && mt == "image/png" {
 		request.Body = bytes.NewReader(ctx.Request().Body())
 	}
 
@@ -904,12 +905,12 @@ func (sh *strictHandler) Upload(ctx *fiber.Ctx) error {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"rJI9b9swEIb/CnHt1AqW+zGx6FCjaJEMyeBk80KTJ4mGxLuQp8Ew9N8D0TKc2EmAGJlIQHofvc/pdmCp",
-	"YwoYJIHeQbINdiZf7zDJeMqWETTQeoNWYBiGAnyoCHTo27YAYgyGPWj4MZvPvkEBbKTJhNKR7TsMGVNj",
-	"PogxGvEUrhxo+I/y9/BOARETU0iYww4r07c5YynIRDHMrbcZUH75ukkUjq3H2+eIFWj4VB61ysmpzEK5",
-	"v8Nko+eRAhr+qENP5YMy6np5e6M6dN6o0V1JY0RJg6oxwbUYlW2IxpZDhpWC6XXD/NETte/z+RtaF0kV",
-	"Z4hfiiNVvsXfK1iYuIIPZv4juoA5TDPruSXjxhBTemFs9/vn4+AeekyyILc9mZnvTI3lhrF+3qKi2BkB",
-	"DWsfTNxCcdjgJNGHOovtsxzeHR2Gs3/5c7+tTzdqKRTRTbqPAwA=",
+	"rJJNT+MwEIb/ijW7p92oKR8nIw5UCAQHOBRuvbj2JHGVeIw9OVRV/juym6pQKiQqTraUvE/meTMb0NR5",
+	"cug4gtxA1A12Kl9fMHI6ee0RJNByhZphGIYCrKsIpOvbtgDy6JS3IOFiMp2cQQFecZMJpSHdd+gypsZ8",
+	"kMeg2JJ7MCDhHvl2904BAaMnFzGHDVaqb3NGk+ORorxvrc6A8t//VSS3nzrd/gasQMKfcq9Vjk5lFsrz",
+	"G4w6WJ8oIOFG7OYU1gklHufPT6JDY5VI7oIbxYIbFI1ypsUgdEOUphwyrOSxqKOG+aMHaufT6TdaJ0kV",
+	"XxBXwgeqbIvXC5ipsIBfZt4RncAcxs5635IyKeQpHqntdfs8FffWY+QZmfVBZ7ZTNZYrj/XnKSoKnWKQ",
+	"sLROhTUUuw2OHKyrs9g2692Poyl88C8vt9v6caPmTAHNqPseAAD//w==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"path"
@@ -703,10 +704,10 @@ func (sh *strictHandler) Upload(ctx echo.Context) error {
 	var request UploadRequestObject
 
 	request.ContentType = ctx.Request().Header.Get("Content-Type")
-	if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), "image/jpeg") {
+	if mt, _, err := mime.ParseMediaType(ctx.Request().Header.Get("Content-Type")); err == nil && mt == "image/jpeg" {
 		request.Body = ctx.Request().Body
 	}
-	if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), "image/png") {
+	if mt, _, err := mime.ParseMediaType(ctx.Request().Header.Get("Content-Type")); err == nil && mt == "image/png" {
 		request.Body = ctx.Request().Body
 	}
 
@@ -734,11 +735,11 @@ func (sh *strictHandler) Upload(ctx echo.Context) error {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"rJG/TjMxEMRf5dN8lKc4/KmMaFIgUQNdGse3d3F0t7vYThFF9+7IzqGIQAPCzaxkzU8zu0d4GVWYOCfY",
-	"I5Lf0ujq+EIpF80HJVjIZkc+Y5qmBoE7geX9MDQQJXYaYHG7WC6u0UBd3laCyTOipyqiFF0Owk8t7Inf",
-	"IFJS4UTVcbNcFvHCmbh6nOoQfHWZXRI+hyzTVaQOFv/NuYWZK5jKL2kvEff/NEoXBnpYY+XiGn/MfBT5",
-	"BbO+Bmavg7i2mFTSN2t7Pf2Xxb3tKeWVtIeLnYXR9WR2Sv3nFJ3E0WVYbAK7eEDzcduUY+C+Fjt5lX9s",
-	"naYvt7wr0lLyMWjJD4vnLJHaue77AA==",
+	"rJG9TgMxEIRfBQ2Upzj8VEY0KZCogS6Nc7d3cXS3u9ibIory7shOUEREA8LNrGTNp5ndPVqZVJjYMvwe",
+	"uV3TFOr4RtmK2k4JHrLaUGs4HA4NIvcCz9txbCBKHDTC4342n92igQZbV4KzE2KgKqKUgkXhlw7+yG+Q",
+	"KKtwpuq4m8+LtMJGXD1BdYxtdblNFj6HLNNNoh4e1+7cwp0quMovaS8Rj1eapI8jPS2xCGmJf2Y+i/yB",
+	"WV8Dt9VRQldMKvmHtb0f/8viPraUbSHd7mJncQoDuY3S8D1FL2kKBo9V5JB2aL5umy1FHmqxo1f519Zi",
+	"vrjlQ5GOcpuilvzweDVJ1J3qfgYAAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
