@@ -383,6 +383,9 @@ func (v *specValidator) walkPathItem(item *openapi3.PathItem, where string) {
 	for _, p := range item.Parameters {
 		v.walkParameterRef(p, where)
 	}
+	for _, method := range SortedMapKeys(item.AdditionalOperations) {
+		v.add(checkAdditionalOperation(method, where))
+	}
 	for method, op := range item.Operations() {
 		v.walkOperation(op, fmt.Sprintf("%s %s", method, where))
 	}

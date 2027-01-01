@@ -179,6 +179,13 @@ func TestCodeChecks(t *testing.T) {
 	assert.Error(t, checkGoIdentifier("Name; func init() {}", "x"))
 	assert.Error(t, checkGoIdentifier("func", "x"))
 
+	for _, method := range []string{"GET", "QUERY", "PURGE", "M-SEARCH", "get", "!#$%&'*+-.^_`|~09azAZ"} {
+		assert.NoError(t, checkHTTPMethod(method, "x"), method)
+	}
+	for _, method := range []string{"", "PURGE ITEM", "PURGE\n", "\nPURGE", "PURGE\r", "PURGE/", "PURGE\\", `PURGE"`, "PURGE;", "PURGE(", "PÜRGE", "PURGE\x00", "PURGE\u2028"} {
+		assert.Error(t, checkHTTPMethod(method, "x"), "%q", method)
+	}
+
 	for _, goType := range []string{
 		"string",
 		"*pkg.Type",

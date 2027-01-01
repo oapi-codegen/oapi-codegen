@@ -31,6 +31,9 @@ func TestValidateSpecRejects(t *testing.T) {
 		"x_go_type_semicolon.yaml":    "x-go-type",
 		"ref_sibling_x_go_type.yaml":  "x-go-type",
 		"security_scope_quote.yaml":   "scope",
+
+		"additional_operations_not_a_method.yaml": "additionalOperations key",
+		"additional_operations_fixed_method.yaml": `a "post" field for POST`,
 	}
 
 	for file, want := range cases {
@@ -49,4 +52,10 @@ func TestValidateSpecAcceptsLegitimateSpec(t *testing.T) {
 	spec, err := util.LoadSwagger(filepath.Join("testdata", "valid.yaml"))
 	require.NoError(t, err)
 	require.NoError(t, codegen.ValidateSpec(spec), "a legitimate spec must not be rejected")
+}
+
+func TestValidateSpecAcceptsAdditionalOperations(t *testing.T) {
+	spec, err := util.LoadSwagger(filepath.Join("testdata", "additional_operations_valid.yaml"))
+	require.NoError(t, err)
+	require.NoError(t, codegen.ValidateSpec(spec), "methods the path item has no field for must not be rejected")
 }
