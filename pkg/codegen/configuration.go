@@ -3,8 +3,13 @@ package codegen
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"reflect"
 	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/oapi-codegen/oapi-codegen/v2/pkg/util"
 )
 
 // defaultStreamingContentTypes are the regex patterns matched against
@@ -33,6 +38,13 @@ type Configuration struct {
 	OutputOptions OutputOptions `yaml:"output-options,omitempty"`
 	// ImportMapping specifies the golang package path for each external reference
 	ImportMapping map[string]string `yaml:"import-mapping,omitempty"`
+	// AllowRemoteRefsFrom lists the remote documents that external $refs in
+	// the input specification may be fetched from while it is loaded. Each
+	// entry is the URL of a referenced document exactly as it appears in the
+	// $ref, without the fragment, or "*" to allow every URL. When empty, which
+	// is the default, remote references are refused and only references to
+	// local files are followed.
+	AllowRemoteRefsFrom []string `yaml:"allow-remote-refs-from,omitempty"`
 	// AdditionalImports defines any additional Go imports to add to the generated code
 	AdditionalImports []AdditionalImport `yaml:"additional-imports,omitempty"`
 	// NoVCSVersionOverride allows overriding the version of the application for cases where no Version Control System (VCS) is available when building, for instance when using a Nix derivation.
@@ -46,6 +58,17 @@ func (o Configuration) Validate() error {
 		return errors.New("package name must be specified")
 	}
 
+	for _, entry := range o.AllowRemoteRefsFrom {
+		entry = strings.TrimSpace(entry)
+		if entry == "*" {
+			continue
+		}
+		u, err := url.Parse(entry)
+		if err != nil || u.Scheme == "" || u.Host == "" || u.Fragment != "" || u.RawFragment != "" {
+			return fmt.Errorf("allow-remote-refs-from entries are the URL of a referenced document without its fragment, or \"*\": got %q", entry)
+		}
+	}
+
 	// Only one server type should be specified at a time.
 	nServers := 0
 	if o.Generate.IrisServer {
@@ -55,6 +78,9 @@ func (o Configuration) Validate() error {
 		nServers++
 	}
 	if o.Generate.FiberServer {
+		nServers++
+	}
+	if o.Generate.FiberV3Server {
 		nServers++
 	}
 	if o.Generate.EchoServer {
@@ -95,6 +121,23 @@ func (o Configuration) Validate() error {
 		}
 	}
 
+	// compatibility.old-enum-conflicts names enum constants along a code path
+	// of its own, which joins the pieces of a name with underscores and
+	// relies on the normalizer to remove them again.
+	if o.Compatibility.OldEnumConflicts && o.OutputOptions.Naming.EnumValues.KeepUnderscores {
+		errs = append(errs, errors.New("`output-options.naming.enum-values.keep-underscores` cannot be combined with `compatibility.old-enum-conflicts`"))
+	}
+
+	// import-mapping keys are the paths of $ref'd documents (a relative
+	// file path or URL). A JSON pointer key can never match anything —
+	// references within the same document always resolve to the package
+	// being generated — so it is a configuration mistake, not a mapping.
+	for _, specPath := range SortedMapKeys(o.ImportMapping) {
+		if strings.HasPrefix(specPath, "#") {
+			errs = append(errs, fmt.Errorf("`import-mapping` key %q is a JSON pointer, but keys must be the path or URL of a $ref'd document; references within the same document cannot be remapped to another package — see https://github.com/oapi-codegen/oapi-codegen/tree/main/examples/import-mapping", specPath))
+		}
+	}
+
 	err := errors.Join(errs...)
 	if err != nil {
 		return fmt.Errorf("failed to validate configuration: %w", err)
@@ -128,6 +171,10 @@ func (o Configuration) Warnings() map[string]string {
 		warnings["generate-types-for-anonymous-schemas"] = "the flag is set with `generate.models: false` and a client/server generator. The hoisted named types this config emits references to will not be declared by this config. If a sibling config emits `generate.models: true` into the same Go package with the same flag setting, you can ignore this warning. Otherwise, set `generate.models: true` in this config or remove the flag to fall back to anonymous structs."
 	}
 
+	if o.Compatibility.OldMergeSchemas {
+		warnings["old-merge-schemas"] = fmt.Sprintf("is deprecated; set `compatibility.schema-merging-behavior: %s` instead, which it is an alias for.", SchemaMergingV1)
+	}
+
 	return warnings
 }
 
@@ -151,6 +198,8 @@ type GenerateOptions struct {
 	ChiServer bool `yaml:"chi-server,omitempty"`
 	// FiberServer specifies whether to generate fiber server boilerplate
 	FiberServer bool `yaml:"fiber-server,omitempty"`
+	// FiberV3Server specifies whether to generate fiber v3 server boilerplate
+	FiberV3Server bool `yaml:"fiber-v3-server,omitempty"`
 	// EchoServer specifies whether to generate echo server boilerplate
 	EchoServer bool `yaml:"echo-server,omitempty"`
 	// Echo5Server specifies whether to generate echo v5 server boilerplate
@@ -187,10 +236,13 @@ func (g GenerateOptions) RouterImports() []AdditionalImport {
 		imports = append(imports, AdditionalImport{Package: "github.com/go-chi/chi/v5"})
 	case g.GinServer:
 		imports = append(imports, AdditionalImport{Package: "github.com/gin-gonic/gin"})
+		imports = append(imports, AdditionalImport{Package: "github.com/gin-gonic/gin/binding"})
 	case g.GorillaServer:
 		imports = append(imports, AdditionalImport{Package: "github.com/gorilla/mux"})
 	case g.FiberServer:
 		imports = append(imports, AdditionalImport{Package: "github.com/gofiber/fiber/v2"})
+	case g.FiberV3Server:
+		imports = append(imports, AdditionalImport{Package: "github.com/gofiber/fiber/v3"})
 	case g.IrisServer:
 		imports = append(imports, AdditionalImport{Package: "github.com/kataras/iris/v12"})
 		imports = append(imports, AdditionalImport{Package: "github.com/kataras/iris/v12/core/router"})
@@ -206,7 +258,7 @@ func (g GenerateOptions) RouterImports() []AdditionalImport {
 // references would be emitted without a corresponding declaration.
 func (g GenerateOptions) AnyOperationGenerator() bool {
 	return g.Client || g.IrisServer || g.EchoServer || g.Echo5Server ||
-		g.ChiServer || g.FiberServer || g.GinServer || g.GorillaServer ||
+		g.ChiServer || g.FiberServer || g.FiberV3Server || g.GinServer || g.GorillaServer ||
 		g.StdHTTPServer || g.Strict
 }
 
@@ -215,32 +267,7 @@ func (oo GenerateOptions) Validate() map[string]string {
 }
 
 func (oo GenerateOptions) Warnings() map[string]string {
-	warnings := make(map[string]string)
-
-	if oo.StdHTTPServer {
-		if warning := oo.warningForStdHTTP(); warning != "" {
-			warnings["std-http-server"] = warning
-		}
-	}
-
-	return warnings
-}
-
-func (oo GenerateOptions) warningForStdHTTP() string {
-	pathToGoMod, mod, err := findAndParseGoModuleForDepth(".", maximumDepthToSearchForGoMod)
-	if err != nil {
-		return fmt.Sprintf("Encountered an error while trying to find a `go.mod` or a `tools.mod` in this directory, or %d levels above it: %v", maximumDepthToSearchForGoMod, err)
-	}
-
-	if mod == nil {
-		return fmt.Sprintf("Failed to find a `go.mod` or a `tools.mod` in this directory, or %d levels above it, so unable to validate that you're using Go 1.22+. If you start seeing API interactions resulting in a `404 page not found`, the Go directive (implying source compatibility for this module) needs to be bumped. See also: https://www.jvt.me/posts/2024/03/04/go-net-http-why-404/", maximumDepthToSearchForGoMod)
-	}
-
-	if !hasMinimalMinorGoDirective(minimumGoVersionForGenerateStdHTTPServer, mod) {
-		return fmt.Sprintf("Found a `go.mod` or a `tools.mod` at path %v, but it only had a version of %v, whereas the minimum required is 1.%d. It's very likely API interactions will result in a `404 page not found`. The Go directive (implying source compatibility for this module) needs to be bumped. See also: https://www.jvt.me/posts/2024/03/04/go-net-http-why-404/", pathToGoMod, mod.Go.Version, minimumGoVersionForGenerateStdHTTPServer)
-	}
-
-	return ""
+	return make(map[string]string)
 }
 
 // CompatibilityOptions specifies backward compatibility settings for the
@@ -252,7 +279,32 @@ type CompatibilityOptions struct {
 	// level. So, new behavior merges OpenAPI specs but generates different code
 	// than we have in the past. Set OldMergeSchemas to true for the old behavior.
 	// Please see https://github.com/oapi-codegen/oapi-codegen/issues/531
+	//
+	// Deprecated: set SchemaMergingBehavior to "v1" instead, which this is an
+	// alias for.
 	OldMergeSchemas bool `yaml:"old-merge-schemas,omitempty"`
+	// SchemaMergingBehavior selects how schemas composed with allOf are merged
+	// into Go types, and how anyOf and oneOf are turned into Go unions. Each
+	// value is a version of that behavior:
+	//
+	//   - "v1": allOf members that are $refs are embedded in the Go struct, and
+	//     the fields of inline members are inlined. This was the only behavior
+	//     before v1.11.0; OldMergeSchemas: true is an alias for it. For anyOf and
+	//     oneOf it does what v2 does.
+	//   - "v2": allOf members are merged keyword by keyword into one Go type,
+	//     and anyOf and oneOf become a union type with As*, From* and Merge*
+	//     methods. The default since v1.11.0.
+	//   - "v3": allOf members are merged by what allOf means, a value that
+	//     matches every member, and members no value can match are an error.
+	//     Unions model more of the spec: an allOf of several unions keeps each,
+	//     a oneOf or anyOf that only adds constraints makes no union, and the
+	//     As* of a variant with additionalProperties: false rejects keys no
+	//     part of the object declares. Added in v2.9.0 as an option; it becomes
+	//     the default after at least one release as an option.
+	//
+	// Leaving it unset means "v2". The versions are compared in
+	// https://github.com/oapi-codegen/oapi-codegen/blob/main/docs/schema-merging.md
+	SchemaMergingBehavior string `yaml:"schema-merging-behavior,omitempty"`
 	// In the past, when a schema combined `allOf` with sibling fields at the
 	// same level (`properties`, `required`, `additionalProperties`,
 	// `description`), those siblings were silently discarded and the schema
@@ -288,6 +340,14 @@ type CompatibilityOptions struct {
 	// When set to true, always prefix enum values with their type name instead of only
 	// when typenames would be conflicting.
 	AlwaysPrefixEnumValues bool `yaml:"always-prefix-enum-values,omitempty"`
+	// DisableEnumValueConflictResolution turns off cross-enum value conflict
+	// resolution. By default, when two enums declare the same value, the
+	// generated constants are prefixed with their type name so they don't
+	// collide. Set this to true to disable that resolution and restore the
+	// prior behavior, in which conflict detection compared already-prefixed
+	// constant names and could miss overlaps depending on declaration order.
+	// Please see https://github.com/oapi-codegen/oapi-codegen/issues/2391
+	DisableEnumValueConflictResolution bool `yaml:"disable-enum-value-conflict-resolution,omitempty"`
 	// Our generated code for Chi has historically inverted the order in which Chi middleware is
 	// applied such that the last invoked middleware ends up executing first in the Chi chain
 	// This resolves the behavior such that middlewares are chained in the order they are invoked.
@@ -337,9 +397,126 @@ type CompatibilityOptions struct {
 	// are treated as required.
 	// Please see https://github.com/oapi-codegen/oapi-codegen/issues/2267
 	HeadersImplicitlyRequired bool `yaml:"headers-implicitly-required,omitempty"`
+
+	// EnableAuthScopesOnContext re-enables the legacy emission of security
+	// scheme scopes by generated server code: the per-scheme context key
+	// types (e.g. `bearerAuthContextKey`), the scope constants (e.g.
+	// `BearerAuthScopes`), and the per-operation calls that store the
+	// operation's scopes into the request context.
+	//
+	// A security scheme that is a $ref into a spec covered by import-mapping
+	// does not declare its own context key type; its scopes constant is an
+	// alias of the one in the mapped package, so `context.Value` lookups use
+	// the same key across the generated packages. This requires the mapped
+	// spec's config to also set this flag, so that the referenced constant
+	// exists. Please see
+	// https://github.com/oapi-codegen/oapi-codegen/issues/2383
+	//
+	// Deprecated: this mechanism is off by default because it flattens the
+	// OpenAPI `security` requirements into a per-scheme list of scopes, and
+	// cannot represent alternative schemes (OR), combined schemes (AND), or
+	// anonymous (`{}`) alternatives. Authentication and authorization should
+	// instead be performed at runtime using the request validation
+	// middleware, which evaluates the spec's security requirements directly.
+	// Please see https://github.com/oapi-codegen/oapi-codegen/issues/1524
+	EnableAuthScopesOnContext bool `yaml:"enable-auth-scopes-on-context,omitempty"`
+
+	// SortHandlerRegistrations restores the historical behavior of registering
+	// generated route handlers in sorted (lexicographic, by path then method)
+	// order. By default handlers are registered in the order their paths are
+	// declared in the spec, so that on routers which match in registration
+	// order (e.g. Fiber, Gorilla/mux) overlapping paths can be disambiguated by
+	// ordering them in the spec. Set this to true to opt out and go back to the
+	// old sorted registration order.
+	// Please see https://github.com/oapi-codegen/oapi-codegen/issues/1887
+	SortHandlerRegistrations bool `yaml:"sort-handler-registrations,omitempty"`
+
+	// OverlaysUseYamlJsonpath reads the targets of `output-options.overlay`
+	// actions in the JSONPath dialect used by oapi-codegen before v2.9.0
+	// (yaml-jsonpath), by translating them to RFC 9535. The setting applies
+	// to the whole overlay: by default every target is read as RFC 9535
+	// JSONPath, including targets that are valid in both dialects but mean
+	// something else in each, such as `$.paths.*.*[?(!@.servers)]`; there
+	// is no per-target detection. The translation covers the differences
+	// found in practice, but is not an exact emulation; its known
+	// limitations are documented in the internal/overlay/legacyjsonpath
+	// package.
+	// Please see https://github.com/oapi-codegen/oapi-codegen/issues/2502
+	OverlaysUseYamlJsonpath bool `yaml:"overlays-use-yaml-jsonpath,omitempty"`
+
+	// A parameter whose `content` is not JSON, or lists more than one media
+	// type, is not decoded: it is passed along as the string it arrived as.
+	// When such a parameter was declared under `components/parameters` and
+	// used by `$ref`, its field in a `<Operation>Params` struct, and its
+	// argument in a client or server method, used to be typed by the
+	// component's name, declared as `type Note string`. Clients and servers
+	// generated for such a parameter did not compile, as they assign a plain
+	// string to it; only the models did. New behavior types those fields and
+	// arguments as `string`, as it does for the same parameter declared
+	// inline, and declares the component's type as an alias,
+	// `type Note = string`, as it does for a parameter whose schema is a
+	// string. Code that defines methods on the component's type, or relies
+	// on it being distinct from `string`, no longer compiles.
+	//
+	// A parameter whose `content` is a JSON media type other than
+	// `application/json`, such as `application/vnd.api+json`, was typed as
+	// a `string` as well, although clients and servers encode and decode it
+	// as JSON, so that the only value they could exchange was a JSON string.
+	// New behavior types it by its schema, as it does for
+	// `application/json`.
+	//
+	// Set OldParamTypeMapping to true for old behavior in both cases.
+	// Please see https://github.com/oapi-codegen/oapi-codegen/issues/2731
+	// and https://github.com/oapi-codegen/oapi-codegen/issues/2732
+	OldParamTypeMapping bool `yaml:"old-param-type-mapping,omitempty"`
+}
+
+// The values of CompatibilityOptions.SchemaMergingBehavior.
+const (
+	SchemaMergingV1 = "v1"
+	SchemaMergingV2 = "v2"
+	SchemaMergingV3 = "v3"
+)
+
+// schemaMergingVersion returns the schema-merging-behavior these options
+// select: the configured version, v1 for the deprecated OldMergeSchemas, and
+// v2 when neither is set. Both Validate and Generate reject the options when
+// it returns an error.
+func (co CompatibilityOptions) schemaMergingVersion() (string, error) {
+	switch co.SchemaMergingBehavior {
+	case "":
+		if co.OldMergeSchemas {
+			return SchemaMergingV1, nil
+		}
+		return SchemaMergingV2, nil
+	case SchemaMergingV1:
+		return SchemaMergingV1, nil
+	case SchemaMergingV2:
+		if co.OldMergeSchemas {
+			return "", fmt.Errorf("`old-merge-schemas: true` is an alias for `schema-merging-behavior: %s`, which conflicts with `schema-merging-behavior: %s`",
+				SchemaMergingV1, co.SchemaMergingBehavior)
+		}
+		return SchemaMergingV2, nil
+	case SchemaMergingV3:
+		if co.OldMergeSchemas {
+			return "", fmt.Errorf("`old-merge-schemas: true` is an alias for `schema-merging-behavior: %s`, which conflicts with `schema-merging-behavior: %s`",
+				SchemaMergingV1, co.SchemaMergingBehavior)
+		}
+		if co.OldAllOfSiblingMerging {
+			return "", fmt.Errorf("`old-allof-sibling-merging` applies only to `schema-merging-behavior` %s and %s",
+				SchemaMergingV1, SchemaMergingV2)
+		}
+		return SchemaMergingV3, nil
+	default:
+		return "", fmt.Errorf("unknown `schema-merging-behavior` %q; valid values are %q, %q and %q",
+			co.SchemaMergingBehavior, SchemaMergingV1, SchemaMergingV2, SchemaMergingV3)
+	}
 }
 
 func (co CompatibilityOptions) Validate() map[string]string {
+	if _, err := co.schemaMergingVersion(); err != nil {
+		return map[string]string{"schema-merging-behavior": err.Error()}
+	}
 	return nil
 }
 
@@ -349,12 +526,36 @@ type OutputOptions struct {
 	SkipFmt bool `yaml:"skip-fmt,omitempty"`
 	// Whether to skip pruning unused components on the generated code
 	SkipPrune bool `yaml:"skip-prune,omitempty"`
+	// SkipChiUnimplementedStubs disables generation of the Unimplemented server stub,
+	// which is currently only generated for Chi servers.
+	SkipChiUnimplementedStubs bool `yaml:"skip-chi-unimplemented-stubs,omitempty"`
 	// SkipEnumValidate disables the generation of the `Valid()` method on
 	// enum types. By default each generated enum type includes a `Valid()
 	// bool` method which returns true when the value matches one of the
 	// defined constants; set this to true to suppress that method when it
 	// conflicts with user-defined methods of the same name.
 	SkipEnumValidate bool `yaml:"skip-enum-validate,omitempty"`
+	// SkipEnumValues disables the generation of the `Values()` method on
+	// enum types. By default each generated enum type includes a
+	// `Values() []<EnumType>` method which returns a new slice containing
+	// all defined constants, in the order the spec lists the enum's values;
+	// set this to true to suppress that method when it conflicts with
+	// user-defined methods of the same name.
+	SkipEnumValues bool `yaml:"skip-enum-values,omitempty"`
+	// SkipEnumViaOneOf disables detection of the OpenAPI 3.1 enum-via-oneOf
+	// idiom: a schema with `type: string|integer` and `oneOf:` members that
+	// each carry `const` + `title` will normally be emitted as a Go enum with
+	// named constants. Set this to true to fall through to the standard union
+	// generator instead.
+	SkipEnumViaOneOf bool `yaml:"skip-enum-via-oneof,omitempty"`
+	// LenientUnionAccessors makes a union's As* methods ignore the properties
+	// a variant with `additionalProperties: false` doesn't declare, as they
+	// do for any other variant. By default, with schema-merging-behavior v3,
+	// such a variant's As* returns an error for a property that neither the
+	// variant nor anything else in the union's object declares, so that data
+	// of another variant isn't taken for it. The older values ignore this
+	// option: their As* always ignore such properties.
+	LenientUnionAccessors bool `yaml:"lenient-union-accessors,omitempty"`
 	// Only include operations that have one of these tags. Ignored when empty.
 	IncludeTags []string `yaml:"include-tags,omitempty"`
 	// Exclude operations that have one of these tags. Ignored when empty.
@@ -395,11 +596,26 @@ type OutputOptions struct {
 	// NameNormalizer is the method used to normalize Go names and types, for instance converting the text `MyApi` to `MyAPI`. Corresponds with the constants defined for `codegen.NameNormalizerFunction`
 	NameNormalizer string `yaml:"name-normalizer,omitempty"`
 
+	// Naming holds opt-in adjustments to how the name normalizer derives the
+	// names of enum constants and struct fields, and whether it applies to
+	// names the spec states itself.
+	Naming NamingOptions `yaml:"naming,omitempty"`
+
 	// Overlay defines configuration for the OpenAPI Overlay (https://github.com/OAI/Overlay-Specification) to manipulate the OpenAPI specification before generation. This allows modifying the specification without needing to apply changes directly to it, making it easier to keep it up-to-date.
 	Overlay OutputOptionsOverlay `yaml:"overlay"`
 
-	// EnableYamlTags adds YAML tags to generated structs, in addition to default JSON ones
+	// EnableYamlTags adds YAML tags to generated structs, in addition to default JSON ones.
+	// Superseded by StructTags: when a `yaml` entry is present in `struct-tags`, this flag
+	// has no effect.
 	EnableYamlTags bool `yaml:"yaml-tags,omitempty"`
+
+	// StructTags configures which struct tags are generated on struct fields and how their
+	// values are rendered. Each entry is a tag name plus a Go text/template evaluated
+	// against the field (see StructTagInfo for the available variables). Entries are
+	// merged by name on top of the defaults, so a `json` entry replaces the default json
+	// template while new names add tags. Tags render in alphabetical order; a template
+	// that renders to the empty string suppresses that tag on that field.
+	StructTags StructTagsConfig `yaml:"struct-tags,omitempty"`
 
 	// ClientResponseBytesFunction decides whether to enable the generation of a `Bytes()` method on response objects for `ClientWithResponses`
 	ClientResponseBytesFunction bool `yaml:"client-response-bytes-function,omitempty"`
@@ -428,6 +644,17 @@ type OutputOptions struct {
 	// client response wrapper types (e.g., issue #1474). Without this, the
 	// codegen will error on duplicate type names, requiring manual resolution
 	// via x-go-name.
+	//
+	// It covers struct field names as well. Properties of one object whose
+	// JSON names derive the same Go field name ("host-fqdn" and "host_fqdn"
+	// are both "HostFqdn") are each renamed to that name and a short hash of
+	// the JSON name, as in "HostFqdn_cea8c90". Every colliding property is
+	// renamed, so that a field's name depends only on its own property and
+	// stays put as the spec changes around it. A field named with x-go-name
+	// is never renamed. Without this, such a collision is an error.
+	//
+	// The option is still named for type names, which is all it covered at
+	// first, so that existing configurations keep working.
 	ResolveTypeNameCollisions bool `yaml:"resolve-type-name-collisions,omitempty"`
 
 	// GenerateTypesForAnonymousSchemas, when true, causes oapi-codegen to
@@ -459,6 +686,54 @@ type OutputOptions struct {
 	// TypeMapping allows customizing OpenAPI type/format to Go type mappings.
 	// User-specified mappings are merged on top of the defaults.
 	TypeMapping *TypeMapping `yaml:"type-mapping,omitempty"`
+
+	// ContentTypes maps a short name to a list of regex patterns matched
+	// against request/response media types. When a media type matches a
+	// pattern, the short name is used as the tag in generated type names
+	// (e.g. mapping `V1: ['^application/vnd\.mycompany\.v1\+json$']` produces
+	// `FindPetsV1RequestBody` instead of the default name derived from the
+	// media type), and models are generated for that media type even when it
+	// isn't one of the built-in supported types. Wire-level handling
+	// (marshaling, binding) is still derived from the media type itself, so
+	// renaming e.g. `application/x-www-form-urlencoded` keeps form encoding.
+	//
+	// A key which ends in `+json` is the exception: the media types listed
+	// under it are handled as JSON, e.g.
+	// `AmzJSON+json: ['^application/x-amz-json-1\.1$']`. Such a media type
+	// is typed by its schema, and encoded and decoded as JSON by clients and
+	// servers, wherever it is used: in request bodies, in responses, and in
+	// parameters with `content`. The marker is not part of the short name,
+	// which is `AmzJSON` here. Without the marker a key only names types,
+	// `JSON` included. `application/json` and every media type with a
+	// `+json` suffix are JSON under any short name, or none.
+	//
+	// Typed fields on client response structs are only generated for media
+	// types the client knows how to deserialize (JSON-like, YAML and XML).
+	// Mapping any other media type (e.g. `CSV: ['^text/csv$']`) generates
+	// models and named request bodies, but client responses for it expose
+	// only the raw body.
+	//
+	// User entries are merged on top of the built-in defaults by key
+	// replacement (pattern lists are not merged):
+	//
+	//   JSON:      ['^application/json$']
+	//   Formdata:  ['^application/x-www-form-urlencoded$']
+	//   Multipart: ['^multipart/']
+	//   Text:      ['^text/plain$']
+	//
+	// An empty pattern list disables a key, so renaming a built-in means
+	// adding the new key and emptying the old one, e.g.
+	// `Form: ['^application/x-www-form-urlencoded$']` plus `Formdata: []` —
+	// otherwise the media type matches under both short names, which is a
+	// generation-time error. Media types that match no pattern keep the
+	// remaining built-in behavior (vendored `+json` types get a name derived
+	// from the media type; anything else is passed through untyped).
+	// NOTE that mapping two media types that appear on the same request or
+	// response to the same short name produces colliding type names; give
+	// each a short name of its own.
+	//
+	// See https://github.com/oapi-codegen/oapi-codegen/blob/main/docs/content-types.md
+	ContentTypes map[string][]string `yaml:"content-types,omitempty"`
 }
 
 func (oo OutputOptions) Validate() map[string]string {
@@ -468,9 +743,25 @@ func (oo OutputOptions) Validate() map[string]string {
 		}
 	}
 
+	if problems := oo.Naming.Validate(); problems != nil {
+		return problems
+	}
+
 	if _, err := compileStreamingContentTypes(oo.StreamingContentTypes); err != nil {
 		return map[string]string{
 			"streaming-content-types": err.Error(),
+		}
+	}
+
+	if _, err := compileContentTypeNameTags(oo.ContentTypes); err != nil {
+		return map[string]string{
+			"content-types": err.Error(),
+		}
+	}
+
+	if _, err := newStructTagGenerator(defaultStructTagsConfig(oo.EnableYamlTags).Merge(oo.StructTags)); err != nil {
+		return map[string]string{
+			"struct-tags": err.Error(),
 		}
 	}
 
@@ -495,7 +786,185 @@ func compileStreamingContentTypes(user []string) ([]*regexp.Regexp, error) {
 	return out, nil
 }
 
+// contentTypeTagPattern constrains the short names usable as keys in
+// output-options.content-types: they're spliced into Go type names, so they
+// must be valid exported-identifier fragments.
+var contentTypeTagPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*$`)
+
+// defaultContentTypes is the built-in short name to media-type-pattern
+// mapping. User entries in output-options.content-types are merged on top by
+// key replacement: a user key with the same name replaces the whole default
+// entry (patterns are not merged), and an empty pattern list disables a key.
+//
+// Vendored JSON media types (e.g. application/vnd.api+json) aren't listed
+// here because their default tag is derived from the media type itself;
+// they're handled as a fallback after this mapping. Likewise YAML/XML/HAL
+// tags only apply to client response deserialization and stay out of this
+// mapping so they don't cause request-body models to be generated by default.
+func defaultContentTypes() map[string][]string {
+	return map[string][]string{
+		"JSON":      {`^application/json$`},
+		"Formdata":  {`^application/x-www-form-urlencoded$`},
+		"Multipart": {`^multipart/`},
+		"Text":      {`^text/plain$`},
+	}
+}
+
+// jsonContentTypeMarker, at the end of a key of output-options.content-types,
+// says that the media types listed under that key are JSON (see
+// isJSONMediaType): `Thing+json` names types with the short name `Thing`,
+// and handles its media types as JSON. It reads like the +json suffix of a
+// media type, and is no part of the short name.
+//
+// A key without it only names types, whatever the short name: a media type
+// listed under `JSON` is not JSON for that.
+const jsonContentTypeMarker = "+json"
+
+// contentTypeNameTags resolves media types to the short name (tag) used in
+// generated type names, from the defaults merged with
+// output-options.content-types.
+type contentTypeNameTags struct {
+	tags     []string
+	patterns [][]*regexp.Regexp
+	// json holds, for each tag, whether the media types under it are JSON:
+	// its key had the +json marker.
+	json []bool
+}
+
+// compileContentTypeNameTags validates and compiles the defaults merged with
+// the user's output-options.content-types mapping (user keys replace default
+// keys wholesale). A key is a short name, or a short name and the +json
+// marker. Tags are stored sorted so matching (and ambiguity reporting) is
+// deterministic.
+func compileContentTypeNameTags(user map[string][]string) (*contentTypeNameTags, error) {
+	mapping := defaultContentTypes()
+	marked := map[string]bool{}
+	keyOf := map[string]string{}
+	for _, key := range SortedMapKeys(user) {
+		tag, isJSON := strings.CutSuffix(key, jsonContentTypeMarker)
+		if other, found := keyOf[tag]; found {
+			return nil, fmt.Errorf("content-types keys %q and %q are both the short name %q: keep one of them", other, key, tag)
+		}
+		keyOf[tag] = key
+		mapping[tag] = user[key]
+		marked[tag] = isJSON
+	}
+
+	m := &contentTypeNameTags{}
+	tags := make([]string, 0, len(mapping))
+	for tag := range mapping {
+		tags = append(tags, tag)
+	}
+	sort.Strings(tags)
+	for _, tag := range tags {
+		if !contentTypeTagPattern.MatchString(tag) {
+			return nil, fmt.Errorf("content-types short name %q is not usable in Go type names: it must match %s, and its key may end in %q to have its media types handled as JSON", tag, contentTypeTagPattern, jsonContentTypeMarker)
+		}
+		regexes := make([]*regexp.Regexp, 0, len(mapping[tag]))
+		for _, pattern := range mapping[tag] {
+			re, err := regexp.Compile(pattern)
+			if err != nil {
+				return nil, fmt.Errorf("invalid content-types pattern %q under %q: %w", pattern, tag, err)
+			}
+			regexes = append(regexes, re)
+		}
+		m.tags = append(m.tags, tag)
+		m.patterns = append(m.patterns, regexes)
+		m.json = append(m.json, marked[tag])
+	}
+	return m, nil
+}
+
+// defaultContentTypeNameTags is the compiled default mapping, used when
+// Generate() hasn't populated globalState (e.g. helpers exercised directly
+// in tests).
+var defaultContentTypeNameTags = func() *contentTypeNameTags {
+	m, err := compileContentTypeNameTags(nil)
+	if err != nil {
+		panic(fmt.Sprintf("compiling default content-types: %v", err))
+	}
+	return m
+}()
+
+// activeContentTypeNameTags returns the matcher for the current generation
+// run, falling back to the compiled defaults.
+func activeContentTypeNameTags() *contentTypeNameTags {
+	if globalState.contentTypeNameTags != nil {
+		return globalState.contentTypeNameTags
+	}
+	return defaultContentTypeNameTags
+}
+
+// TagFor returns the short name whose patterns match the given media type,
+// or "" when no pattern matches (callers fall back to media-type-derived
+// naming, or to untyped handling). Matching patterns under more than one
+// short name is an error.
+func (m *contentTypeNameTags) TagFor(contentType string) (string, error) {
+	var matched []string
+	for i, regexes := range m.patterns {
+		for _, re := range regexes {
+			if re.MatchString(contentType) {
+				matched = append(matched, m.tags[i])
+				break
+			}
+		}
+	}
+	switch len(matched) {
+	case 0:
+		return "", nil
+	case 1:
+		return matched[0], nil
+	default:
+		return "", fmt.Errorf("content type %q matches content-types patterns under multiple short names: %s", contentType, strings.Join(matched, ", "))
+	}
+}
+
+// IsJSON reports whether the media type matches a pattern under a key with
+// the +json marker.
+func (m *contentTypeNameTags) IsJSON(contentType string) bool {
+	for i := range m.tags {
+		if !m.json[i] {
+			continue
+		}
+		for _, re := range m.patterns[i] {
+			if re.MatchString(contentType) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// isJSONMediaType reports whether values of the media type are JSON, which
+// decides everything that depends on it: whether a body, a response or a
+// parameter with `content` is typed by its schema, and whether it is
+// encoded and decoded as JSON.
+//
+// A media type is JSON if it is application/json or has a +json suffix,
+// such as application/vnd.api+json. It is also JSON if
+// output-options.content-types lists it under a key with the +json marker,
+// which is how to have a media type that does not look like JSON handled as
+// JSON.
+//
+// Every such decision in this package goes through here, so that they
+// cannot disagree: issue #2732 was the type of a parameter being decided by
+// one rule and its decoding by another.
+func isJSONMediaType(mediaType string) bool {
+	return isJSONMediaTypeByName(mediaType) || activeContentTypeNameTags().IsJSON(mediaType)
+}
+
+// isJSONMediaTypeByName reports whether the media type is JSON by its name:
+// application/json, or a +json suffix. Whether a media type is JSON is for
+// isJSONMediaType to say. This is for what differs between one which says so
+// itself and one which the configuration declares.
+func isJSONMediaTypeByName(mediaType string) bool {
+	return util.IsMediaTypeJson(mediaType)
+}
+
 type OutputOptionsOverlay struct {
+	// Path is the path to the Overlay file. Action targets are RFC 9535
+	// JSONPath expressions; set CompatibilityOptions.OverlaysUseYamlJsonpath
+	// to read all of them in the dialect of earlier versions instead.
 	Path string `yaml:"path"`
 
 	// Strict defines whether the Overlay should be applied in a strict way, highlighting any actions that will not take any effect. This can, however, lead to more work when testing new actions in an Overlay, so can be turned off with this setting.

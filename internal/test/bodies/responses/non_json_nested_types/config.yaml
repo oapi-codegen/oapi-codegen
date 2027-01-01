@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../../../../configuration-schema.json
+package: responsesnonjsonnestedtypes
+output: non_json_nested_types.gen.go
+generate:
+  models: true
+  client: true
+  std-http-server: true
+  strict-server: true

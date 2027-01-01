@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../../../../../configuration-schema.json
+package: responseabortecho
+generate:
+  echo-server: true
+  strict-server: true
+  models: true
+output: echo/abort.gen.go

@@ -16,8 +16,10 @@ package codegen
 import (
 	"bytes"
 	"fmt"
+	"mime"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"text/template"
 
@@ -25,8 +27,6 @@ import (
 	"golang.org/x/text/language"
 
 	"github.com/getkin/kin-openapi/openapi3"
-
-	"github.com/oapi-codegen/oapi-codegen/v2/pkg/util"
 )
 
 const (
@@ -46,28 +46,6 @@ var (
 
 	titleCaser = cases.Title(language.English)
 )
-
-// isMediaTypeSupported reports whether code generation produces a typed
-// body for this media type. Today this is the closed set of JSON / YAML /
-// XML variants the response and request templates know how to handle —
-// see the typeName switch in GetResponseTypeDefinitions and the body
-// definition switch in GenerateBodyDefinitions. A future configuration
-// option is intended to let users extend this list.
-func isMediaTypeSupported(mediaType string) bool {
-	switch {
-	case slices.Contains(contentTypesHalJSON, mediaType):
-		return true
-	case slices.Contains(contentTypesJSON, mediaType):
-		return true
-	case util.IsMediaTypeJson(mediaType):
-		return true
-	case slices.Contains(contentTypesYAML, mediaType):
-		return true
-	case slices.Contains(contentTypesXML, mediaType):
-		return true
-	}
-	return false
-}
 
 // genParamArgs takes an array of Parameter definition, and generates a valid
 // Go parameter declaration from them, eg:
@@ -114,6 +92,22 @@ func genParamNames(params []ParameterDefinition) string {
 	return ", " + strings.Join(parts, ", ")
 }
 
+// hasContentPathParams lets routers that use RawPath emit their unescaping
+// helper only when a wrapper needs it.
+func hasContentPathParams(ops []OperationDefinition) bool {
+	for _, op := range ops {
+		if op.IsAlias {
+			continue
+		}
+		for _, p := range op.PathParams {
+			if p.IsJson() || p.IsPassThrough() {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // genResponsePayload generates the payload returned at the end of each client request function
 func genResponsePayload(operationID string) string {
 	var buffer = bytes.NewBufferString("")
@@ -146,6 +140,7 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 	// Add a case for each possible response:
 	buffer := new(bytes.Buffer)
 	responses := op.Spec.Responses
+	handledResponseNames := make(map[string]struct{})
 	for _, typeDefinition := range typeDefinitions {
 
 		responseRef := responses.Value(typeDefinition.ResponseName)
@@ -159,6 +154,8 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 			continue
 		}
 
+		handledResponseNames[typeDefinition.ResponseName] = struct{}{}
+
 		// If there is no content-type then we have no unmarshaling to do:
 		if len(responseRef.Value.Content) == 0 {
 			caseAction := "break // No content-type"
@@ -169,17 +166,23 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 
 		// If we made it this far then we need to handle unmarshaling for each content-type:
 		SortedMapKeys := SortedMapKeys(responseRef.Value.Content)
+		// The media types which are JSON by their name are told apart by
+		// the whole Content-Type when there are several, and found by
+		// "json" in it when there is one. One which the configuration
+		// declares as JSON is found by its media type either way, so it is
+		// not counted: declaring one does not change how the others of its
+		// response are found.
 		jsonCount := 0
 		for _, contentTypeName := range SortedMapKeys {
-			if slices.Contains(contentTypesJSON, contentTypeName) || util.IsMediaTypeJson(contentTypeName) {
+			if slices.Contains(contentTypesJSON, contentTypeName) || isJSONMediaTypeByName(contentTypeName) {
 				jsonCount++
 			}
 		}
 
 		for _, contentTypeName := range SortedMapKeys {
 
-			// We get "interface{}" when using "anyOf" or "oneOf" (which doesn't work with Go types):
-			if typeDefinition.TypeName == "interface{}" {
+			// We get "any" when using "anyOf" or "oneOf" (which doesn't work with Go types):
+			if typeDefinition.TypeName == "any" {
 				// Unable to unmarshal this, so we leave it out:
 				continue
 			}
@@ -188,20 +191,28 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 			switch {
 
 			// JSON:
-			case slices.Contains(contentTypesJSON, contentTypeName) || util.IsMediaTypeJson(contentTypeName):
+			case slices.Contains(contentTypesJSON, contentTypeName) || isJSONMediaType(contentTypeName):
 				if typeDefinition.ContentTypeName == contentTypeName {
 					caseAction := fmt.Sprintf("var dest %s\n"+
-						"if err := json.Unmarshal(bodyBytes, &dest); err != nil { \n"+
+						"if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil { \n"+
 						" return nil, err \n"+
 						"}\n"+
 						"response.%s = &dest",
 						typeDefinition.Schema.TypeDecl(),
 						typeDefinition.TypeName)
 
-					if jsonCount > 1 {
+					switch {
+					case !isJSONMediaTypeByName(contentTypeName) && !slices.Contains(contentTypesJSON, contentTypeName):
+						// A media type which is JSON because
+						// output-options.content-types declares it need not
+						// say so in its name, so its response is looked for
+						// by its media type, alone or among others.
+						caseKey, caseClause := buildUnmarshalCaseMediaType(typeDefinition, caseAction, contentTypeName)
+						handledCaseClauses[caseKey] = caseClause
+					case jsonCount > 1:
 						caseKey, caseClause := buildUnmarshalCaseStrict(typeDefinition, caseAction, contentTypeName)
 						handledCaseClauses[caseKey] = caseClause
-					} else {
+					default:
 						caseKey, caseClause := buildUnmarshalCase(typeDefinition, caseAction, "json")
 						handledCaseClauses[caseKey] = caseClause
 					}
@@ -244,6 +255,42 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 		}
 	}
 
+	// Emit explicit case clauses for responses declared without content (e.g.
+	// "204 No Content"). These responses have no type definitions, so the loop
+	// above never visits them. Without an explicit case clause, the "default"
+	// catch-all (which matches with "&& true") would attempt to unmarshal an
+	// empty body and fail.
+	//
+	// Keys follow the same "<responseName>.<detail>" scheme as
+	// buildUnmarshalCase, so an exact bodyless code (e.g. "204") sorts among
+	// its numeric peers, a range wildcard (e.g. "2XX") sorts after every
+	// explicit content case it covers (preventing it from shadowing them) but
+	// before the default catch-all, which sorts last.
+	//
+	// "default" itself is skipped — a bodyless default would emit "case true:"
+	// which shadows everything. Such a spec is degenerate and the existing
+	// behaviour (no guard) is acceptable.
+	if responses != nil {
+		for _, responseName := range SortedMapKeys(responses.Map()) {
+			if _, handled := handledResponseNames[responseName]; handled {
+				continue
+			}
+			if responseName == "default" {
+				continue
+			}
+			responseRef := responses.Value(responseName)
+			if responseRef == nil || responseRef.Value == nil {
+				continue
+			}
+			if len(responseRef.Value.Content) == 0 {
+				caseCondition := getConditionOfResponseName("rsp.StatusCode", responseName)
+				caseClause := fmt.Sprintf("case %s:\nbreak // No content-type\n", caseCondition)
+				caseKey := fmt.Sprintf("%s.%s.nocontent", prefixLeastSpecific, responseName)
+				handledCaseClauses[caseKey] = caseClause
+			}
+		}
+	}
+
 	if len(handledCaseClauses)+len(unhandledCaseClauses) == 0 {
 		// switch would be empty.
 		return ""
@@ -266,20 +313,52 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 	return buffer.String()
 }
 
-// buildUnmarshalCase builds an unmarshaling case clause for different content-types:
+// buildUnmarshalCase builds an unmarshaling case clause for different content-types.
+//
+// The sort key puts the response name before the content type so that
+// lexicographic ordering of the keys yields most-specific-first case clauses:
+// exact codes sort numerically ("200" < "204"), range wildcards sort after the
+// exact codes they cover ("204" < "2XX" since 'X' > '9') and before the next
+// tier ("2XX" < "300"), and "default" sorts after everything ('d' > 'X').
 func buildUnmarshalCase(typeDefinition ResponseTypeDefinition, caseAction string, contentType string) (caseKey string, caseClause string) {
-	caseKey = fmt.Sprintf("%s.%s.%s", prefixLeastSpecific, contentType, typeDefinition.ResponseName)
+	caseKey = fmt.Sprintf("%s.%s.%s", prefixLeastSpecific, typeDefinition.ResponseName, contentType)
 	caseClauseKey := getConditionOfResponseName("rsp.StatusCode", typeDefinition.ResponseName)
 	contentTypeLiteral := StringToGoString(contentType)
 	caseClause = fmt.Sprintf("case strings.Contains(rsp.Header.Get(\"%s\"), %s) && %s:\n%s\n", "Content-Type", contentTypeLiteral, caseClauseKey, caseAction)
 	return caseKey, caseClause
 }
 
+// buildUnmarshalCaseStrict is buildUnmarshalCase with an exact Content-Type
+// match; it uses the same "<responseName>.<contentType>" key scheme.
 func buildUnmarshalCaseStrict(typeDefinition ResponseTypeDefinition, caseAction string, contentType string) (caseKey string, caseClause string) {
-	caseKey = fmt.Sprintf("%s.%s.%s", prefixLeastSpecific, contentType, typeDefinition.ResponseName)
+	caseKey = fmt.Sprintf("%s.%s.%s", prefixLeastSpecific, typeDefinition.ResponseName, contentType)
 	caseClauseKey := getConditionOfResponseName("rsp.StatusCode", typeDefinition.ResponseName)
 	contentTypeLiteral := StringToGoString(contentType)
 	caseClause = fmt.Sprintf("case rsp.Header.Get(\"%s\") == %s && %s:\n%s\n", "Content-Type", contentTypeLiteral, caseClauseKey, caseAction)
+	return caseKey, caseClause
+}
+
+// mediaTypeCaseKey is the part of the key of a buildUnmarshalCaseMediaType
+// case which sorts it before the other cases of its response, whose keys
+// have the name of a media type or of a format there.
+const mediaTypeCaseKey = "0"
+
+// buildUnmarshalCaseMediaType is buildUnmarshalCase for a response in one
+// media type. The Content-Type has to name that media type, with whatever
+// parameters and in whatever case. A media type which merely contains its
+// name, as application/x-thing-v2 does application/x-thing, is another one.
+//
+// The cases of a response are written in the order of their keys. This one
+// goes before those which look for a substring such as "json", so that a
+// media type whose name contains it, like text/json, is found by its own case.
+func buildUnmarshalCaseMediaType(typeDefinition ResponseTypeDefinition, caseAction string, contentType string) (caseKey string, caseClause string) {
+	caseKey = fmt.Sprintf("%s.%s.%s.%s", prefixLeastSpecific, typeDefinition.ResponseName, mediaTypeCaseKey, contentType)
+	caseClauseKey := getConditionOfResponseName("rsp.StatusCode", typeDefinition.ResponseName)
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		mediaType = contentType
+	}
+	caseClause = fmt.Sprintf("case strings.EqualFold(strings.TrimSpace(strings.SplitN(rsp.Header.Get(\"%s\"), \";\", 2)[0]), %s) && %s:\n%s\n", "Content-Type", StringToGoString(mediaType), caseClauseKey, caseAction)
 	return caseKey, caseClause
 }
 
@@ -313,13 +392,61 @@ func getConditionOfResponseName(statusCodeVar, responseName string) string {
 	}
 }
 
-// This outputs a string array
-func toStringArray(sarr []string) string {
-	s := strings.Join(sarr, `","`)
-	if len(s) > 0 {
-		s = `"` + s + `"`
+// responsesWithHeaders returns the subset of responses that declare headers,
+// ordered most-specific-first: exact status codes sort numerically, range
+// wildcards after the exact codes they cover ("204" < "2XX" since 'X' > '9'),
+// and "default" after everything ('d' > 'X'). Templates use this list to emit
+// header types and Headers* fields; the header-binding switch uses
+// responsesForHeaderSwitch.
+func responsesWithHeaders(responses []ResponseDefinition) []ResponseDefinition {
+	var out []ResponseDefinition
+	for _, response := range responses {
+		if len(response.Headers) > 0 {
+			out = append(out, response)
+		}
 	}
-	return `[]string{` + s + `}`
+	slices.SortFunc(out, func(a, b ResponseDefinition) int {
+		return strings.Compare(a.StatusCode, b.StatusCode)
+	})
+	return out
+}
+
+// responsesForHeaderSwitch returns the responses which get a case clause in the
+// switch that binds a client's response headers, in the same
+// most-specific-first order as responsesWithHeaders.
+//
+// A response which declares no headers gets a clause as well, and it binds
+// nothing. Without it, a response to that status would go on to the clause of
+// a range or of the default response, and be given the headers which that one
+// declares. genResponseUnmarshal does the same for a response without content.
+//
+// A default response without headers is left out: its clause would be
+// `case true:`, and there is nothing after it to keep a response away from.
+func responsesForHeaderSwitch(responses []ResponseDefinition) []ResponseDefinition {
+	var out []ResponseDefinition
+	for _, response := range responses {
+		if response.StatusCode == "default" && len(response.Headers) == 0 {
+			continue
+		}
+		out = append(out, response)
+	}
+	slices.SortFunc(out, func(a, b ResponseDefinition) int {
+		return strings.Compare(a.StatusCode, b.StatusCode)
+	})
+	return out
+}
+
+// This outputs a string array
+// toStringArray renders a `[]string{...}` literal. Each element is quoted on
+// its own with strconv.Quote: joining raw values with `","` let a value ending
+// in a backslash escape the quote the joiner supplied, and whatever followed
+// became code.
+func toStringArray(sarr []string) string {
+	quoted := make([]string, len(sarr))
+	for i, s := range sarr {
+		quoted[i] = strconv.Quote(s)
+	}
+	return `[]string{` + strings.Join(quoted, ", ") + `}`
 }
 
 // stripNewLines removes newlines so untrusted spec text stays inside a single
@@ -327,6 +454,13 @@ func toStringArray(sarr []string) string {
 func stripNewLines(s string) string {
 	r := strings.NewReplacer("\n", "", "\r", "")
 	return r.Replace(s)
+}
+
+func openAPITitle() string {
+	if globalState.spec == nil || globalState.spec.Info == nil {
+		return ""
+	}
+	return strings.Join(strings.Fields(globalState.spec.Info.Title), " ")
 }
 
 // genServerURLWithVariablesFunctionParams is a template helper method to generate the function parameters for the generated function for a Server object that contains `variables` (https://spec.openapis.org/oas/v3.0.3#server-object)
@@ -381,13 +515,98 @@ func httpMethodConstant(method string) string {
 	}
 }
 
+// isCustomHTTPMethod reports whether method is one of the OpenAPI 3.2
+// additions to the path item: the fixed `query` field (HTTP QUERY) or any
+// key under `additionalOperations`. The OpenAPI 3.0/3.1 methods all have
+// dedicated registration shortcuts on every supported router
+// (router.Get(...), router.GET(...)), whereas these need the router's
+// generic string-method registration (chi.MethodFunc, echo.Add,
+// gin.Handle, fiber.Add, iris.Handle). net/http and gorilla/mux take the
+// method as a string either way.
+func isCustomHTTPMethod(method string) bool {
+	switch method {
+	case "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "CONNECT", "OPTIONS", "TRACE":
+		return false
+	default:
+		return true
+	}
+}
+
+// customHTTPMethods returns the distinct custom HTTP methods (see
+// isCustomHTTPMethod) used by ops, sorted, so router templates can emit
+// one-time setup per method (e.g. chi.RegisterMethod) before registering
+// routes. Returns nil when the spec uses only standard methods, so the
+// generated code for existing specs does not change.
+func customHTTPMethods(ops []OperationDefinition) []string {
+	seen := map[string]struct{}{}
+	var methods []string
+	for _, op := range ops {
+		if !isCustomHTTPMethod(op.Method) {
+			continue
+		}
+		if _, ok := seen[op.Method]; ok {
+			continue
+		}
+		seen[op.Method] = struct{}{}
+		methods = append(methods, op.Method)
+	}
+	slices.Sort(methods)
+	return methods
+}
+
+// unionTypesFragment renders the Types field of a runtime bind-options
+// literal for an OpenAPI 3.1 multi-type union parameter, e.g.
+// `, Types: []string{"string", "integer"}`. It returns "" for the empty
+// list, so single-type parameters emit no Types field at all: code
+// generated from specs without union parameters stays byte-identical to
+// previous releases and keeps compiling against runtime versions before
+// v1.7.0. Only specs that actually use union parameters pick up the new
+// runtime requirement.
+func unionTypesFragment(types []string) string {
+	if len(types) == 0 {
+		return ""
+	}
+	return ", Types: " + toStringArray(types)
+}
+
+// dict builds a map[string]any from an even-length list of alternating
+// key/value arguments. It lets a template pass more than one named value to a
+// {{template}} invocation (text/template only accepts a single data argument),
+// e.g. {{template "partial" (dict "Headers" $headers "Setter" "w.Header().Set")}}.
+func dict(values ...any) (map[string]any, error) {
+	if len(values)%2 != 0 {
+		return nil, fmt.Errorf("dict requires an even number of arguments, got %d", len(values))
+	}
+	m := make(map[string]any, len(values)/2)
+	for i := 0; i < len(values); i += 2 {
+		key, ok := values[i].(string)
+		if !ok {
+			return nil, fmt.Errorf("dict keys must be strings, got %T", values[i])
+		}
+		m[key] = values[i+1]
+	}
+	return m, nil
+}
+
+// withoutPkgName strips a package qualifier from a Go type name, which gives
+// the field name Go uses when that type is embedded in a struct:
+// externalRef0.FooResponse is embedded as the field FooResponse.
+func withoutPkgName(typeName string) string {
+	if i := strings.LastIndex(typeName, "."); i >= 0 {
+		return typeName[i+1:]
+	}
+	return typeName
+}
+
 // TemplateFunctions is passed to the template engine, and we can call each
 // function here by keyName from the template code.
 var TemplateFunctions = template.FuncMap{
+	"dict":                       dict,
 	"genParamArgs":               genParamArgs,
 	"genParamTypes":              genParamTypes,
 	"genParamNames":              genParamNames,
-	"genParamFmtString":          ReplacePathParamsWithStr,
+	"hasContentPathParams":       hasContentPathParams,
+	"genPathString":              GenPathString,
 	"swaggerUriToIrisUri":        SwaggerUriToIrisUri,
 	"swaggerUriToEchoUri":        SwaggerUriToEchoUri,
 	"swaggerUriToFiberUri":       SwaggerUriToFiberUri,
@@ -402,16 +621,27 @@ var TemplateFunctions = template.FuncMap{
 	"genResponsePayload":         genResponsePayload,
 	"genResponseTypeName":        genResponseTypeName,
 	"genResponseUnmarshal":       genResponseUnmarshal,
+	"getConditionOfResponseName": getConditionOfResponseName,
+	"responsesWithHeaders":       responsesWithHeaders,
+	"responsesForHeaderSwitch":   responsesForHeaderSwitch,
 	"getResponseTypeDefinitions": getResponseTypeDefinitions,
 	"toStringArray":              toStringArray,
 	"lower":                      strings.ToLower,
+	"hasPrefix":                  strings.HasPrefix,
+	"hasSuffix":                  strings.HasSuffix,
 	"title":                      titleCaser.String,
+	"openAPITitle":               openAPITitle,
 	"stripNewLines":              stripNewLines,
 	"sanitizeGoIdentity":         SanitizeGoIdentity,
 	"schemaNameToTypeName":       SchemaNameToTypeName,
 	"toGoString":                 StringToGoString,
 	"toGoComment":                StringWithTypeNameToGoComment,
+	"unionTypes":                 unionTypesFragment,
+	"withoutPkgName":             withoutPkgName,
+	"additionalPropertiesType":   additionalPropertiesType,
 
 	"genServerURLWithVariablesFunctionParams": genServerURLWithVariablesFunctionParams,
 	"httpMethodConstant":                      httpMethodConstant,
+	"isCustomHTTPMethod":                      isCustomHTTPMethod,
+	"customHTTPMethods":                       customHTTPMethods,
 }

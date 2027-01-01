@@ -5,7 +5,6 @@ package sse
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -22,7 +21,7 @@ type HttpRequestDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
 
-// Client which conforms to the OpenAPI3 specification for this service.
+// Client is a client for "Simple JSONL Streaming Service".
 type Client struct {
 	// The endpoint of the server conforming to this interface, with scheme,
 	// https://api.deepmap.com for example. This can contain a path relative
@@ -120,7 +119,7 @@ func NewGetStreamRequest(server string) (*http.Request, error) {
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/")
+	operationPath := "/"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}

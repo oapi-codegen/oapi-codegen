@@ -70,13 +70,23 @@
 				],
 				"executionMode": "branch"
 			}
+		},
+		{
+			"groupName": "version-in-docs",
+			"matchDepNames": [
+				"github.com/oapi-codegen/oapi-codegen/v2"
+			],
+			"matchFileNames": [
+				"**/*.md"
+			]
 		}
 	],
 	"customManagers": [
 		{
 			"customType": "regex",
 			"managerFilePatterns": [
-				"README.md"
+				"README.md",
+				"docs/*.md"
 			],
 			"matchStrings": [
 				"# yaml-language-server: \\$schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/(?<currentValue>[^/]+)/configuration-schema.json"

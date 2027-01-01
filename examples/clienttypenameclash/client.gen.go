@@ -5,12 +5,12 @@ package client
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/oapi-codegen/runtime"
 )
 
 // UpdateClientResponse defines model for UpdateClientResponse.
@@ -28,7 +28,7 @@ type HttpRequestDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
 
-// Client which conforms to the OpenAPI3 specification for this service.
+// Client is a client for "Show that generated client boilerplate can clash if schemas are well named i.e. `*Request` and `*Response`".
 type Client struct {
 	// The endpoint of the server conforming to this interface, with scheme,
 	// https://api.deepmap.com for example. This can contain a path relative
@@ -118,7 +118,7 @@ func NewUpdateClientRequest(server string) (*http.Request, error) {
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/client")
+	operationPath := "/client"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -254,7 +254,7 @@ func ParseUpdateClientResp(rsp *http.Response) (*UpdateClientResp, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest UpdateClientResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON400 = &dest

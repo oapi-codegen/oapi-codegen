@@ -15,6 +15,7 @@ package codegen
 
 import (
 	"bytes"
+	"errors"
 	"cmp"
 	"fmt"
 	"go/token"
@@ -26,6 +27,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/getkin/kin-openapi/openapi3"
 )
@@ -468,12 +470,8 @@ func refPathToGoType(refPath string, local bool) (string, error) {
 func refPathToGoTypeSelf(refPath string, local bool) (string, error) {
 	pathParts := strings.Split(refPath, "/")
 	depth := len(pathParts)
-	if local {
-		if depth != 4 {
-			return "", fmt.Errorf("unexpected reference depth: %d for ref: %s local: %t", depth, refPath, local)
-		}
-	} else if depth != 4 && depth != 2 {
-		return "", fmt.Errorf("unexpected reference depth: %d for ref: %s local: %t", depth, refPath, local)
+	if depth != 4 && (local || depth != 2) {
+		return "", unsupportedRefError(refPath, local)
 	}
 
 	// When multi-pass name resolution is active, the resolved name takes
@@ -503,6 +501,28 @@ func refPathToGoTypeSelf(refPath string, local bool) (string, error) {
 	// we use as the base for a type name.
 	lastPart := pathParts[len(pathParts)-1]
 	return SchemaNameToTypeName(lastPart), nil
+}
+
+// unsupportedRefError says why refPath can't be turned into the name of a Go
+// type, and what to change in the document.
+//
+// Only a whole component has a Go type. Go has no way to name the type of a
+// part of one, such as a property of a schema, so a reference to such a part
+// has nothing to refer to in the generated code.
+func unsupportedRefError(refPath string, local bool) error {
+	insideComponent := strings.HasPrefix(refPath, "#/components/") && strings.Count(refPath, "/") > 3
+	if insideComponent || strings.HasPrefix(refPath, "#/paths/") {
+		return fmt.Errorf("reference %q points inside a component or inside the paths, and only a whole component has a Go type: "+
+			"define what it points to as a component of its own, such as #/components/schemas/<Name>, "+
+			"and use a reference to that component in both places", refPath)
+	}
+
+	form := "#/components/<section>/<name>"
+	if !local {
+		form += ", or #/<name> in another file"
+	}
+	return fmt.Errorf("reference %q does not point to a component, and only a component has a Go type: "+
+		"a reference has to look like %s", refPath, form)
 }
 
 func refPathToGoTypeRemote(flatComponent string, goPkg goImport) (string, error) {
@@ -547,6 +567,23 @@ func SwaggerUriToIrisUri(uri string) string {
 	return pathParamRE.ReplaceAllString(uri, ":$1")
 }
 
+// escapeLiteralPathColons escapes literal ':' characters in an OpenAPI path so
+// that routers which use ':' to introduce a path parameter (Echo, Gin, Fiber)
+// treat them as literals rather than parameter delimiters. Without this, a path
+// like "/pets:validate" registers a parameter named "validate", so multiple
+// such paths collide on the same prefix (issue #1726).
+//
+// The escaped form is a single backslash before the colon (`\:`). The register
+// templates render the result through toGoString (strconv.Quote), which turns
+// the backslash into `\\` in the emitted Go source, so the value the router
+// sees at runtime is exactly `\:` — the escape those routers understand.
+//
+// It must run before parameter substitution, which introduces its own ':'
+// delimiters that must stay unescaped.
+func escapeLiteralPathColons(uri string) string {
+	return strings.ReplaceAll(uri, ":", `\:`)
+}
+
 // SwaggerUriToEchoUri converts a OpenAPI style path URI with parameters to an
 // Echo compatible path URI. We need to replace all of OpenAPI parameters with
 // ":param". Valid input parameters are:
@@ -560,6 +597,7 @@ func SwaggerUriToIrisUri(uri string) string {
 //	{?param}
 //	{?param*}
 func SwaggerUriToEchoUri(uri string) string {
+	uri = escapeLiteralPathColons(uri)
 	return pathParamRE.ReplaceAllString(uri, ":$1")
 }
 
@@ -576,6 +614,7 @@ func SwaggerUriToEchoUri(uri string) string {
 //	{?param}
 //	{?param*}
 func SwaggerUriToFiberUri(uri string) string {
+	uri = escapeLiteralPathColons(uri)
 	return pathParamRE.ReplaceAllString(uri, ":$1")
 }
 
@@ -608,6 +647,7 @@ func SwaggerUriToChiUri(uri string) string {
 //	{?param}
 //	{?param*}
 func SwaggerUriToGinUri(uri string) string {
+	uri = escapeLiteralPathColons(uri)
 	return pathParamRE.ReplaceAllString(uri, ":$1")
 }
 
@@ -641,16 +681,68 @@ func SwaggerUriToGorillaUri(uri string) string {
 //	{?param}
 //	{?param*}
 func SwaggerUriToStdHttpUri(uri string) string {
-	// https://pkg.go.dev/net/http#hdr-Patterns-ServeMux
-	// The special wildcard {$} matches only the end of the URL. For example, the pattern "/{$}" matches only the path "/", whereas the pattern "/" matches every path.
-	if uri == "/" {
-		return "/{$}"
-	}
-
-	return pathParamRE.ReplaceAllStringFunc(uri, func(match string) string {
+	uri = pathParamRE.ReplaceAllStringFunc(uri, func(match string) string {
 		sub := pathParamRE.FindStringSubmatch(match)
 		return "{" + SanitizeGoIdentifier(sub[1]) + "}"
 	})
+
+	// https://pkg.go.dev/net/http#hdr-Patterns-ServeMux
+	// A ServeMux pattern ending in '/' matches the whole subtree below it,
+	// while an OpenAPI path ending in '/' means exactly that path. The
+	// special wildcard {$} anchors the pattern to the end of the URL:
+	// "/foo/{$}" matches only "/foo/", whereas "/foo/" matches every path
+	// under it. Anchoring also prevents registration panics when subtree
+	// patterns from independent spec paths overlap ambiguously (#2065).
+	// Appended after parameter sanitization so the '$' is not treated as a
+	// parameter name.
+	if strings.HasSuffix(uri, "/") {
+		uri += "{$}"
+	}
+
+	return uri
+}
+
+// ValidateStdHTTPPath reports whether an OpenAPI path can be registered with
+// net/http ServeMux. ServeMux wildcards must occupy an entire path segment, so
+// mixed segments such as "{resourceId}:apply" are rejected at codegen time
+// instead of panicking at server startup (see #2488).
+func ValidateStdHTTPPath(path string) error {
+	for _, seg := range strings.Split(path, "/") {
+		if seg == "" || seg == "{$}" {
+			continue
+		}
+		loc := pathParamRE.FindStringIndex(seg)
+		if loc == nil {
+			// pure literal segment
+			continue
+		}
+		// Wildcard must be the entire segment.
+		if loc[0] != 0 || loc[1] != len(seg) {
+			return fmt.Errorf("path %q: segment %q mixes a path parameter with literal text; net/http ServeMux requires wildcards to occupy an entire path segment (std-http-server)", path, seg)
+		}
+	}
+	return nil
+}
+
+// ValidateStdHTTPPaths validates every path in the document for ServeMux.
+// Paths whose operations have all been removed (e.g. by tag or operation-id
+// filtering) emit no routes, so they are skipped.
+func ValidateStdHTTPPaths(spec *openapi3.T) error {
+	if spec == nil || spec.Paths == nil {
+		return nil
+	}
+	var errs []error
+	pathMap := spec.Paths.Map()
+	for _, path := range SortedMapKeys(pathMap) {
+		pathItem := pathMap[path]
+		if pathItem == nil || len(pathItem.Operations()) == 0 {
+			continue
+		}
+		if err := ValidateStdHTTPPath(path); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // OrderedParamsFromUri returns the argument names, in order, in a given URI string, so for
@@ -664,9 +756,45 @@ func OrderedParamsFromUri(uri string) []string {
 	return result
 }
 
-// ReplacePathParamsWithStr replaces path parameters of the form {param} with %s
-func ReplacePathParamsWithStr(uri string) string {
-	return pathParamRE.ReplaceAllString(uri, "%s")
+// GenPathString constructs a Go expression that builds the given URI by concatenating
+// its literal segments with the path-parameter variables named <paramVarName>0 through
+// <paramVarName>N. Literal segments are quoted with strconv.Quote so that characters
+// which are significant in Go source, such as quotes, backslashes and percent signs,
+// survive into the generated code unchanged.
+func GenPathString(uri, paramVarName string) string {
+	matches := pathParamRE.FindAllStringSubmatchIndex(uri, -1)
+	if len(matches) == 0 {
+		return strconv.Quote(uri)
+	}
+
+	// A path parameter may appear more than once in the same path. SortParamsByPath
+	// deduplicates them and preserves first-occurrence order, and the client template
+	// declares one variable per deduplicated parameter, so every repeat has to refer
+	// back to the variable assigned to its first occurrence.
+	varIndexByName := make(map[string]int, len(matches))
+
+	parts := make([]string, 0, 2*len(matches)+1)
+	pos := 0
+	for _, match := range matches {
+		if literal := uri[pos:match[0]]; literal != "" {
+			parts = append(parts, strconv.Quote(literal))
+		}
+
+		name := uri[match[2]:match[3]]
+		idx, seen := varIndexByName[name]
+		if !seen {
+			idx = len(varIndexByName)
+			varIndexByName[name] = idx
+		}
+
+		parts = append(parts, fmt.Sprintf("%s%d", paramVarName, idx))
+		pos = match[1]
+	}
+	if literal := uri[pos:]; literal != "" {
+		parts = append(parts, strconv.Quote(literal))
+	}
+
+	return strings.Join(parts, " + ")
 }
 
 // SortParamsByPath reorders the given parameter definitions to match those in the path URI.
@@ -718,35 +846,39 @@ func IsPredeclaredGoIdentifier(str string) bool {
 }
 
 // IsGoIdentity checks if the given string can be used as an identity
-// in the generated code like a type name or constant name.
+// in the generated code like a type name or constant name: it is not empty,
+// is made of valid identifier runes and is not a keyword.
 //
 // See https://golang.org/ref/spec#Identifiers
 func IsGoIdentity(str string) bool {
+	if str == "" {
+		return false
+	}
+
 	for i, c := range str {
 		if !isValidRuneForGoID(i, c) {
 			return false
 		}
 	}
 
-	return IsGoKeyword(str)
+	return !IsGoKeyword(str)
 }
 
+// isValidRuneForGoID follows the spec: identifiers are made of letters, '_'
+// and decimal digits (unicode.IsDigit, category Nd), which may not come
+// first. unicode.IsNumber would also accept runes such as '²' that Go rejects.
 func isValidRuneForGoID(index int, char rune) bool {
-	if index == 0 && unicode.IsNumber(char) {
+	if index == 0 && unicode.IsDigit(char) {
 		return false
 	}
 
-	return unicode.IsLetter(char) || char == '_' || unicode.IsNumber(char)
+	return unicode.IsLetter(char) || char == '_' || unicode.IsDigit(char)
 }
 
 // IsValidGoIdentity checks if the given string can be used as a
 // name of variable, constant, or type.
 func IsValidGoIdentity(str string) bool {
-	if IsGoIdentity(str) {
-		return false
-	}
-
-	return !IsPredeclaredGoIdentifier(str)
+	return IsGoIdentity(str) && !IsPredeclaredGoIdentifier(str)
 }
 
 // SanitizeGoIdentifier replaces illegal runes in the given string so that
@@ -778,7 +910,9 @@ func SanitizeGoIdentity(str string) string {
 		str = "_" + str
 	}
 
-	if !IsValidGoIdentity(str) {
+	// An empty name (for example an enum value that derives no Go name) has
+	// always been passed through unchanged.
+	if str != "" && !IsValidGoIdentity(str) {
 		panic("here is a bug")
 	}
 
@@ -788,36 +922,97 @@ func SanitizeGoIdentity(str string) string {
 // SanitizeEnumNames fixes illegal chars in the enum names
 // and removes duplicates
 func SanitizeEnumNames(enumNames, enumValues []string) map[string]string {
-	dupCheck := make(map[string]int, len(enumValues))
-	deDup := make([][]string, 0, len(enumValues))
+	names, values := sanitizeEnumNamesInOrder(enumNames, enumValues)
+	return enumValueMap(names, values)
+}
 
-	for i, v := range enumValues {
-		n := v
+// sanitizeEnumNamesInOrder keeps names and values in declaration order so a
+// caller applying another naming transformation can resolve any new collisions.
+func sanitizeEnumNamesInOrder(enumNames, enumValues []string) (names, values []string) {
+	names, values, _ = sanitizeEnumNamesKeeping(enumNames, enumValues, nil)
+	return names, values
+}
+
+// sanitizeEnumNamesKeeping is sanitizeEnumNamesInOrder for an enum some of
+// whose names are emitted as written: verbatim[i] marks enumNames[i] as one.
+// Such a name is neither converted nor renamed, and the names derived for the
+// other values are kept clear of it. The returned kept marks the same names in
+// the result, which is shorter than the input when duplicates were dropped.
+func sanitizeEnumNamesKeeping(enumNames, enumValues []string, verbatim []bool) (names, values []string, kept []bool) {
+	names = make([]string, 0, len(enumValues))
+	values = make([]string, 0, len(enumValues))
+	kept = make([]bool, 0, len(enumValues))
+	seen := make(map[string]struct{}, len(enumValues))
+	for i, value := range enumValues {
+		name := value
 		if i < len(enumNames) {
-			n = enumNames[i]
+			name = enumNames[i]
 		}
-		if _, dup := dupCheck[n]; !dup {
-			deDup = append(deDup, []string{n, v})
+		keep := i < len(verbatim) && verbatim[i]
+		if !keep {
+			if _, duplicate := seen[name]; duplicate {
+				continue
+			}
+			seen[name] = struct{}{}
+			name = SanitizeGoIdentity(enumValueNameToGoName(name))
 		}
-		dupCheck[n] = 0
+		names = append(names, name)
+		values = append(values, value)
+		kept = append(kept, keep)
 	}
+	disambiguateEnumNamesKeeping(names, kept)
+	return names, values, kept
+}
 
-	dupCheck = make(map[string]int, len(deDup))
-	sanitizedDeDup := make(map[string]string, len(deDup))
+// disambiguateEnumNames assigns numeric suffixes without using names that
+// another declaration already has, including declarations later in the list.
+func disambiguateEnumNames(names []string) {
+	disambiguateEnumNamesKeeping(names, nil)
+}
 
-	for _, p := range deDup {
-		n, v := p[0], p[1]
-		sanitized := SanitizeGoIdentity(SchemaNameToTypeName(n))
+// disambiguateEnumNamesKeeping is disambiguateEnumNames for a list in which
+// keep[i] marks names[i] as one that may not change. Every other name that
+// matches a kept one gets a suffix, wherever in the list it comes.
+func disambiguateEnumNamesKeeping(names []string, keep []bool) {
+	kept := func(i int) bool { return i < len(keep) && keep[i] }
 
-		if _, dup := dupCheck[sanitized]; !dup {
-			sanitizedDeDup[sanitized] = v
-		} else {
-			sanitizedDeDup[sanitized+strconv.Itoa(dupCheck[sanitized])] = v
+	used := make(map[string]struct{}, len(names))
+	nextSuffix := make(map[string]int, len(names))
+	for i, name := range names {
+		used[name] = struct{}{}
+		if kept(i) {
+			nextSuffix[name] = 1
 		}
-		dupCheck[sanitized]++
 	}
+	for i, base := range names {
+		if kept(i) {
+			continue
+		}
+		suffix := nextSuffix[base]
+		if suffix == 0 {
+			nextSuffix[base] = 1
+			continue
+		}
+		for {
+			candidate := base + strconv.Itoa(suffix)
+			suffix++
+			if _, taken := used[candidate]; taken {
+				continue
+			}
+			names[i] = candidate
+			used[candidate] = struct{}{}
+			nextSuffix[base] = suffix
+			break
+		}
+	}
+}
 
-	return sanitizedDeDup
+func enumValueMap(names, values []string) map[string]string {
+	result := make(map[string]string, len(names))
+	for i, name := range names {
+		result[name] = values[i]
+	}
+	return result
 }
 
 func typeNamePrefix(name string) (prefix string) {
@@ -901,7 +1096,24 @@ func PathToTypeName(path []string) string {
 	for i, p := range path {
 		path[i] = nameNormalizer(p)
 	}
-	return strings.Join(path, "_")
+	name := strings.Join(path, "_")
+
+	// A path can start with a bare numeric segment, e.g. a numeric HTTP
+	// response status code ("400") being hoisted as part of a longer path
+	// such as ["400", "Errors"]. nameNormalizer does not itself guard
+	// against a leading digit (unlike typeNamePrefix, used by
+	// SchemaNameToTypeName for a plain, unqualified name), so do the same
+	// "prepend N" fix up here, directly on the assembled name, without
+	// otherwise changing its casing or separators — callers already
+	// wrapping this in SchemaNameToTypeName (which would itself add the
+	// same prefix) are unaffected, and callers that use this result
+	// as-is (the various anonymous-schema hoist paths) now also get a
+	// valid identifier.
+	if r, _ := utf8.DecodeRuneInString(name); unicode.IsDigit(r) {
+		name = "N" + name
+	}
+
+	return name
 }
 
 // StringToGoString takes an arbitrary string and converts it to a valid Go string literal,
@@ -1129,6 +1341,10 @@ func ParseGoImportExtension(v *openapi3.SchemaRef) (*goImport, error) {
 	for k, v := range importI {
 		if strings.EqualFold(k, "name") {
 			if vs, ok := v.(string); ok {
+				// The name is written into the import block as it is.
+				if err := checkGoImportName(vs, "the name of the import"); err != nil {
+					return nil, err
+				}
 				gi.Name = vs
 			} else {
 				return nil, fmt.Errorf("failed to convert type: %T", v)
@@ -1148,11 +1364,150 @@ func ParseGoImportExtension(v *openapi3.SchemaRef) (*goImport, error) {
 // TypeDefinitionsEquivalent checks for equality between two type definitions, but
 // not every field is considered. We only want to know if they are fundamentally
 // the same type.
+//
+// The schemas are compared like reflect.DeepEqual, except that kin-openapi's
+// source locations (*openapi3.Origin) are ignored, so the same schema declared
+// on two different lines is still the same type. Comparing the JSON encodings
+// instead would not work: a $ref encodes as its string alone, so two schemas
+// whose $refs resolve to different targets would look equal.
 func TypeDefinitionsEquivalent(t1, t2 TypeDefinition) bool {
 	if t1.TypeName != t2.TypeName {
 		return false
 	}
-	return reflect.DeepEqual(t1.Schema.OAPISchema, t2.Schema.OAPISchema)
+	return deepEqualIgnoringOrigin(
+		reflect.ValueOf(t1.Schema.OAPISchema),
+		reflect.ValueOf(t2.Schema.OAPISchema),
+		map[visitedPair]bool{},
+	)
+}
+
+var originPtrType = reflect.TypeFor[*openapi3.Origin]()
+
+// visitedPair identifies two references that deepEqualIgnoringOrigin has
+// started comparing. Like the visit type in reflect.DeepEqual, it lets the
+// comparison of recursive schemas terminate. sliceLen is only set for slices,
+// because slices of different lengths can share a first element.
+type visitedPair struct {
+	addr1, addr2 uintptr
+	typ          reflect.Type
+	sliceLen     int
+}
+
+// deepEqualIgnoringOrigin reports whether v1 and v2 are deeply equal, treating
+// any two *openapi3.Origin values as equal.
+//
+// It follows deepValueEqual in the standard library's reflect/deepequal.go,
+// which isn't exported, so that reviewers can compare the two. It differs in
+// the following ways:
+//   - It skips *openapi3.Origin values.
+//   - It records visits only for pointers, maps and slices, not interfaces.
+//     Any cycle passes through one of these kinds.
+//   - It compares channels and unsafe pointers by address, because the
+//     standard library's fallback relies on an unexported function.
+//   - It has no fast path for []byte.
+func deepEqualIgnoringOrigin(v1, v2 reflect.Value, visited map[visitedPair]bool) bool {
+	if !v1.IsValid() || !v2.IsValid() {
+		return v1.IsValid() == v2.IsValid()
+	}
+	if v1.Type() != v2.Type() {
+		return false
+	}
+	if v1.Type() == originPtrType {
+		return true
+	}
+
+	switch v1.Kind() {
+	case reflect.Pointer, reflect.Map, reflect.Slice:
+		if !v1.IsNil() && !v2.IsNil() {
+			addr1, addr2 := uintptr(v1.UnsafePointer()), uintptr(v2.UnsafePointer())
+			if addr1 > addr2 {
+				addr1, addr2 = addr2, addr1
+			}
+			pair := visitedPair{addr1: addr1, addr2: addr2, typ: v1.Type()}
+			if v1.Kind() == reflect.Slice {
+				pair.sliceLen = v1.Len()
+			}
+			if visited[pair] {
+				return true
+			}
+			visited[pair] = true
+		}
+	}
+
+	switch v1.Kind() {
+	case reflect.Array:
+		for i := range v1.Len() {
+			if !deepEqualIgnoringOrigin(v1.Index(i), v2.Index(i), visited) {
+				return false
+			}
+		}
+		return true
+	case reflect.Slice:
+		if v1.IsNil() != v2.IsNil() || v1.Len() != v2.Len() {
+			return false
+		}
+		if v1.UnsafePointer() == v2.UnsafePointer() {
+			return true
+		}
+		for i := range v1.Len() {
+			if !deepEqualIgnoringOrigin(v1.Index(i), v2.Index(i), visited) {
+				return false
+			}
+		}
+		return true
+	case reflect.Interface:
+		if v1.IsNil() || v2.IsNil() {
+			return v1.IsNil() == v2.IsNil()
+		}
+		return deepEqualIgnoringOrigin(v1.Elem(), v2.Elem(), visited)
+	case reflect.Pointer:
+		if v1.UnsafePointer() == v2.UnsafePointer() {
+			return true
+		}
+		return deepEqualIgnoringOrigin(v1.Elem(), v2.Elem(), visited)
+	case reflect.Struct:
+		for i := range v1.NumField() {
+			if !deepEqualIgnoringOrigin(v1.Field(i), v2.Field(i), visited) {
+				return false
+			}
+		}
+		return true
+	case reflect.Map:
+		if v1.IsNil() != v2.IsNil() || v1.Len() != v2.Len() {
+			return false
+		}
+		if v1.UnsafePointer() == v2.UnsafePointer() {
+			return true
+		}
+		iter := v1.MapRange()
+		for iter.Next() {
+			val2 := v2.MapIndex(iter.Key())
+			if !val2.IsValid() || !deepEqualIgnoringOrigin(iter.Value(), val2, visited) {
+				return false
+			}
+		}
+		return true
+	case reflect.Func:
+		// Like reflect.DeepEqual, functions are only equal if both are nil.
+		return v1.IsNil() && v2.IsNil()
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return v1.Int() == v2.Int()
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		return v1.Uint() == v2.Uint()
+	case reflect.String:
+		return v1.String() == v2.String()
+	case reflect.Bool:
+		return v1.Bool() == v2.Bool()
+	case reflect.Float32, reflect.Float64:
+		return v1.Float() == v2.Float()
+	case reflect.Complex64, reflect.Complex128:
+		return v1.Complex() == v2.Complex()
+	case reflect.Chan, reflect.UnsafePointer:
+		return v1.UnsafePointer() == v2.UnsafePointer()
+	default:
+		// Only reflect.Invalid is left, and IsValid excludes it above.
+		return false
+	}
 }
 
 // isAdditionalPropertiesExplicitFalse determines whether an openapi3.Schema is explicitly defined as `additionalProperties: false`
@@ -1169,4 +1524,12 @@ func normalizeWhitespace(s string) string {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	s = strings.ReplaceAll(s, "\r", "\n")
 	return strings.TrimRight(s, "\n\r")
+}
+
+// appendUnique appends v to s unless s already has it.
+func appendUnique[S ~[]E, E comparable](s S, v E) S {
+	if slices.Contains(s, v) {
+		return s
+	}
+	return append(s, v)
 }

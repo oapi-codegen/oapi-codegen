@@ -30,42 +30,36 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 {{range . -}}
-{{$hasParams := .RequiresParamObject -}}
-{{$pathParams := .PathParams -}}
 {{$opid := .OperationId -}}
-{{$parent := . }}
-{{$opidSuffix := ""}}
-{{- if .HasBody -}}
-{{- $opidSuffix = "WithBody" -}}
-{{- end -}}
-{{$deprecationComment := .DeprecationComment -}}
-    {{ if .HasBody }}
-        {{ .GenerateFunctionComment $opid "WithBodyWithResponse" true }}
-    {{ else }}
-        {{ .GenerateFunctionComment $opid "WithResponse" true }}
-    {{ end -}}
-    {{with $deprecationComment}}//
-    {{.}}
-    {{end -}}{{$opid}}{{if .HasBody}}WithBody{{end}}WithResponse(ctx context.Context{{genParamArgs .PathParams}}{{if .RequiresParamObject}}, params *{{$opid}}Params{{end}}{{if .HasBody}}, contentType string, body io.Reader{{end}}, reqEditors... RequestEditorFn) (*{{genResponseTypeName $opid}}, error)
-{{range .Bodies}}
-    {{if .IsSupportedByClient -}}
-        {{ .GenerateFunctionComment $opid $parent (printf "%sWithResponse" .Suffix) true }}
-        {{with $deprecationComment}}//
-        {{.}}
-        {{end -}}{{$opid}}{{.Suffix}}WithResponse(ctx context.Context{{genParamArgs $pathParams}}{{if $hasParams}}, params *{{$opid}}Params{{end}}, body {{$opid}}{{.NameTag}}RequestBody, reqEditors... RequestEditorFn) (*{{genResponseTypeName $opid}}, error)
-    {{end -}}
-{{end}}{{/* range .Bodies */}}
-{{end}}{{/* range . $opid := .OperationId */}}
+{{range .ClientMethodVariants}}
+    {{.WithResponseInterfaceComment}}
+    {{$opid}}{{.Suffix}}WithResponse(ctx context.Context{{.ArgsDecl}}, reqEditors... RequestEditorFn) (*{{genResponseTypeName $opid}}, error)
+{{end -}}
+{{end -}}{{/* range . $opid := .OperationId */}}
 }
 
 {{range .}}{{$opid := .OperationId}}{{$op := .}}
 {{$responseTypeDefinitions := getResponseTypeDefinitions .}}
+{{$headerResponses := responsesWithHeaders .Responses}}
+{{- range $headerResponses}}
+// {{genResponseTypeName $opid | ucFirst}}{{.StatusCode | ucFirst}}Headers the declared response headers of an HTTP {{.StatusCode}} response for {{$opid}}
+type {{genResponseTypeName $opid | ucFirst}}{{.StatusCode | ucFirst}}Headers struct {
+    {{range .Headers -}}
+        {{with .DeprecationComment}}{{.}}
+        {{end -}}{{.GoName}} {{.GoTypeDef}}
+    {{end -}}
+}
+{{end}}
 type {{genResponseTypeName $opid | ucFirst}} struct {
     Body         []byte
 	HTTPResponse *http.Response
     {{- range $responseTypeDefinitions}}
     // {{.TypeName}} the response for an HTTP {{ .ResponseName }} `{{ .ContentTypeName }}` response
     {{.TypeName}} *{{.Schema.TypeDecl}}
+    {{- end}}
+    {{- range $headerResponses}}
+    // Headers{{.StatusCode | ucFirst}} the parsed response headers for an HTTP {{.StatusCode}} response
+    Headers{{.StatusCode | ucFirst}} *{{genResponseTypeName $opid | ucFirst}}{{.StatusCode | ucFirst}}Headers
     {{- end}}
 }
 
@@ -121,46 +115,17 @@ func (r {{genResponseTypeName $opid | ucFirst}}) ContentType() string {
 
 {{range .}}
 {{$opid := .OperationId -}}
-{{$parent := . }}
-{{$opidSuffix := ""}}
-{{- if .HasBody -}}
-{{- $opidSuffix = "WithBody" -}}
-{{- end -}}
-{{$deprecationComment := .DeprecationComment -}}
 {{/* Generate client methods (with responses)*/}}
-
-{{ if .HasBody }}
-    {{ .GenerateFunctionComment $opid "WithBodyWithResponse" true }}
-{{ else }}
-    {{ .GenerateFunctionComment $opid "WithResponse" true }}
-{{ end -}}
-{{with $deprecationComment}}//
-{{.}}
-{{end -}}func (c *ClientWithResponses) {{$opid}}{{if .HasBody}}WithBody{{end}}WithResponse(ctx context.Context{{genParamArgs .PathParams}}{{if .RequiresParamObject}}, params *{{$opid}}Params{{end}}{{if .HasBody}}, contentType string, body io.Reader{{end}}, reqEditors... RequestEditorFn) (*{{genResponseTypeName $opid}}, error){
-    rsp, err := c.{{$opid}}{{if .HasBody}}WithBody{{end}}(ctx{{genParamNames .PathParams}}{{if .RequiresParamObject}}, params{{end}}{{if .HasBody}}, contentType, body{{end}}, reqEditors...)
+{{range .ClientMethodVariants}}
+{{.WithResponseMethodComment}}
+func (c *ClientWithResponses) {{$opid}}{{.Suffix}}WithResponse(ctx context.Context{{.ArgsDecl}}, reqEditors... RequestEditorFn) (*{{genResponseTypeName $opid}}, error) {
+    rsp, err := c.{{$opid}}{{.Suffix}}(ctx{{.CallArgs}}, reqEditors...)
     if err != nil {
         return nil, err
     }
     return Parse{{genResponseTypeName $opid | ucFirst}}(rsp)
 }
-
-{{$hasParams := .RequiresParamObject -}}
-{{$pathParams := .PathParams -}}
-{{$bodyRequired := .BodyRequired -}}
-{{range .Bodies}}
-{{if .IsSupportedByClient -}}
-{{ .GenerateFunctionComment $opid $parent (printf "%sWithResponse" .Suffix) true }}
-{{with $deprecationComment}}{{.}}
-{{end -}}func (c *ClientWithResponses) {{$opid}}{{.Suffix}}WithResponse(ctx context.Context{{genParamArgs $pathParams}}{{if $hasParams}}, params *{{$opid}}Params{{end}}, body {{$opid}}{{.NameTag}}RequestBody, reqEditors... RequestEditorFn) (*{{genResponseTypeName $opid}}, error) {
-    rsp, err := c.{{$opid}}{{.Suffix}}(ctx{{genParamNames $pathParams}}{{if $hasParams}}, params{{end}}, body, reqEditors...)
-    if err != nil {
-        return nil, err
-    }
-    return Parse{{genResponseTypeName $opid | ucFirst}}(rsp)
-}
-{{end}}
-{{end}}
-
+{{end -}}{{/* range .ClientMethodVariants */}}
 {{end}}{{/* operations */}}
 
 {{/* Generate parse functions for responses*/}}
@@ -177,6 +142,40 @@ func Parse{{genResponseTypeName $opid | ucFirst}}(rsp *http.Response) (*{{genRes
     response := {{genResponsePayload $opid}}
 
     {{genResponseUnmarshal .}}
+    {{- /* Bind declared response headers into the typed Headers<StatusCode>
+    fields. Binding is lenient: an absent header (even a required one) leaves
+    the field at its zero value rather than failing the parse, mirroring the
+    body unmarshal's tolerance of spec-violating servers. A present header
+    that fails to bind to its declared type is an error. */ -}}
+    {{$headerResponses := responsesWithHeaders .Responses}}
+    {{- if $headerResponses}}
+    switch {
+    {{- range responsesForHeaderSwitch .Responses}}
+    case {{getConditionOfResponseName "rsp.StatusCode" .StatusCode}}:
+        {{- if .Headers}}
+        var headers {{genResponseTypeName $opid | ucFirst}}{{.StatusCode | ucFirst}}Headers
+        {{- range .Headers}}
+        if values := rsp.Header.Values("{{.Name}}"); len(values) > 0 {
+            var value {{.Schema.TypeDecl}}
+            if err := runtime.BindStyledParameterWithOptions("simple", "{{.Name}}", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: {{.Required}}, Type: "{{.SchemaType}}", Format: "{{.SchemaFormat}}"{{unionTypes .SchemaTypes}}}); err != nil {
+                return nil, err
+            }
+            {{- if .IsNullable}}
+            headers.{{.GoName}}.Set(value)
+            {{- else if .IsOptional}}
+            headers.{{.GoName}} = &value
+            {{- else}}
+            headers.{{.GoName}} = value
+            {{- end}}
+        }
+        {{- end}}
+        response.Headers{{.StatusCode | ucFirst}} = &headers
+        {{- else}}
+        break // No declared headers
+        {{- end}}
+    {{- end}}
+    }
+    {{- end}}
 
     return response, nil
 }

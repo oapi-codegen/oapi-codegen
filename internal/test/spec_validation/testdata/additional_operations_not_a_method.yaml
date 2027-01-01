@@ -1,0 +1,10 @@
+openapi: "3.2.0"
+info: {title: t, version: "1.0.0"}
+paths:
+  /cache:
+    additionalOperations:
+      # Two methods in one key: each method is a key of its own.
+      "PURGE, BAN":
+        operationId: purgeCache
+        responses:
+          '204': {description: ok}

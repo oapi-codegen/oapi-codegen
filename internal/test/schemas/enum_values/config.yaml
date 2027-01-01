@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../../../configuration-schema.json
+package: enumvalues
+output: enum_values.gen.go
+generate:
+  models: true
+  server-urls: true
+output-options:
+  skip-prune: true

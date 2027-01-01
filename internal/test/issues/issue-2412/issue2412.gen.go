@@ -30,6 +30,14 @@ func (e Mixed1) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Mixed1 enum,
+// in the order the spec lists them.
+func (Mixed1) Values() []Mixed1 {
+	return []Mixed1{
+		X,
+	}
+}
+
 // Defines values for Mixed2.
 const (
 	Y Mixed2 = "y"
@@ -42,6 +50,14 @@ func (e Mixed2) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the Mixed2 enum,
+// in the order the spec lists them.
+func (Mixed2) Values() []Mixed2 {
+	return []Mixed2{
+		Y,
 	}
 }
 
@@ -72,7 +88,7 @@ type Mixed struct {
 	union json.RawMessage
 }
 
-// Mixed0 defines model for .
+// Mixed0 defines model for Mixed.0.
 type Mixed0 = string
 
 // Mixed1 defines model for Mixed.1.
@@ -90,20 +106,20 @@ type Source = string
 // AsMixed0 returns the union data inside the Mixed as a Mixed0
 func (t Mixed) AsMixed0() (Mixed0, error) {
 	var body Mixed0
-	err := json.Unmarshal(t.union, &body)
+	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
 // FromMixed0 overwrites any union data inside the Mixed as the provided Mixed0
 func (t *Mixed) FromMixed0(v Mixed0) error {
-	b, err := json.Marshal(v)
+	b, err := runtime.JSONMarshal(v)
 	t.union = b
 	return err
 }
 
 // MergeMixed0 performs a merge with any union data inside the Mixed, using the provided Mixed0
 func (t *Mixed) MergeMixed0(v Mixed0) error {
-	b, err := json.Marshal(v)
+	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
 	}
@@ -116,20 +132,20 @@ func (t *Mixed) MergeMixed0(v Mixed0) error {
 // AsMixed1 returns the union data inside the Mixed as a Mixed1
 func (t Mixed) AsMixed1() (Mixed1, error) {
 	var body Mixed1
-	err := json.Unmarshal(t.union, &body)
+	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
 // FromMixed1 overwrites any union data inside the Mixed as the provided Mixed1
 func (t *Mixed) FromMixed1(v Mixed1) error {
-	b, err := json.Marshal(v)
+	b, err := runtime.JSONMarshal(v)
 	t.union = b
 	return err
 }
 
 // MergeMixed1 performs a merge with any union data inside the Mixed, using the provided Mixed1
 func (t *Mixed) MergeMixed1(v Mixed1) error {
-	b, err := json.Marshal(v)
+	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
 	}
@@ -142,20 +158,20 @@ func (t *Mixed) MergeMixed1(v Mixed1) error {
 // AsMixed2 returns the union data inside the Mixed as a Mixed2
 func (t Mixed) AsMixed2() (Mixed2, error) {
 	var body Mixed2
-	err := json.Unmarshal(t.union, &body)
+	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
 // FromMixed2 overwrites any union data inside the Mixed as the provided Mixed2
 func (t *Mixed) FromMixed2(v Mixed2) error {
-	b, err := json.Marshal(v)
+	b, err := runtime.JSONMarshal(v)
 	t.union = b
 	return err
 }
 
 // MergeMixed2 performs a merge with any union data inside the Mixed, using the provided Mixed2
 func (t *Mixed) MergeMixed2(v Mixed2) error {
-	b, err := json.Marshal(v)
+	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
 	}
@@ -163,6 +179,23 @@ func (t *Mixed) MergeMixed2(v Mixed2) error {
 	merged, err := runtime.JSONMerge(t.union, b)
 	t.union = merged
 	return err
+}
+
+// UnmarshalText sets the union from the text of a path, query, header or cookie
+// parameter, which carries no JSON type.
+// The text is taken as a string.
+func (t *Mixed) UnmarshalText(text []byte) error {
+	b, err := runtime.JSONMarshal(string(text))
+	if err != nil {
+		return err
+	}
+	t.union = b
+	return nil
+}
+
+// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
+func (t *Mixed) Bind(src string) error {
+	return t.UnmarshalText([]byte(src))
 }
 
 func (t Mixed) MarshalJSON() ([]byte, error) {
