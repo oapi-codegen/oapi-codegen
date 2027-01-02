@@ -92,7 +92,7 @@ func (sh *strictHandler) visitError(ctx *gin.Context, err error) {
     sh.options.ResponseErrorHandlerFunc(ctx, err)
 }
 
-{{range .}}
+{{range $op := .}}
     {{$opid := .OperationId}}
     {{if not .IsAlias}}
     // {{$opid}} operation middleware
@@ -100,7 +100,7 @@ func (sh *strictHandler) visitError(ctx *gin.Context, err error) {
         var request {{$opid | ucFirst}}RequestObject
 
         {{range .PathParams -}}
-            request.{{.GoName}} = {{.GoVariableName}}
+            request.{{$op.RequestObjectField .}} = {{.GoVariableName}}
         {{end -}}
 
         {{if .RequiresParamObject -}}

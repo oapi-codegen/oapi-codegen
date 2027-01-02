@@ -49,7 +49,7 @@ func (sh *strictHandler) visitError(ctx {{template "echo.ctxType" .}}, err error
     return err
 }
 
-{{range .}}
+{{range $op := .}}
     {{$opid := .OperationId}}
     {{if not .IsAlias}}
     // {{$opid}} operation middleware
@@ -57,7 +57,7 @@ func (sh *strictHandler) visitError(ctx {{template "echo.ctxType" .}}, err error
         var request {{$opid | ucFirst}}RequestObject
 
         {{range .PathParams -}}
-            request.{{.GoName}} = {{.GoVariableName}}
+            request.{{$op.RequestObjectField .}} = {{.GoVariableName}}
         {{end -}}
 
         {{if .RequiresParamObject -}}

@@ -1,8 +1,8 @@
-{{range .}}{{if not .IsAlias}}
+{{range $op := .}}{{if not .IsAlias}}
     {{$opid := .OperationId -}}
     type {{$opid | ucFirst}}RequestObject struct {
         {{range .PathParams -}}
-            {{.GoName}} {{.TypeDef}} {{.JsonTag}}
+            {{$op.RequestObjectField .}} {{.TypeDef}} {{.JsonTag}}
         {{end -}}
         {{if .RequiresParamObject -}}
             Params {{$opid}}Params

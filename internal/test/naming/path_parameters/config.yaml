@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../../../configuration-schema.json
+package: namingpathparameters
+output: path_parameters.gen.go
+generate:
+  models: true
+  client: true
+  std-http-server: true
+  strict-server: true
