@@ -1,0 +1,27 @@
+# From issue-2779: a same-package import uses the unqualified response envelope.
+openapi: 3.0.3
+info:
+  title: Same-package response references
+  version: 1.0.0
+paths:
+  /local:
+    get:
+      operationId: GetLocal
+      responses:
+        '200':
+          $ref: '#/components/responses/BadRequest'
+  /things:
+    get:
+      operationId: ListThings
+      responses:
+        '400':
+          $ref: 'external.yaml#/components/responses/BadRequest'
+components:
+  responses:
+    BadRequest:
+      x-go-name: LocalRenamed
+      description: Local response
+      content:
+        application/json:
+          schema:
+            type: string

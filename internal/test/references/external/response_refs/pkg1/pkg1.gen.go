@@ -19,7 +19,11 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/labstack/echo/v4"
 	externalRef0 "github.com/oapi-codegen/oapi-codegen/v2/internal/test/references/external/response_refs/pkg2"
+	"github.com/oapi-codegen/runtime"
 )
+
+// LocalRenamed defines model for BadRequest.
+type LocalRenamed = string
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -95,10 +99,29 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// GetLocal performs a GET /local (the `GetLocal` operationId) request.
+	GetLocal(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// TestGet get test response
 	//
 	// Corresponds with GET /test (the `TestGet` operationId).
 	TestGet(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListThings performs a GET /things (the `ListThings` operationId) request.
+	ListThings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// GetLocal performs a GET /local (the `GetLocal` operationId) request.
+func (c *Client) GetLocal(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLocalRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // TestGet get test response
@@ -116,6 +139,46 @@ func (c *Client) TestGet(ctx context.Context, reqEditors ...RequestEditorFn) (*h
 	return c.Client.Do(req)
 }
 
+// ListThings performs a GET /things (the `ListThings` operationId) request.
+func (c *Client) ListThings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListThingsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// NewGetLocalRequest constructs an http.Request for the GetLocal method
+func NewGetLocalRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/local"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewTestGetRequest constructs an http.Request for the TestGet method
 func NewTestGetRequest(server string) (*http.Request, error) {
 	var err error
@@ -126,6 +189,33 @@ func NewTestGetRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/test"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListThingsRequest constructs an http.Request for the ListThings method
+func NewListThingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/things"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -187,12 +277,63 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// GetLocalWithResponse performs a GET /local (the `GetLocal` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetLocalWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetLocalResponse, error)
+
 	// TestGetWithResponse get test response
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /test (the `TestGet` operationId).
 	TestGetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*TestGetResponse, error)
+
+	// ListThingsWithResponse performs a GET /things (the `ListThings` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListThingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListThingsResponse, error)
+}
+
+type GetLocalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LocalRenamed
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetLocalResponse) GetJSON200() *LocalRenamed {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetLocalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLocalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLocalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetLocalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type TestGetResponse struct {
@@ -229,6 +370,58 @@ func (r TestGetResponse) ContentType() string {
 	return ""
 }
 
+type ListThingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *externalRef0.BadRequest
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListThingsResponse) GetJSON400() *externalRef0.BadRequest {
+	return r.JSON400
+}
+
+// GetBody returns the raw response body bytes
+func (r ListThingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListThingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListThingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListThingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetLocalWithResponse performs a GET /local (the `GetLocal` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetLocalWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetLocalResponse, error) {
+	rsp, err := c.GetLocal(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLocalResponse(rsp)
+}
+
 // TestGetWithResponse get test response
 //
 // Returns a wrapper object for the known response body format(s).
@@ -240,6 +433,43 @@ func (c *ClientWithResponses) TestGetWithResponse(ctx context.Context, reqEditor
 		return nil, err
 	}
 	return ParseTestGetResponse(rsp)
+}
+
+// ListThingsWithResponse performs a GET /things (the `ListThings` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListThingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListThingsResponse, error) {
+	rsp, err := c.ListThings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListThingsResponse(rsp)
+}
+
+// ParseGetLocalResponse parses an HTTP response from a GetLocalWithResponse call
+func ParseGetLocalResponse(rsp *http.Response) (*GetLocalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLocalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LocalRenamed
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseTestGetResponse parses an HTTP response from a TestGetWithResponse call
@@ -258,16 +488,57 @@ func ParseTestGetResponse(rsp *http.Response) (*TestGetResponse, error) {
 	return response, nil
 }
 
+// ParseListThingsResponse parses an HTTP response from a ListThingsWithResponse call
+func ParseListThingsResponse(rsp *http.Response) (*ListThingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListThingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+
+	// (GET /local)
+	GetLocal(ctx echo.Context) error
 	// TestGet get test response
 	// (GET /test)
 	TestGet(ctx echo.Context) error
+
+	// (GET /things)
+	ListThings(ctx echo.Context) error
 }
 
 // ServerInterfaceWrapper converts echo contexts to parameters.
 type ServerInterfaceWrapper struct {
 	Handler ServerInterface
+}
+
+// GetLocal converts echo context to params.
+func (w *ServerInterfaceWrapper) GetLocal(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetLocal(ctx)
+	return err
 }
 
 // TestGet converts echo context to params.
@@ -276,6 +547,15 @@ func (w *ServerInterfaceWrapper) TestGet(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.TestGet(ctx)
+	return err
+}
+
+// ListThings converts echo context to params.
+func (w *ServerInterfaceWrapper) ListThings(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListThings(ctx)
 	return err
 }
 
@@ -327,7 +607,34 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	}
 
 	router.GET(options.BaseURL+"/test", wrapper.TestGet, options.OperationMiddlewares["TestGet"]...)
+	router.GET(options.BaseURL+"/local", wrapper.GetLocal, options.OperationMiddlewares["GetLocal"]...)
+	router.GET(options.BaseURL+"/things", wrapper.ListThings, options.OperationMiddlewares["ListThings"]...)
 
+}
+
+type BadRequestJSONResponse string
+
+type GetLocalRequestObject struct {
+}
+
+type GetLocalResponseObject interface {
+	VisitGetLocalResponse(w http.ResponseWriter) error
+}
+
+type GetLocal200JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetLocal200JSONResponse) VisitGetLocalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
 }
 
 type TestGetRequestObject struct {
@@ -344,11 +651,42 @@ func (response TestGet200Response) VisitTestGetResponse(w http.ResponseWriter) e
 	return nil
 }
 
+type ListThingsRequestObject struct {
+}
+
+type ListThingsResponseObject interface {
+	VisitListThingsResponse(w http.ResponseWriter) error
+}
+
+type ListThings400JSONResponse struct {
+	externalRef0.BadRequestJSONResponse
+}
+
+func (response ListThings400JSONResponse) VisitListThingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	if _, err := buf.WriteTo(w); err != nil {
+		return errors.Join(http.ErrAbortHandler, err)
+	}
+	return nil
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+
+	// (GET /local)
+	GetLocal(ctx context.Context, request GetLocalRequestObject) (GetLocalResponseObject, error)
 	// TestGet get test response
 	// (GET /test)
 	TestGet(ctx context.Context, request TestGetRequestObject) (TestGetResponseObject, error)
+
+	// (GET /things)
+	ListThings(ctx context.Context, request ListThingsRequestObject) (ListThingsResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -402,6 +740,29 @@ func (sh *strictHandler) visitError(ctx echo.Context, err error) error {
 	return err
 }
 
+// GetLocal operation middleware
+func (sh *strictHandler) GetLocal(ctx echo.Context) error {
+	var request GetLocalRequestObject
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.GetLocal(ctx.Request().Context(), request.(GetLocalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLocal")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetLocalResponseObject); ok {
+		return sh.visitError(ctx, validResponse.VisitGetLocalResponse(ctx.Response()))
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
 // TestGet operation middleware
 func (sh *strictHandler) TestGet(ctx echo.Context) error {
 	var request TestGetRequestObject
@@ -425,16 +786,42 @@ func (sh *strictHandler) TestGet(ctx echo.Context) error {
 	return nil
 }
 
+// ListThings operation middleware
+func (sh *strictHandler) ListThings(ctx echo.Context) error {
+	var request ListThingsRequestObject
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.ListThings(ctx.Request().Context(), request.(ListThingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListThings")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(ListThingsResponseObject); ok {
+		return sh.visitError(ctx, validResponse.VisitListThingsResponse(ctx.Response()))
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"fJAxT8MwEIX/ivVgjJK0bN6YUAeWUokBIWScl8a0sS37WoSq/HfktBSxMJ3Pd+/uvneCDWMMnl4y9AmJ",
-	"OQafOSdxt12+rS8/z06GNXsmestS7ZhtclFc8NC4Vz9SFd4/aEV9Ds4OymWViiqxUxJUn8KojA8yMKlo",
-	"7M5siWmaKjjfhzJ27yx9njd4MxIaj6sNpgriZF/SDbOoJ6YjEyocmfL5gkXd1m1pDJHeRAeNu7qtF6gQ",
-	"jQwzUSPMUh5bziFEJlMIVt1l8gMF1V8blm1bwm1iD42b5tex5trX/ONVocuHcTTpC7psVuWKq19n/DwD",
-	"ZeiXEw5pD41BJOqmudAUSd2RcTSxNg7T6/Q9AA==",
+	"nJJPb9NAEMW/ymrg6Npu4bQ3uFSRyiVE4oAQ2q4n9rbeP+xMAlHk745m7RSoUlTl5Blrdt9v3tsj2OhT",
+	"DBiYQB8hI6UYCEvz0XRr/LFDYulsDIyhlCal0VnDLobmgWKQf2QH9EYqPiQEDcTZhR6maaqgQ7LZJTkA",
+	"Gj6ok4zq0I4mY6fuD4oHR6qLdudFpoJfV328CsbLZXfRmnGN0nUwVZAe+5vvF/KlHBNmdvOSHolMj+fA",
+	"q9OfeP+Als+tsgp7M7pO5YXjhLZeFvzieFjjFjMGWzRedGLWUD8HZwflSGU5Jc5wVNscvTIh8oBZJWMf",
+	"BbjQuLCNcu3oLAYqCotjn1YboWHHo7QbJFafMe8xQwV7zDQTXNdt3cpgTBhMcqDhXd3W11BBMjwUi5pR",
+	"3Jeqx+Kv+FfcXXWg4Ra5xAPVv8/npm3l8zbjFjS8af68tOZprvkrw6ls1PCS51ktWeMW+SKp/wQjwrTz",
+	"3uQDaFFWQvEUDsxggws9vYh254g388gzuvevpnvmhlCVyAj01yPs8ggaBuakm2bJSzjrDjF5k2rjYPo2",
+	"/R4A",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -19,6 +19,11 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
+// BadRequest defines model for BadRequest.
+type BadRequest struct {
+	Message *string `json:"message,omitempty"`
+}
+
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
 
@@ -193,6 +198,10 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 
 }
 
+type BadRequestJSONResponse struct {
+	Message *string `json:"message,omitempty"`
+}
+
 type ResponseWithReferenceResponse struct {
 }
 
@@ -256,10 +265,11 @@ func (sh *strictHandler) visitError(ctx echo.Context, err error) error {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"NI4xT8MwFIT/inVz5LZi88bIwFIqMSAG41ywIbEtv9cyRP7vKKGMn9777m5FKEstmVkFbkWj1JKFO5zv",
-	"8Jo0njmxMQduh5ESWqqaSobDo/m3TPn4YlDzE1OIJolpm9U4Gi1mamUxPheNbKb68O0/id77gJSnssXO",
-	"KTDL3pD9Qjg8P13QB2jSecMLRc0L240NA25s8rfgZI/2uD2WyuxrgsODPdoTBlSvUeDydZ4HyK4K3NuK",
-	"a5vhEFWrOxzunlLUjmRdfLU+ob/33wEA",
+	"VI+xbvMwDIRfReBsOAn+TdvfLUOXNECHooMqMzFTmWJJJkUR+N0LOcnQ7e6gO328Qq6TVEZ2g3gFRZPK",
+	"hot5SsMOv85o3lyu7MiLTCKFcnKqvDpZ5ZZZHnFKTYlWQXW6jUxolo7YpP8IQgRzJT7CPHePpH6cMDvM",
+	"LRrQspK0bYiw5UsqNAS9c8wd7O6Ir+TjDg+oyHmZ/9v8Hx63hNt8+B4pj4EsaGspDsFrOGidQuLqI2qQ",
+	"lD8b6wJCfKhttlBGtuUHThNChOftvoE4eWl2j+bhBfWCCh1cUO1GsOnX/bo9rIKchCDCv37db6ADST4a",
+	"RD6X0oEtVYP4doWzFogwuktcre49R/N+QJQpSZ8I5vf5dwA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
