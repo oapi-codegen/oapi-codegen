@@ -1,0 +1,20 @@
+{{/*
+Shared server-side partials. These {{define}} blocks are parsed into the base
+template tree (see LoadTemplates), so every server and receiver template can
+invoke them. Names are globally unique and prefixed to avoid colliding with
+other templates in the shared define namespace.
+*/ -}}
+
+{{/*
+"server.joinHeaderLines" folds the lines of an array header into one value.
+A wrapper invokes it for a header parameter whose IsRepeatableHeader is true,
+after it has read the header's lines into its `valueList` local and in place
+of the check that there is exactly one line. It leaves the whole list in
+valueList[0], which is where the code that follows reads the value of every
+header parameter.
+*/}}
+{{define "server.joinHeaderLines" -}}
+// An array may arrive on several header lines. They carry one list, the
+// same as a single line with commas between its members.
+valueList = []string{strings.Join(valueList, ",")}
+{{- end}}

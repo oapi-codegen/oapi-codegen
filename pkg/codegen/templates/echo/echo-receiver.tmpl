@@ -56,10 +56,14 @@ func {{$opid}}{{$.Prefix}}Handler(si {{$.Prefix}}ReceiverInterface, middlewares 
         // ------------- {{if .Required}}Required{{else}}Optional{{end}} header parameter "{{.ParamName}}" -------------
         if valueList, found := ctx.Request().Header[http.CanonicalHeaderKey("{{.ParamName}}")]; found {
             var {{.GoName}} {{.TypeDef}}
+            {{if .IsRepeatableHeader -}}
+            {{template "server.joinHeaderLines"}}
+            {{- else -}}
             n := len(valueList)
             if n != 1 {
                 return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Expected one value for {{.ParamName}}, got %d", n))
             }
+            {{- end}}
             {{if .IsPassThrough}}
             {{.GoName}} = valueList[0]
             {{end}}

@@ -74,11 +74,15 @@ func {{$opid}}{{$.Prefix}}Handler(si {{$.Prefix}}ReceiverInterface, errHandler f
         // ------------- {{if .Required}}Required{{else}}Optional{{end}} header parameter "{{.ParamName}}" -------------
         if valueList, found := r.Header[http.CanonicalHeaderKey("{{.ParamName}}")]; found {
             var {{.GoName}} {{.TypeDef}}
+            {{if .IsRepeatableHeader -}}
+            {{template "server.joinHeaderLines"}}
+            {{- else -}}
             n := len(valueList)
             if n != 1 {
                 errHandler(w, r, &TooManyValuesForParamError{ParamName: "{{.ParamName}}", Count: n})
                 return
             }
+            {{- end}}
             {{if .IsPassThrough}}
             {{.GoName}} = valueList[0]
             {{end}}

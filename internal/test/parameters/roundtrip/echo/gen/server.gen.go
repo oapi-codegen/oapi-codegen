@@ -320,10 +320,9 @@ func (w *ServerInterfaceWrapper) GetHeader(ctx echo.Context) error {
 	// ------------- Optional header parameter "X-Array-Exploded" -------------
 	if valueList, found := headers[http.CanonicalHeaderKey("X-Array-Exploded")]; found {
 		var XArrayExploded []int32
-		n := len(valueList)
-		if n != 1 {
-			return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Expected one value for X-Array-Exploded, got %d", n))
-		}
+		// An array may arrive on several header lines. They carry one list, the
+		// same as a single line with commas between its members.
+		valueList = []string{strings.Join(valueList, ",")}
 
 		err = runtime.BindStyledParameterWithOptions("simple", "X-Array-Exploded", valueList[0], &XArrayExploded, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: true, Required: false, Type: "array", Format: ""})
 		if err != nil {
@@ -335,10 +334,9 @@ func (w *ServerInterfaceWrapper) GetHeader(ctx echo.Context) error {
 	// ------------- Optional header parameter "X-Array" -------------
 	if valueList, found := headers[http.CanonicalHeaderKey("X-Array")]; found {
 		var XArray []int32
-		n := len(valueList)
-		if n != 1 {
-			return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Expected one value for X-Array, got %d", n))
-		}
+		// An array may arrive on several header lines. They carry one list, the
+		// same as a single line with commas between its members.
+		valueList = []string{strings.Join(valueList, ",")}
 
 		err = runtime.BindStyledParameterWithOptions("simple", "X-Array", valueList[0], &XArray, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "array", Format: ""})
 		if err != nil {

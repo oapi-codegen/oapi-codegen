@@ -19,6 +19,9 @@ type Data struct {
 	Foo *string `json:"foo,omitempty"`
 }
 
+// Scores defines model for scores.
+type Scores = []int
+
 // NotFound defines model for NotFound.
 type NotFound = Data
 
@@ -110,6 +113,9 @@ type ClientInterface interface {
 
 	// StartJobRange performs a POST /jobs-range (the `StartJobRange` operationId) request.
 	StartJobRange(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListLinks performs a GET /links (the `ListLinks` operationId) request.
+	ListLinks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetFoo performs a GET /foo (the `GetFoo` operationId) request.
@@ -167,6 +173,19 @@ func (c *Client) StartJobOwned(ctx context.Context, reqEditors ...RequestEditorF
 // StartJobRange performs a POST /jobs-range (the `StartJobRange` operationId) request.
 func (c *Client) StartJobRange(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartJobRangeRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListLinks performs a GET /links (the `ListLinks` operationId) request.
+func (c *Client) ListLinks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListLinksRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -312,6 +331,33 @@ func NewStartJobRangeRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewListLinksRequest constructs an http.Request for the ListLinks method
+func NewListLinksRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/links"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -380,6 +426,11 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	StartJobRangeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartJobRangeResponse, error)
+
+	// ListLinksWithResponse performs a GET /links (the `ListLinks` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListLinksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListLinksResponse, error)
 }
 
 // GetFooResponse200Headers the declared response headers of an HTTP 200 response for GetFoo
@@ -631,6 +682,49 @@ func (r StartJobRangeResponse) ContentType() string {
 	return ""
 }
 
+// ListLinksResponse200Headers the declared response headers of an HTTP 200 response for ListLinks
+type ListLinksResponse200Headers struct {
+	XLink   *[]string
+	XScores *Scores
+	XTotal  *int
+}
+
+type ListLinksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListLinksResponse200Headers
+}
+
+// GetBody returns the raw response body bytes
+func (r ListLinksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListLinksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListLinksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListLinksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetFooWithResponse performs a GET /foo (the `GetFoo` operationId) request.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -684,6 +778,17 @@ func (c *ClientWithResponses) StartJobRangeWithResponse(ctx context.Context, req
 		return nil, err
 	}
 	return ParseStartJobRangeResponse(rsp)
+}
+
+// ListLinksWithResponse performs a GET /links (the `ListLinks` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListLinksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListLinksResponse, error) {
+	rsp, err := c.ListLinks(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListLinksResponse(rsp)
 }
 
 // ParseGetFooResponse parses an HTTP response from a GetFooWithResponse call
@@ -903,6 +1008,49 @@ func ParseStartJobRangeResponse(rsp *http.Response) (*StartJobRangeResponse, err
 			headers.XJobId = &value
 		}
 		response.Headers2XX = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListLinksResponse parses an HTTP response from a ListLinksWithResponse call
+func ParseListLinksResponse(rsp *http.Response) (*ListLinksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListLinksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListLinksResponse200Headers
+		if values := rsp.Header.Values("x-link"); len(values) > 0 {
+			var value []string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-link", strings.Join(values, ","), &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XLink = &value
+		}
+		if values := rsp.Header.Values("x-scores"); len(values) > 0 {
+			var value Scores
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-scores", strings.Join(values, ","), &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XScores = &value
+		}
+		if values := rsp.Header.Values("x-total"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-total", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XTotal = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

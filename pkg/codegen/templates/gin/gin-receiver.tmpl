@@ -60,11 +60,15 @@ func {{$opid}}{{$.Prefix}}Handler(si {{$.Prefix}}ReceiverInterface) gin.HandlerF
         // ------------- {{if .Required}}Required{{else}}Optional{{end}} header parameter "{{.ParamName}}" -------------
         if valueList, found := c.Request.Header[http.CanonicalHeaderKey("{{.ParamName}}")]; found {
             var {{.GoName}} {{.TypeDef}}
+            {{if .IsRepeatableHeader -}}
+            {{template "server.joinHeaderLines"}}
+            {{- else -}}
             n := len(valueList)
             if n != 1 {
                 c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Expected one value for {{.ParamName}}, got %d", n)})
                 return
             }
+            {{- end}}
             {{if .IsPassThrough}}
             {{.GoName}} = valueList[0]
             {{end}}

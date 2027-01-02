@@ -404,10 +404,9 @@ func (siw *ServerInterfaceWrapper) GetHeader(c *fiber.Ctx) error {
 	// ------------- Optional header parameter "X-Array-Exploded" -------------
 	if valueList, found := headers[http.CanonicalHeaderKey("X-Array-Exploded")]; found {
 		var XArrayExploded []int32
-		n := len(valueList)
-		if n != 1 {
-			return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("Too many values for ParamName X-Array-Exploded, 1 is required, but %d found", n))
-		}
+		// An array may arrive on several header lines. They carry one list, the
+		// same as a single line with commas between its members.
+		valueList = []string{strings.Join(valueList, ",")}
 		// Fiber returns strings that alias buffers it reuses for the next request,
 		// so the value is copied, in place, before it reaches the handler.
 		valueList[0] = strings.Clone(valueList[0])
@@ -424,10 +423,9 @@ func (siw *ServerInterfaceWrapper) GetHeader(c *fiber.Ctx) error {
 	// ------------- Optional header parameter "X-Array" -------------
 	if valueList, found := headers[http.CanonicalHeaderKey("X-Array")]; found {
 		var XArray []int32
-		n := len(valueList)
-		if n != 1 {
-			return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("Too many values for ParamName X-Array, 1 is required, but %d found", n))
-		}
+		// An array may arrive on several header lines. They carry one list, the
+		// same as a single line with commas between its members.
+		valueList = []string{strings.Join(valueList, ",")}
 		// Fiber returns strings that alias buffers it reuses for the next request,
 		// so the value is copied, in place, before it reaches the handler.
 		valueList[0] = strings.Clone(valueList[0])

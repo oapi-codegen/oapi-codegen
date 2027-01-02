@@ -23,7 +23,13 @@ type fakeReceiver struct {
 	gotContentType string
 	gotEvent       PetStatusEvent
 	gotMoved       PetMovedParams
+	gotTagged      PetTaggedParams
 	called         bool
+}
+
+func (f *fakeReceiver) HandlePetTaggedWebhook(w http.ResponseWriter, _ *http.Request, params PetTaggedParams) {
+	f.gotTagged = params
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (f *fakeReceiver) HandlePetMovedWebhook(w http.ResponseWriter, _ *http.Request, params PetMovedParams) {
@@ -98,6 +104,51 @@ func TestWebhookContentParameters(t *testing.T) {
 
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
 	assert.Equal(t, params, receiver.gotMoved)
+}
+
+// From issue-994: an array header may arrive on several header lines, which
+// carry one list. A receiver used to reject them with "Expected one value".
+func TestWebhookArrayHeaderOnSeveralLines(t *testing.T) {
+	receiver := &fakeReceiver{}
+	mux := http.NewServeMux()
+	mux.Handle("POST /hooks", PetTaggedWebhookHandler(receiver, nil))
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	send := func(t *testing.T, lines ...[2]string) int {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodPost, srv.URL+"/hooks", nil)
+		require.NoError(t, err)
+		for _, line := range lines {
+			req.Header.Add(line[0], line[1])
+		}
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+		return resp.StatusCode
+	}
+
+	t.Run("an array binds every line", func(t *testing.T) {
+		status := send(t, [2]string{"X-Tags", "shy"}, [2]string{"X-Tags", "vaccinated,senior"})
+		require.Equal(t, http.StatusNoContent, status)
+		assert.Equal(t, []string{"shy", "vaccinated", "senior"}, receiver.gotTagged.XTags)
+	})
+
+	t.Run("the initiator sends one line", func(t *testing.T) {
+		initiator, err := NewWebhookInitiator()
+		require.NoError(t, err)
+		params := PetTaggedParams{XTags: []string{"shy", "senior"}}
+		resp, err := initiator.PetTagged(context.Background(), srv.URL+"/hooks", &params)
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+		require.Equal(t, http.StatusNoContent, resp.StatusCode)
+		assert.Equal(t, params, receiver.gotTagged)
+	})
+
+	t.Run("an integer takes one line", func(t *testing.T) {
+		status := send(t, [2]string{"X-Tags", "shy"}, [2]string{"X-Priority", "1"}, [2]string{"X-Priority", "2"})
+		assert.Equal(t, http.StatusBadRequest, status)
+	})
 }
 
 // TestWebhookInitiatorRequestEditor verifies WithWebhookRequestEditorFn
