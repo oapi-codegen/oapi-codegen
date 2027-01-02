@@ -20,12 +20,21 @@ const (
 {{if and (not $.SkipEnumValidate) (not $Enum.SkipValidate)}}
 // Valid indicates whether the value is a known member of the {{$Enum.TypeName}} enum.
 func (e {{$Enum.TypeName}}) Valid() bool {
+    {{- if $Enum.CaseInsensitive}}
+    switch {
+    {{range $name, $value := $values}}case strings.EqualFold(string(e), string({{$name}})):
+        return true
+    {{end}}default:
+        return false
+    }
+    {{- else}}
     switch e {
     {{range $name, $value := $values}}case {{$name}}:
         return true
     {{end}}default:
         return false
     }
+    {{- end}}
 }
 {{end -}}
 {{if and (not $.SkipEnumValues) (not $Enum.SkipValues)}}

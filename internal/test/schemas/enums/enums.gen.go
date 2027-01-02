@@ -79,8 +79,42 @@ func (Bar) Values() []Bar {
 	}
 }
 
+// Defines values for CaseInsensitiveStatus.
+const (
+	Active     CaseInsensitiveStatus = "active"
+	Done       CaseInsensitiveStatus = "Done"
+	InProgress CaseInsensitiveStatus = "in_progress"
+)
+
+// Valid indicates whether the value is a known member of the CaseInsensitiveStatus enum.
+func (e CaseInsensitiveStatus) Valid() bool {
+	switch {
+	case strings.EqualFold(string(e), string(Active)):
+		return true
+	case strings.EqualFold(string(e), string(Done)):
+		return true
+	case strings.EqualFold(string(e), string(InProgress)):
+		return true
+	default:
+		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the CaseInsensitiveStatus enum,
+// in the order the spec lists them.
+func (CaseInsensitiveStatus) Values() []CaseInsensitiveStatus {
+	return []CaseInsensitiveStatus{
+		Active,
+		InProgress,
+		Done,
+	}
+}
+
 // Bar defines model for Bar.
 type Bar string
+
+// CaseInsensitiveStatus defines model for CaseInsensitiveStatus.
+type CaseInsensitiveStatus string
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -158,11 +192,27 @@ type ClientInterface interface {
 
 	// GetFoo performs a GET /foo (the `GetFoo` operationId) request.
 	GetFoo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetStatus performs a GET /status (the `GetStatus` operationId) request.
+	GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetFoo performs a GET /foo (the `GetFoo` operationId) request.
 func (c *Client) GetFoo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetFooRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetStatus performs a GET /status (the `GetStatus` operationId) request.
+func (c *Client) GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -183,6 +233,33 @@ func NewGetFooRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/foo"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetStatusRequest constructs an http.Request for the GetStatus method
+func NewGetStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -248,6 +325,11 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetFooWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFooResponse, error)
+
+	// GetStatusWithResponse performs a GET /status (the `GetStatus` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetStatusResponse, error)
 }
 
 type GetFooResponse struct {
@@ -291,6 +373,47 @@ func (r GetFooResponse) ContentType() string {
 	return ""
 }
 
+type GetStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CaseInsensitiveStatus
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetStatusResponse) GetJSON200() *CaseInsensitiveStatus {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetFooWithResponse performs a GET /foo (the `GetFoo` operationId) request.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -300,6 +423,17 @@ func (c *ClientWithResponses) GetFooWithResponse(ctx context.Context, reqEditors
 		return nil, err
 	}
 	return ParseGetFooResponse(rsp)
+}
+
+// GetStatusWithResponse performs a GET /status (the `GetStatus` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetStatusResponse, error) {
+	rsp, err := c.GetStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetStatusResponse(rsp)
 }
 
 // ParseGetFooResponse parses an HTTP response from a GetFooWithResponse call
@@ -328,11 +462,40 @@ func ParseGetFooResponse(rsp *http.Response) (*GetFooResponse, error) {
 	return response, nil
 }
 
+// ParseGetStatusResponse parses an HTTP response from a GetStatusWithResponse call
+func ParseGetStatusResponse(rsp *http.Response) (*GetStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CaseInsensitiveStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
 	// (GET /foo)
 	GetFoo(ctx echo.Context) error
+
+	// (GET /status)
+	GetStatus(ctx echo.Context) error
 }
 
 // ServerInterfaceWrapper converts echo contexts to parameters.
@@ -346,6 +509,15 @@ func (w *ServerInterfaceWrapper) GetFoo(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.GetFoo(ctx)
+	return err
+}
+
+// GetStatus converts echo context to params.
+func (w *ServerInterfaceWrapper) GetStatus(ctx echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetStatus(ctx)
 	return err
 }
 
@@ -397,6 +569,7 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	}
 
 	router.GET(options.BaseURL+"/foo", wrapper.GetFoo, options.OperationMiddlewares["GetFoo"]...)
+	router.GET(options.BaseURL+"/status", wrapper.GetStatus, options.OperationMiddlewares["GetStatus"]...)
 
 }
 
@@ -405,13 +578,14 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"VFLRbtUwDP0Vy/AYbu/GWx+R2ITEHzA0RYl7a9TaUexOukz9d5T0ssGTTxwf+djHr5h0LSokbji+oqWZ",
-	"1tjhl1hbINlWHH8gBnxQxdDzHcMb+nSgu38L4Hi0ABjw+UH1udXgz4B+LYQjmleWC+77HpBl0tYuk6XK",
-	"xVkFR/wq2woWhZ1/x5YbIWmmCwmsmzmUqnlLBC9x4QyPCpxJnCemajBphaa+/W5kT+JzdIiVgNbiVzja",
-	"W4Ck4pEFrMREFmC+lpnEAiwUM8sFMl/YLTzJLTF4jby0n00yVUtaG08rJF0WzgRxcqogWte43KSfngQD",
-	"OvvSZz8WPTSBhgFfqNox893pfDrjHlALSSyMI34+nU/3GLBEn7s3w6R9WxfyFrRQ7T2+ZRzxkfzYfSUr",
-	"Kkadcn8+t9BmJemsWMrCqfOGX6by7n9D7LR24sdKE474YXi/lOGv+mb1/uZnrDVeDzv/t/E7m4NO7WBu",
-	"ZrSqfd//DAA=",
+	"pFLBbtRADP0Vy3Cc3WzLLUcKrSpx40hRNUqc7KDEHtnOiqXKv6OZXbZFFC6c7Dh+Yz+/94SdzFmY2A3b",
+	"J7RuT3Os6fuoJRAvM7ZfEAPeimCo9ZrDJducsquXDXD6KAEw4OOtyGPpwa8B/ZgJWzTXxCOuAW+i0T0b",
+	"sSVPB/rs0Rd7OT12pY4BEz9mlVHJDAN+EKY/Hwz4fTPKpmA3XcLWdaF1XQt4kPJqT9Zpyp6EscWPvMxg",
+	"kZOnH7HUWuikp5EY5sUcskq/dASHOKUe7gRST+xpSKQGgyiUQeXvQvbAvo8OUQlozn6E00oWoBP2mBgs",
+	"x44swP6Y98QWYKLYJx6hT2NyCw98LjSuMU3lz8I9qXWiBScKnUxT6gni4KTAonOczqtvHxgDevKp3uOk",
+	"ZlMWLOc6kNqJ89V2t92Vy0smjjlhi++2u+01BszR9/X2zSD1WiN5CZJJ64z7Hlu8Iz8JrGRZ2KhCrne7",
+	"EgpX4oqKOU+pq7jmmwk/m6xkyWmuwLdKA7b4pnm2Y/Nr++Kn9aJxVI1HrHL+LuOnZA4yFFeexShda8DG",
+	"Lnb6G5Wz4f6Tzb9IvO7wV2jcLKrEDnbpWNf15wA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

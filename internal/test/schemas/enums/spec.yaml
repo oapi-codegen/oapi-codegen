@@ -22,6 +22,17 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Bar'
+  # From issue-1137: endpoint referencing CaseInsensitiveStatus so pruning keeps it.
+  /status:
+    get:
+      operationId: GetStatus
+      responses:
+        "200":
+          description: Current status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseInsensitiveStatus'
 
 components:
   schemas:
@@ -42,3 +53,12 @@ components:
         - ' Foo '
         - _Foo_
         - "1"
+
+    # From issue-1137: case-insensitive string enum validation via x-go-enum-ci
+    CaseInsensitiveStatus:
+      type: string
+      x-go-enum-ci: true
+      enum:
+        - active
+        - in_progress
+        - Done
