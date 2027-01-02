@@ -43,6 +43,10 @@ type Schema struct {
 	// See https://github.com/oapi-codegen/oapi-codegen/issues/2412
 	OpenEnum bool
 
+	// CaseInsensitiveEnum is set when the schema carries `x-go-enum-ci: true`.
+	// Generated Valid() checks compare string enum values with strings.EqualFold.
+	CaseInsensitiveEnum bool
+
 	Properties               []Property       // For an object, the fields with names
 	HasAdditionalProperties  bool             // Whether we support additional properties
 	AdditionalPropertiesType *Schema          // And if we do, their type
@@ -426,6 +430,9 @@ type EnumDefinition struct {
 	// Set for open enums: their type is an alias of the bare primitive,
 	// which cannot carry methods.
 	SkipValues bool
+	// CaseInsensitive makes Valid() compare string enum values with
+	// strings.EqualFold when `x-go-enum-ci: true` is set on the schema.
+	CaseInsensitive bool
 	// ValueWrapper wraps the value. It's used to conditionally apply quotes
 	// around strings.
 	ValueWrapper string
@@ -2019,6 +2026,17 @@ func (s *Schema) buildEnumValues(enumSource []any, extensions map[string]any, pa
 				break
 			}
 		}
+	}
+
+	if extension, ok := extensions[extGoEnumCI]; ok {
+		ci, err := extParseGoEnumCI(extension)
+		if err != nil {
+			return fmt.Errorf("invalid value for %q: %w", extGoEnumCI, err)
+		}
+		if ci && s.GoType != "string" {
+			return fmt.Errorf("%q is only supported on string enums, got %s", extGoEnumCI, s.GoType)
+		}
+		s.CaseInsensitiveEnum = ci
 	}
 
 	// With output-options.naming.explicit-names set to verbatim, a name

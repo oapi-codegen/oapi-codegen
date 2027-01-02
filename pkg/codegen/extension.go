@@ -28,6 +28,7 @@ const (
 	extPropExtraTags     = "x-oapi-codegen-extra-tags"
 	extEnumVarNames      = "x-enum-varnames"
 	extEnumNames         = "x-enumNames"
+	extGoEnumCI          = "x-go-enum-ci"
 	extDeprecationReason = "x-deprecated-reason"
 	extOrder             = "x-order"
 	// extOapiCodegenEnumMerge chooses how schema-merging-behavior v3 merges
@@ -163,6 +164,14 @@ func extParseEnumVarNames(extPropValue any) ([]string, error) {
 		names[i] = vs
 	}
 	return names, nil
+}
+
+func extParseGoEnumCI(extPropValue any) (bool, error) {
+	ci, ok := extPropValue.(bool)
+	if !ok {
+		return false, fmt.Errorf("failed to convert type: %T", extPropValue)
+	}
+	return ci, nil
 }
 
 func extParseDeprecationReason(extPropValue any) (string, error) {

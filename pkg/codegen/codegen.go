@@ -1813,13 +1813,14 @@ func GenerateEnums(t *template.Template, types []TypeDefinition) (string, error)
 				constType = tp.Schema.GoType
 			}
 			enums = append(enums, EnumDefinition{
-				Schema:         tp.Schema,
-				TypeName:       tp.TypeName,
-				ConstType:      constType,
-				SkipValidate:   tp.Schema.OpenEnum,
-				SkipValues:     tp.Schema.OpenEnum,
-				ValueWrapper:   wrapper,
-				PrefixTypeName: globalState.options.Compatibility.AlwaysPrefixEnumValues || tp.ForceEnumPrefix,
+				Schema:          tp.Schema,
+				TypeName:        tp.TypeName,
+				ConstType:       constType,
+				SkipValidate:    tp.Schema.OpenEnum,
+				SkipValues:      tp.Schema.OpenEnum,
+				CaseInsensitive: tp.Schema.CaseInsensitiveEnum,
+				ValueWrapper:    wrapper,
+				PrefixTypeName:  globalState.options.Compatibility.AlwaysPrefixEnumValues || tp.ForceEnumPrefix,
 			})
 		}
 	}

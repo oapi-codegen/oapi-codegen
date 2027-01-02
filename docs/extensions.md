@@ -625,6 +625,51 @@ type ClientTypeWithVarNamesExtension string
 
 You can see this in more detail in [the example code](../examples/extensions/xenumnames/).
 
+## `x-go-enum-ci`
+
+Generate case-insensitive enum validation in the `Valid()` method of a string enum.
+
+By default, `Valid()` checks exact equality against each enum constant. Setting `x-go-enum-ci: true` switches `Valid()` to compare values using `strings.EqualFold`, while keeping the generated constant values unchanged.
+
+```yaml
+openapi: "3.0.0"
+info:
+  version: 1.0.0
+  title: x-go-enum-ci
+components:
+  schemas:
+    Status:
+      type: string
+      x-go-enum-ci: true
+      enum:
+        - active
+        - inactive
+```
+
+From here, we get:
+
+```go
+// Defines values for Status.
+const (
+	Active   Status = "active"
+	Inactive Status = "inactive"
+)
+
+// Valid indicates whether the value is a known member of the Status enum.
+func (e Status) Valid() bool {
+	switch {
+	case strings.EqualFold(string(e), string(Active)):
+		return true
+	case strings.EqualFold(string(e), string(Inactive)):
+		return true
+	default:
+		return false
+	}
+}
+```
+
+`x-go-enum-ci` accepts a boolean and is only supported on string enums. It has no effect when `output-options.skip-enum-validate` is `true` or on open enums (which do not generate a `Valid()` method).
+
 ## `x-deprecated-reason`
 
 Add a GoDoc deprecation warning to a type.

@@ -64,3 +64,26 @@ func TestIllegalEnumNames(t *testing.T) {
 	require.Equal(t, `"_Foo_"`, constDefs["BarUnderscoreFoo"])
 	require.Equal(t, `"1"`, constDefs["BarN1"])
 }
+
+// From issue-1137: x-go-enum-ci generates case-insensitive Valid() checks.
+func TestCaseInsensitiveEnumValid(t *testing.T) {
+	testCases := []struct {
+		name  string
+		value CaseInsensitiveStatus
+		want  bool
+	}{
+		{name: "exact lowercase", value: "active", want: true},
+		{name: "uppercase", value: "ACTIVE", want: true},
+		{name: "mixed case underscore", value: "In_Progress", want: true},
+		{name: "exact mixed case", value: "Done", want: true},
+		{name: "lowercase variant", value: "done", want: true},
+		{name: "unknown value", value: "archived", want: false},
+		{name: "empty value", value: "", want: false},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, tc.value.Valid())
+		})
+	}
+}
