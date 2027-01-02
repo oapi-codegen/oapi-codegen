@@ -37,6 +37,15 @@ func (e Sort) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Sort enum,
+// in the order the spec lists them.
+func (Sort) Values() []Sort {
+	return []Sort{
+		SortAsc,
+		SortDesc,
+	}
+}
+
 // Defines values for GetThingParamsSort.
 const (
 	GetThingParamsSortAsc  GetThingParamsSort = "asc"
@@ -52,6 +61,15 @@ func (e GetThingParamsSort) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the GetThingParamsSort enum,
+// in the order the spec lists them.
+func (GetThingParamsSort) Values() []GetThingParamsSort {
+	return []GetThingParamsSort{
+		GetThingParamsSortAsc,
+		GetThingParamsSortDesc,
 	}
 }
 

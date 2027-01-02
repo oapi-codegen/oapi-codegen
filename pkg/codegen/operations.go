@@ -154,6 +154,17 @@ func (pd *ParameterDefinition) IsStyled() bool {
 	return p.Schema != nil
 }
 
+// IsRepeatableHeader reports whether this is a header parameter that may
+// arrive on several header lines: one whose schema is an array. The lines of
+// a header carry one list, the same as a single line with commas between its
+// members (RFC 9110, section 5.3), and commas are also what separates the
+// members of an array in a header, so the generated server joins the lines
+// before it binds them. Every other header parameter has to arrive on exactly
+// one line.
+func (pd *ParameterDefinition) IsRepeatableHeader() bool {
+	return pd.In == "header" && pd.IsStyled() && pd.SchemaType() == "array"
+}
+
 // Style returns the parameter's serialization style for the templates, as
 // the contents of a string literal (see goStringContent).
 func (pd *ParameterDefinition) Style() string {
@@ -262,34 +273,36 @@ var reservedVariableNames = map[string]struct{}{
 	"url":       {},
 
 	// Arguments, receivers and variables.
-	"body":          {},
-	"bodyReader":    {},
-	"bodyStr":       {},
-	"buf":           {},
-	"c":             {},
-	"contentType":   {},
-	"ctx":           {},
-	"data":          {},
-	"decErr":        {},
-	"err":           {},
-	"handler":       {},
-	"headers":       {},
-	"operationPath": {},
-	"paramValue":    {},
-	"params":        {},
-	"query":         {},
-	"queryURL":      {},
-	"r":             {},
-	"req":           {},
-	"reqEditors":    {},
-	"request":       {},
-	"response":      {},
-	"rsp":           {},
-	"server":        {},
-	"serverURL":     {},
-	"sh":            {},
-	"siw":           {},
-	"w":             {},
+	"body":            {},
+	"bodyReader":      {},
+	"bodyStr":         {},
+	"buf":             {},
+	"c":               {},
+	"contentType":     {},
+	"ctx":             {},
+	"data":            {},
+	"decErr":          {},
+	"err":             {},
+	"handler":         {},
+	"headers":         {},
+	"operationPath":   {},
+	"paramValue":      {},
+	"params":          {},
+	"plainValue":      {},
+	"query":           {},
+	"queryURL":        {},
+	"r":               {},
+	"req":             {},
+	"reqEditors":      {},
+	"request":         {},
+	"response":        {},
+	"rsp":             {},
+	"server":          {},
+	"serverURL":       {},
+	"sh":              {},
+	"siw":             {},
+	"structuredValue": {},
+	"w":               {},
 }
 
 // isReservedVariableName returns whether the generated functions already use
@@ -1165,10 +1178,7 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 					// Use the same body-type name as the server-side
 					// GenerateResponseDefinitions ("Body" suffixed so it
 					// doesn't collide with the strict envelope's struct
-					// wrapper) as the schema-path root. The canonical
-					// declaration happens server-side; here we just point
-					// RefType at the same name so the JSON<status> field
-					// renders as a pointer to it.
+					// wrapper) as the schema-path root.
 					responseBodyTypeName := o.OperationId + responseName + tag + "ResponseBody"
 					schemaPath := []string{responseBodyTypeName}
 					responseSchema, err := GenerateGoSchema(contentType.Schema, schemaPath)
@@ -1188,6 +1198,18 @@ func (o *OperationDefinition) GetResponseTypeDefinitions() ([]ResponseTypeDefini
 						if externalPkg := externalPackageFor(o.PathItemRef); externalPkg != "" {
 							responseSchema.RefType = fmt.Sprintf("%s.%s", externalPkg, responseBodyTypeName)
 						} else {
+							// The server side declares the root of a JSON
+							// response under this same name. For XML, YAML
+							// and HAL+JSON its name is another one, or it
+							// declares nothing, so the root is handed on
+							// with the types nested in it, and
+							// operationTypeDefs declares whichever of them
+							// the operation doesn't have yet (issue #2774).
+							responseSchema.AdditionalTypes = append(responseSchema.AdditionalTypes, TypeDefinition{
+								TypeName: responseBodyTypeName,
+								JsonName: responseBodyTypeName,
+								Schema:   responseSchema,
+							})
 							responseSchema.RefType = responseBodyTypeName
 						}
 					}
@@ -1328,6 +1350,49 @@ func (o *OperationDefinition) RequestObjectField(param ParameterDefinition) stri
 		return "P" + name
 	}
 	return name
+}
+
+// A strict server hands its handler the request body which the operation
+// declares for the media type of the request. It parses the Content-Type
+// header once, into the two variables named here, and tries the declared
+// bodies as the cases of one switch: RequestBodiesByMediaType gives their
+// order, and RequestMediaTypeCase the condition of each.
+const (
+	requestMediaTypeVar       = "mediaType"
+	requestMediaTypeParamsVar = "mediaTypeParams"
+)
+
+// RequestMediaTypeVars returns the variables a strict server assigns the
+// result of mime.ParseMediaType to, for the Content-Type of the request. The
+// parameters have a variable only if a declared media type has parameters to
+// compare them with. The error has none: a parameter which cannot be parsed
+// still leaves the media type, and a header which cannot be parsed at all
+// leaves it empty, which no declared media type is.
+func (o *OperationDefinition) RequestMediaTypeVars() string {
+	params := "_"
+	if slices.ContainsFunc(o.Bodies, func(body RequestBodyDefinition) bool {
+		_, declared := body.mediaType()
+		return len(declared) > 0
+	}) {
+		params = requestMediaTypeParamsVar
+	}
+	return requestMediaTypeVar + ", " + params + ", _"
+}
+
+// RequestBodiesByMediaType returns the bodies in the order in which a strict
+// server tries them for a request, which gets the first whose media type it
+// names. That is the order of Bodies, but for a media type declared with
+// parameters, such as application/json; profile="a": it comes before the
+// same media type declared with fewer or none, which would otherwise take
+// its requests.
+func (o *OperationDefinition) RequestBodiesByMediaType() []RequestBodyDefinition {
+	bodies := slices.Clone(o.Bodies)
+	slices.SortStableFunc(bodies, func(a, b RequestBodyDefinition) int {
+		_, paramsA := a.mediaType()
+		_, paramsB := b.mediaType()
+		return cmp.Compare(len(paramsB), len(paramsA))
+	})
+	return bodies
 }
 
 // RequestBodyDefinition describes a request body
@@ -1486,6 +1551,40 @@ func (r RequestBodyDefinition) DecodedByFiberBinder() bool {
 	}
 	return mediaType == "application/json" ||
 		(strings.HasPrefix(mediaType, "application/") && strings.HasSuffix(mediaType, "+json"))
+}
+
+// mediaType returns the media type this body is declared for, as
+// mime.ParseMediaType gives that of a request: in lower case, and apart from
+// its parameters, whose names are in lower case too.
+//
+// A key which is no media type is compared as it is written. No request
+// names it, since its Content-Type cannot be parsed either.
+func (r RequestBodyDefinition) mediaType() (string, map[string]string) {
+	mediaType, params, err := mime.ParseMediaType(r.ContentType)
+	if mediaType == "" {
+		return strings.ToLower(strings.TrimSpace(r.ContentType)), nil
+	}
+	if err != nil {
+		// The parameters could not be parsed, and the media type could.
+		return mediaType, nil
+	}
+	return mediaType, params
+}
+
+// RequestMediaTypeCase returns the Go expression by which a strict server
+// tells that a request is for this body: the request names its media type,
+// whatever the case, and has every parameter the media type is declared
+// with. Parameters the request has besides, such as a charset, are not
+// compared. So a request for application/json-patch+json is not one for
+// application/json, and one for application/json; charset=utf-8 is.
+func (r RequestBodyDefinition) RequestMediaTypeCase() string {
+	mediaType, params := r.mediaType()
+	var expr strings.Builder
+	expr.WriteString(requestMediaTypeVar + " == " + StringToGoString(mediaType))
+	for _, name := range SortedMapKeys(params) {
+		expr.WriteString(" && " + requestMediaTypeParamsVar + "[" + StringToGoString(name) + "] == " + StringToGoString(params[name]))
+	}
+	return expr.String()
 }
 
 // IsFormdata returns whether this body is form-urlencoded
@@ -1807,6 +1906,13 @@ func (r ResponseContentDefinition) HasFixedContentType() bool {
 	return !strings.Contains(r.ContentType, "*")
 }
 
+// IsApplicationJSON reports whether the content type is application/json
+// itself. That is the type a framework's own JSON writer sends, so a response
+// declared with it needs nothing from the generated code to arrive as declared.
+func (r ResponseContentDefinition) IsApplicationJSON() bool {
+	return r.ContentType == "application/json"
+}
+
 func (r ResponseContentDefinition) NameTagOrContentType() string {
 	if r.NameTag != "" {
 		return r.NameTag
@@ -1942,6 +2048,13 @@ func (h ResponseHeaderDefinition) SchemaType() string {
 	return ""
 }
 
+// IsRepeatableHeader reports whether this header may arrive on several header
+// lines: one whose schema is an array. The generated client joins the lines
+// before it binds them. See ParameterDefinition.IsRepeatableHeader.
+func (h ResponseHeaderDefinition) IsRepeatableHeader() bool {
+	return h.SchemaType() == "array"
+}
+
 // SchemaTypes returns the members of this header's OpenAPI 3.1 multi-type
 // union with the "null" nullability marker stripped, or nil when the schema
 // declares at most one non-null type. See ParameterDefinition.SchemaTypes.
@@ -2042,6 +2155,10 @@ func OperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, error) {
 		// Each path can have a number of operations, POST, GET, OPTIONS, etc.
 		pathOps := pathItem.Operations()
 		for _, opName := range SortedMapKeys(pathOps) {
+			// The method is written into line comments as it is too.
+			if err := checkHTTPMethod(opName, fmt.Sprintf("HTTP method in path %q", requestPath)); err != nil {
+				return nil, err
+			}
 			// NOTE that this is a reference to the existing copy of the Operation, so any modifications will modify our shared copy of the spec
 			op := pathOps[opName]
 
@@ -2240,6 +2357,9 @@ func WebhookOperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, er
 
 		pathOps := pathItem.Operations()
 		for _, opName := range SortedMapKeys(pathOps) {
+			if err := checkHTTPMethod(opName, fmt.Sprintf("HTTP method in webhook %q", webhookName)); err != nil {
+				return nil, err
+			}
 			op := pathOps[opName]
 
 			// Prefer an explicit operationId on the webhook operation;
@@ -2398,6 +2518,9 @@ func CallbackOperationDefinitions(swagger *openapi3.T) ([]OperationDefinition, e
 
 					cbOps := cbPathItem.Operations()
 					for _, opName := range SortedMapKeys(cbOps) {
+						if err := checkHTTPMethod(opName, fmt.Sprintf("HTTP method in callback %q", callbackName)); err != nil {
+							return nil, err
+						}
 						op := cbOps[opName]
 
 						operationId := op.OperationID
@@ -2926,27 +3049,40 @@ func GenerateResponseDefinitions(operationID string, responses map[string]*opena
 			rd.Description = *response.Description
 		}
 		if IsGoTypeReference(responseOrRef.Ref) {
+			// The strict-server templates embed the reusable envelope of a
+			// $ref'd response as <Ref><Tag>Response. strict-responses.tmpl
+			// declares that envelope under the component's own name, in whichever
+			// package generates the document the component is in. So a ref which
+			// is relative to the operation's own document is named after its
+			// component, and not by RefPathToGoType: that returns the name of the
+			// response's model type, which follows x-go-name and the collision
+			// resolver of the root spec, and is a name no envelope is declared
+			// under (issues #2746 and #2747).
+			refParts := strings.Split(responseOrRef.Ref, "/")
+			componentName := SchemaNameToTypeName(refParts[len(refParts)-1])
+
 			var refType string
-			if externalPkg != "" && strings.HasPrefix(responseOrRef.Ref, "#") {
-				// The operation came from an externally-ref'd path item and this
-				// response ref is relative to that external file, so the
-				// referenced response actually lives in the imported package
-				// (issue #2308). Resolve the name in the context of the external
-				// document: derive it straight from the ref's component name
-				// rather than via RefPathToGoType, which resolves "#" refs
-				// against the *root* spec and would apply the root spec's
-				// collision resolution / x-go-name -- a name the imported
-				// package never generated. Refs that already target another file
-				// (handled below) are qualified by RefPathToGoType itself.
-				refParts := strings.Split(responseOrRef.Ref, "/")
-				refType = fmt.Sprintf("%s.%s", externalPkg, SchemaNameToTypeName(refParts[len(refParts)-1]))
-			} else {
-				// Convert the reference path to Go type
+			switch {
+			case !strings.HasPrefix(responseOrRef.Ref, "#"):
+				// The ref names another file, and RefPathToGoType qualifies the
+				// name with that file's package.
 				var err error
 				refType, err = RefPathToGoType(responseOrRef.Ref)
 				if err != nil {
 					return nil, fmt.Errorf("error turning reference (%s) into a Go type: %w", responseOrRef.Ref, err)
 				}
+			case externalPkg != "":
+				// The operation came from an externally-ref'd path item, so its
+				// own document is the external file, and the response lives in
+				// the imported package (issue #2308).
+				refType = fmt.Sprintf("%s.%s", externalPkg, componentName)
+			default:
+				// Only a whole component has an envelope. RefPathToGoType is
+				// called for its check of that, not for the name it returns.
+				if _, err := RefPathToGoType(responseOrRef.Ref); err != nil {
+					return nil, fmt.Errorf("error turning reference (%s) into a Go type: %w", responseOrRef.Ref, err)
+				}
+				refType = componentName
 			}
 			// Check if this ref is already used by another response definition. If not use the ref
 			// If we let multiple response definitions alias to same response it will break the type switch

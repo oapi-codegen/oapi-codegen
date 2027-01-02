@@ -102,8 +102,109 @@ paths:
                           problem:
                             type: string
                             enum: [unreachable, rejected]
+  # From issue-2774: the root of such a response needs a type of its own when it
+  # is a union or has additionalProperties. The client names it after its short
+  # name for the media type, and nothing declared a type of that name.
+  /roots:
+    get:
+      operationId: getRoots
+      responses:
+        "200":
+          description: XML whose root is a union
+          content:
+            application/xml:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      label:
+                        type: string
+                  - type: object
+                    properties:
+                      count:
+                        type: integer
+        "201":
+          description: YAML whose root has additionalProperties
+          content:
+            application/yaml:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                additionalProperties:
+                  type: integer
+        "202":
+          description: HAL+JSON whose root is a union
+          content:
+            application/hal+json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      href:
+                        type: string
+                  - type: object
+                    properties:
+                      templated:
+                        type: boolean
+  # From issue-2749: a strict server types the form or text body of a shared
+  # response by its schema, and the types nested in it are named after the
+  # component. Two operations use the response, and each has a copy of the
+  # types under names of its own.
+  /submissions:
+    get:
+      operationId: listSubmissions
+      responses:
+        "204":
+          description: none
+        "400":
+          $ref: '#/components/responses/formFailure'
+        "406":
+          $ref: '#/components/responses/textFailure'
+    post:
+      operationId: createSubmission
+      responses:
+        "201":
+          description: created
+        "400":
+          $ref: '#/components/responses/formFailure'
 components:
   responses:
+    formFailure:
+      description: Form response component with the nested types that carry methods
+      content:
+        application/x-www-form-urlencoded:
+          schema:
+            type: object
+            required: [cause]
+            properties:
+              cause:
+                type: string
+                enum: [expired, revoked]
+              # A union, which needs accessor methods.
+              hint:
+                oneOf:
+                  - type: string
+                  - type: integer
+              # An object with additionalProperties, which needs marshalers.
+              limits:
+                type: object
+                properties:
+                  unit:
+                    type: string
+                additionalProperties:
+                  type: integer
+    textFailure:
+      description: Text response component with an inline enum
+      content:
+        text/plain:
+          schema:
+            type: object
+            properties:
+              level:
+                type: string
+                enum: [warning, fatal]
     xmlFailure:
       description: XML-only response component with an inline enum
       content:

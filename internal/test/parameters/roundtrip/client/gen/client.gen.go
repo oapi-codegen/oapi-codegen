@@ -31,6 +31,15 @@ func (e EnumParamsParamsEnumPathParam) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the EnumParamsParamsEnumPathParam enum,
+// in the order the spec lists them.
+func (EnumParamsParamsEnumPathParam) Values() []EnumParamsParamsEnumPathParam {
+	return []EnumParamsParamsEnumPathParam{
+		N100,
+		N200,
+	}
+}
+
 // ComplexObject defines model for ComplexObject.
 type ComplexObject struct {
 	Id      int    `json:"Id"`
@@ -821,7 +830,7 @@ func NewGetContentObjectRequest(server string, param ComplexObject) (*http.Reque
 	if err != nil {
 		return nil, err
 	}
-	pathParam0 = string(pathParamBuf0)
+	pathParam0 = runtime.EscapePathContent(string(pathParamBuf0))
 
 	serverURL, err := url.Parse(server)
 	if err != nil {
@@ -2400,7 +2409,7 @@ func NewGetVendorJsonPathRequest(server string, param ComplexObject) (*http.Requ
 	if err != nil {
 		return nil, err
 	}
-	pathParam0 = string(pathParamBuf0)
+	pathParam0 = runtime.EscapePathContent(string(pathParamBuf0))
 
 	serverURL, err := url.Parse(server)
 	if err != nil {

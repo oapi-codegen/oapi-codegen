@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -46,6 +48,7 @@ func TestEchoParameterRoundTrip(t *testing.T) {
 	e := echo.New()
 	echogen.RegisterHandlers(e, &s)
 	testImpl(t, e, true)
+	testMalformedContentPath(t, e)
 }
 
 func TestEchoV5ParameterRoundTrip(t *testing.T) {
@@ -53,6 +56,7 @@ func TestEchoV5ParameterRoundTrip(t *testing.T) {
 	e := echov5.New()
 	echov5gen.RegisterHandlers(e, &s)
 	testImpl(t, e, true)
+	testMalformedContentPath(t, e)
 }
 
 func TestChiParameterRoundTrip(t *testing.T) {
@@ -60,6 +64,7 @@ func TestChiParameterRoundTrip(t *testing.T) {
 	r := chi.NewRouter()
 	handler := chigen.HandlerFromMux(&s, r)
 	testImpl(t, handler, true)
+	testMalformedContentPath(t, handler)
 }
 
 func TestGinParameterRoundTrip(t *testing.T) {
@@ -89,6 +94,7 @@ func TestFiberParameterRoundTrip(t *testing.T) {
 	app := fiber.New()
 	fibergen.RegisterHandlers(app, &s)
 	testImpl(t, adaptor.FiberApp(app), true)
+	testMalformedContentPath(t, adaptor.FiberApp(app))
 }
 
 func TestFiberV3ParameterRoundTrip(t *testing.T) {
@@ -96,6 +102,7 @@ func TestFiberV3ParameterRoundTrip(t *testing.T) {
 	app := fiberv3.New()
 	fiberv3gen.RegisterHandlers(app, &s)
 	testImpl(t, adaptorv3.FiberApp(app), true)
+	testMalformedContentPath(t, adaptorv3.FiberApp(app))
 }
 
 func TestStdHttpParameterRoundTrip(t *testing.T) {
@@ -307,6 +314,10 @@ func testImpl(t *testing.T, handler http.Handler, routesEncodedSlash bool) {
 
 		t.Run("string escaping", func(t *testing.T) {
 			testStringEscaping(t, handler, routesEncodedSlash)
+		})
+
+		t.Run("content escaping", func(t *testing.T) {
+			testContentPathEscaping(t, handler, routesEncodedSlash)
 		})
 
 		t.Run("content-based", func(t *testing.T) {
@@ -757,6 +768,171 @@ func testJSONCodec(t *testing.T, handler http.Handler) {
 			handler.ServeHTTP(rec, req)
 			require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
 			assert.Equal(t, 1, codec.unmarshals, "server")
+		})
+	}
+}
+
+// A client may percent-encode the value of a path parameter which is declared
+// with content, so that it stays one path segment: any client which is not
+// generated here, and a generated one whose application chooses to (issue
+// #2745). Every server has to decode such a segment before it reads the value,
+// whether the value is JSON or a string that is passed through.
+func testContentPathEscaping(t *testing.T, handler http.Handler, routesEncodedSlash bool) {
+	for _, value := range []string{"plain", "a b", "a?b", "a#b", "100%", "a%2Fb", "a/b", "50% off/sale", "emoji🎉"} {
+		wantCode := http.StatusOK
+		if !routesEncodedSlash && strings.Contains(value, "/") {
+			wantCode = http.StatusNotFound
+		}
+		object := paramclient.ComplexObject{
+			Object:  paramclient.Object{FirstName: value, Role: "admin"},
+			Id:      12345,
+			IsAdmin: true,
+		}
+		objectJSON, err := json.Marshal(object)
+		require.NoError(t, err)
+
+		t.Run("json/"+value, func(t *testing.T) {
+			checkContentPath(t, handler, wantCode, "/contentObject/", string(objectJSON), object)
+		})
+		t.Run("vendor JSON/"+value, func(t *testing.T) {
+			checkContentPath(t, handler, wantCode, "/vendorJson/", string(objectJSON), object)
+		})
+		t.Run("passthrough/"+value, func(t *testing.T) {
+			checkContentPath(t, handler, wantCode, "/passThrough/", value, value)
+		})
+		t.Run("passthrough by reference/"+value, func(t *testing.T) {
+			checkContentPath(t, handler, wantCode, "/refPassThrough/", value, value)
+		})
+	}
+
+	checkJSON := func(t *testing.T, req *http.Request, want string) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+		var got paramclient.ComplexObject
+		require.NoError(t, json.NewDecoder(rec.Body).Decode(&got))
+		assert.Equal(t, want, got.Object.FirstName)
+	}
+	t.Run("generated client", func(t *testing.T) {
+		testClientContentPathEncoding(t, handler, routesEncodedSlash)
+	})
+
+	t.Run("raw JSON", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, `/contentObject/{"Object":{"firstName":"Alex"}}`, nil)
+		checkJSON(t, req, "Alex")
+	})
+	t.Run("already decoded JSON", func(t *testing.T) {
+		// Without commas or slashes the segment's escaping matches URL.Path's
+		// default encoding, so Echo and Chi receive the decoded JSON.
+		segment := url.PathEscape(`{"Object":{"firstName":"100% a%2Fb"}}`)
+		req := httptest.NewRequest(http.MethodGet, "/contentObject/"+segment, nil)
+		require.Empty(t, req.URL.RawPath)
+		checkJSON(t, req, "100% a%2Fb")
+	})
+}
+
+// The generated client writes the JSON of a content path parameter into the
+// path through the runtime's PathContentEncoder, which the application sets.
+// With PercentPathContentEncoder every value arrives, except that a router
+// which matches routes against the decoded path answers one with a '/' in it
+// with 404. With the default the client writes what it always has (issue
+// #2745).
+func testClientContentPathEncoding(t *testing.T, handler http.Handler, routesEncodedSlash bool) {
+	object := func(firstName string) paramclient.ComplexObject {
+		return paramclient.ComplexObject{
+			Object:  paramclient.Object{FirstName: firstName, Role: "admin"},
+			Id:      12345,
+			IsAdmin: true,
+		}
+	}
+	builders := map[string]func(string, paramclient.ComplexObject) (*http.Request, error){
+		"json":        paramclient.NewGetContentObjectRequest,
+		"vendor JSON": paramclient.NewGetVendorJsonPathRequest,
+	}
+
+	t.Run("percent encoder", func(t *testing.T) {
+		previous := runtime.DefaultPathContentEncoder
+		runtime.DefaultPathContentEncoder = runtime.PercentPathContentEncoder{}
+		t.Cleanup(func() { runtime.DefaultPathContentEncoder = previous })
+
+		for _, value := range []string{"plain", "a b", "a?b", "a#b", "100%", "a%2Fb", "a/b", "50% off/sale", "emoji🎉"} {
+			wantCode := http.StatusOK
+			if !routesEncodedSlash && strings.Contains(value, "/") {
+				wantCode = http.StatusNotFound
+			}
+			for name, build := range builders {
+				t.Run(name+"/"+value, func(t *testing.T) {
+					req, err := build("http://example.com", object(value))
+					require.NoError(t, err)
+					req.RequestURI = req.URL.RequestURI()
+
+					// Whatever the router does with it, the client has sent
+					// the value as one path segment.
+					assert.Equal(t, 2, strings.Count(req.URL.EscapedPath(), "/"), "URI: %s", req.RequestURI)
+					assert.Empty(t, req.URL.RawQuery)
+					assert.Empty(t, req.URL.Fragment)
+
+					rec := httptest.NewRecorder()
+					handler.ServeHTTP(rec, req)
+					require.Equal(t, wantCode, rec.Code, "body: %s", rec.Body.String())
+					if wantCode == http.StatusOK {
+						var got paramclient.ComplexObject
+						require.NoError(t, json.NewDecoder(rec.Body).Decode(&got))
+						assert.Equal(t, object(value), got)
+					}
+				})
+			}
+		}
+	})
+
+	t.Run("default encoder", func(t *testing.T) {
+		require.IsType(t, runtime.RawPathContentEncoder{}, runtime.DefaultPathContentEncoder)
+
+		for name, build := range builders {
+			t.Run(name, func(t *testing.T) {
+				// The JSON goes into the path as it is, and Go encodes the
+				// URL as it does any other: the ',' stays a ','.
+				req, err := build("http://example.com", object("a b"))
+				require.NoError(t, err)
+				assert.Contains(t, req.URL.EscapedPath(), `%22firstName%22:%22a%20b%22,%22role%22:%22admin%22`)
+
+				// A '?' in the value still starts the query.
+				req, err = build("http://example.com", object("a?b"))
+				require.NoError(t, err)
+				assert.NotEmpty(t, req.URL.RawQuery)
+			})
+		}
+	})
+}
+
+// checkContentPath sends serialized, percent-encoded as one path segment, to
+// the operation under path, and expects the handler to have read want.
+func checkContentPath[T any](t *testing.T, handler http.Handler, wantCode int, path string, serialized string, want T) {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, path+url.PathEscape(serialized), nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	require.Equal(t, wantCode, rec.Code, "body: %s", rec.Body.String())
+	if wantCode == http.StatusOK {
+		var got T
+		require.NoError(t, json.NewDecoder(rec.Body).Decode(&got))
+		assert.Equal(t, want, got)
+	}
+}
+
+// Echo and Chi route on RawPath when present. Fiber reads the request URI.
+// Supply both directly because net/http rejects bad escapes before routing.
+func testMalformedContentPath(t *testing.T, handler http.Handler) {
+	for _, path := range []string{`/contentObject/{"Object":{"firstName":"bad%zz"}}`, "/passThrough/bad%zz"} {
+		t.Run("malformed escape"+path, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req.URL.Path = path
+			req.URL.RawPath = path
+			req.RequestURI = path
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			assert.Equal(t, http.StatusBadRequest, rec.Code, "body: %s", rec.Body.String())
 		})
 	}
 }

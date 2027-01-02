@@ -8,8 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
-	"strings"
 
 	"github.com/kataras/iris/v12"
 	"github.com/oapi-codegen/runtime"
@@ -126,7 +126,13 @@ func (response GetGetMultibody200ApplicationLdPlusJSONProfilehttpswwwW3Orgnsacti
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"")
 	ctx.StatusCode(200)
 
-	return ctx.JSON(&response)
+	ctx.Record()
+	if err := ctx.JSON(&response); err != nil {
+		return err
+	}
+	// ctx.JSON has set Content-Type to application/json.
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"")
+	return nil
 }
 
 type GetGetMultibody200ApplicationLdPlusJSONProfilehttpswwwW3Orgnsactivitystreams2Response string
@@ -135,7 +141,13 @@ func (response GetGetMultibody200ApplicationLdPlusJSONProfilehttpswwwW3Orgnsacti
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams2\"")
 	ctx.StatusCode(200)
 
-	return ctx.JSON(&response)
+	ctx.Record()
+	if err := ctx.JSON(&response); err != nil {
+		return err
+	}
+	// ctx.JSON has set Content-Type to application/json.
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams2\"")
+	return nil
 }
 
 type GetObjectRequestObject struct {
@@ -151,7 +163,13 @@ func (response GetObject200ApplicationLdPlusJSONProfilehttpswwwW3Orgnsactivityst
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"")
 	ctx.StatusCode(200)
 
-	return ctx.JSON(&response)
+	ctx.Record()
+	if err := ctx.JSON(&response); err != nil {
+		return err
+	}
+	// ctx.JSON has set Content-Type to application/json.
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"")
+	return nil
 }
 
 type PostPostMultibodyRequestObject struct {
@@ -260,7 +278,8 @@ func (sh *strictHandler) GetObject(ctx iris.Context) {
 func (sh *strictHandler) PostPostMultibody(ctx iris.Context) {
 	var request PostPostMultibodyRequestObject
 
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"") {
+	switch mediaType, mediaTypeParams, _ := mime.ParseMediaType(ctx.GetHeader("Content-Type")); {
+	case mediaType == "application/ld+json" && mediaTypeParams["profile"] == "https://www.w3.org/ns/activitystreams":
 
 		var body PostPostMultibodyApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsRequestBody
 		var err error
@@ -282,8 +301,7 @@ func (sh *strictHandler) PostPostMultibody(ctx iris.Context) {
 		} else {
 			request.ApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsBody = &body
 		}
-	}
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams2\"") {
+	case mediaType == "application/ld+json" && mediaTypeParams["profile"] == "https://www.w3.org/ns/activitystreams2":
 
 		var body PostPostMultibodyApplicationLdPlusJSONProfilehttpswwwW3Orgnsactivitystreams2RequestBody
 		var err error

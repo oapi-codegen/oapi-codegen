@@ -19,6 +19,9 @@ type Data struct {
 	Foo *string `json:"foo,omitempty"`
 }
 
+// Scores defines model for scores.
+type Scores = []int
+
 // NotFound defines model for NotFound.
 type NotFound = Data
 
@@ -98,11 +101,91 @@ type ClientInterface interface {
 
 	// GetFoo performs a GET /foo (the `GetFoo` operationId) request.
 	GetFoo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartJob performs a POST /jobs (the `StartJob` operationId) request.
+	StartJob(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartJobBareRange performs a POST /jobs-bare-range (the `StartJobBareRange` operationId) request.
+	StartJobBareRange(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartJobOwned performs a POST /jobs-owned (the `StartJobOwned` operationId) request.
+	StartJobOwned(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartJobRange performs a POST /jobs-range (the `StartJobRange` operationId) request.
+	StartJobRange(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListLinks performs a GET /links (the `ListLinks` operationId) request.
+	ListLinks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetFoo performs a GET /foo (the `GetFoo` operationId) request.
 func (c *Client) GetFoo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetFooRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartJob performs a POST /jobs (the `StartJob` operationId) request.
+func (c *Client) StartJob(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartJobRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartJobBareRange performs a POST /jobs-bare-range (the `StartJobBareRange` operationId) request.
+func (c *Client) StartJobBareRange(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartJobBareRangeRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartJobOwned performs a POST /jobs-owned (the `StartJobOwned` operationId) request.
+func (c *Client) StartJobOwned(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartJobOwnedRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartJobRange performs a POST /jobs-range (the `StartJobRange` operationId) request.
+func (c *Client) StartJobRange(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartJobRangeRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListLinks performs a GET /links (the `ListLinks` operationId) request.
+func (c *Client) ListLinks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListLinksRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -123,6 +206,141 @@ func NewGetFooRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/foo"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartJobRequest constructs an http.Request for the StartJob method
+func NewStartJobRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/jobs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartJobBareRangeRequest constructs an http.Request for the StartJobBareRange method
+func NewStartJobBareRangeRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/jobs-bare-range"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartJobOwnedRequest constructs an http.Request for the StartJobOwned method
+func NewStartJobOwnedRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/jobs-owned"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartJobRangeRequest constructs an http.Request for the StartJobRange method
+func NewStartJobRangeRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/jobs-range"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListLinksRequest constructs an http.Request for the ListLinks method
+func NewListLinksRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/links"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -188,6 +406,31 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetFooWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFooResponse, error)
+
+	// StartJobWithResponse performs a POST /jobs (the `StartJob` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	StartJobWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartJobResponse, error)
+
+	// StartJobBareRangeWithResponse performs a POST /jobs-bare-range (the `StartJobBareRange` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	StartJobBareRangeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartJobBareRangeResponse, error)
+
+	// StartJobOwnedWithResponse performs a POST /jobs-owned (the `StartJobOwned` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	StartJobOwnedWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartJobOwnedResponse, error)
+
+	// StartJobRangeWithResponse performs a POST /jobs-range (the `StartJobRange` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	StartJobRangeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartJobRangeResponse, error)
+
+	// ListLinksWithResponse performs a GET /links (the `ListLinks` operationId) request.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListLinksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListLinksResponse, error)
 }
 
 // GetFooResponse200Headers the declared response headers of an HTTP 200 response for GetFoo
@@ -261,6 +504,227 @@ func (r GetFooResponse) ContentType() string {
 	return ""
 }
 
+// StartJobResponseDefaultHeaders the declared response headers of an HTTP default response for StartJob
+type StartJobResponseDefaultHeaders struct {
+	RetryAfter *int
+}
+
+type StartJobResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// HeadersDefault the parsed response headers for an HTTP default response
+	HeadersDefault *StartJobResponseDefaultHeaders
+}
+
+// GetBody returns the raw response body bytes
+func (r StartJobResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartJobResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartJobResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartJobResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// StartJobBareRangeResponseDefaultHeaders the declared response headers of an HTTP default response for StartJobBareRange
+type StartJobBareRangeResponseDefaultHeaders struct {
+	RetryAfter *int
+}
+
+type StartJobBareRangeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// HeadersDefault the parsed response headers for an HTTP default response
+	HeadersDefault *StartJobBareRangeResponseDefaultHeaders
+}
+
+// GetBody returns the raw response body bytes
+func (r StartJobBareRangeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartJobBareRangeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartJobBareRangeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartJobBareRangeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// StartJobOwnedResponse202Headers the declared response headers of an HTTP 202 response for StartJobOwned
+type StartJobOwnedResponse202Headers struct {
+	XJobToken *string
+}
+
+// StartJobOwnedResponse2XXHeaders the declared response headers of an HTTP 2XX response for StartJobOwned
+type StartJobOwnedResponse2XXHeaders struct {
+	XJobId *int
+}
+
+// StartJobOwnedResponseDefaultHeaders the declared response headers of an HTTP default response for StartJobOwned
+type StartJobOwnedResponseDefaultHeaders struct {
+	RetryAfter *int
+}
+
+type StartJobOwnedResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// Headers202 the parsed response headers for an HTTP 202 response
+	Headers202 *StartJobOwnedResponse202Headers
+	// Headers2XX the parsed response headers for an HTTP 2XX response
+	Headers2XX *StartJobOwnedResponse2XXHeaders
+	// HeadersDefault the parsed response headers for an HTTP default response
+	HeadersDefault *StartJobOwnedResponseDefaultHeaders
+}
+
+// GetBody returns the raw response body bytes
+func (r StartJobOwnedResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartJobOwnedResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartJobOwnedResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartJobOwnedResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// StartJobRangeResponse2XXHeaders the declared response headers of an HTTP 2XX response for StartJobRange
+type StartJobRangeResponse2XXHeaders struct {
+	XJobId *int
+}
+
+type StartJobRangeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// Headers2XX the parsed response headers for an HTTP 2XX response
+	Headers2XX *StartJobRangeResponse2XXHeaders
+}
+
+// GetBody returns the raw response body bytes
+func (r StartJobRangeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartJobRangeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartJobRangeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartJobRangeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListLinksResponse200Headers the declared response headers of an HTTP 200 response for ListLinks
+type ListLinksResponse200Headers struct {
+	XLink   *[]string
+	XScores *Scores
+	XTotal  *int
+}
+
+type ListLinksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListLinksResponse200Headers
+}
+
+// GetBody returns the raw response body bytes
+func (r ListLinksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListLinksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListLinksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListLinksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetFooWithResponse performs a GET /foo (the `GetFoo` operationId) request.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -270,6 +734,61 @@ func (c *ClientWithResponses) GetFooWithResponse(ctx context.Context, reqEditors
 		return nil, err
 	}
 	return ParseGetFooResponse(rsp)
+}
+
+// StartJobWithResponse performs a POST /jobs (the `StartJob` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) StartJobWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartJobResponse, error) {
+	rsp, err := c.StartJob(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartJobResponse(rsp)
+}
+
+// StartJobBareRangeWithResponse performs a POST /jobs-bare-range (the `StartJobBareRange` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) StartJobBareRangeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartJobBareRangeResponse, error) {
+	rsp, err := c.StartJobBareRange(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartJobBareRangeResponse(rsp)
+}
+
+// StartJobOwnedWithResponse performs a POST /jobs-owned (the `StartJobOwned` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) StartJobOwnedWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartJobOwnedResponse, error) {
+	rsp, err := c.StartJobOwned(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartJobOwnedResponse(rsp)
+}
+
+// StartJobRangeWithResponse performs a POST /jobs-range (the `StartJobRange` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) StartJobRangeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartJobRangeResponse, error) {
+	rsp, err := c.StartJobRange(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartJobRangeResponse(rsp)
+}
+
+// ListLinksWithResponse performs a GET /links (the `ListLinks` operationId) request.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListLinksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListLinksResponse, error) {
+	rsp, err := c.ListLinks(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListLinksResponse(rsp)
 }
 
 // ParseGetFooResponse parses an HTTP response from a GetFooWithResponse call
@@ -347,6 +866,191 @@ func ParseGetFooResponse(rsp *http.Response) (*GetFooResponse, error) {
 			headers.RetryAfter = &value
 		}
 		response.HeadersDefault = &headers
+	}
+
+	return response, nil
+}
+
+// ParseStartJobResponse parses an HTTP response from a StartJobWithResponse call
+func ParseStartJobResponse(rsp *http.Response) (*StartJobResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartJobResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No declared headers
+	case true:
+		var headers StartJobResponseDefaultHeaders
+		if values := rsp.Header.Values("retry-after"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "retry-after", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.HeadersDefault = &headers
+	}
+
+	return response, nil
+}
+
+// ParseStartJobBareRangeResponse parses an HTTP response from a StartJobBareRangeWithResponse call
+func ParseStartJobBareRangeResponse(rsp *http.Response) (*StartJobBareRangeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartJobBareRangeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode/100 == 2:
+		break // No declared headers
+	case true:
+		var headers StartJobBareRangeResponseDefaultHeaders
+		if values := rsp.Header.Values("retry-after"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "retry-after", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.HeadersDefault = &headers
+	}
+
+	return response, nil
+}
+
+// ParseStartJobOwnedResponse parses an HTTP response from a StartJobOwnedWithResponse call
+func ParseStartJobOwnedResponse(rsp *http.Response) (*StartJobOwnedResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartJobOwnedResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		var headers StartJobOwnedResponse202Headers
+		if values := rsp.Header.Values("x-job-token"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-job-token", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XJobToken = &value
+		}
+		response.Headers202 = &headers
+	case rsp.StatusCode/100 == 2:
+		var headers StartJobOwnedResponse2XXHeaders
+		if values := rsp.Header.Values("x-job-id"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-job-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XJobId = &value
+		}
+		response.Headers2XX = &headers
+	case true:
+		var headers StartJobOwnedResponseDefaultHeaders
+		if values := rsp.Header.Values("retry-after"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "retry-after", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.HeadersDefault = &headers
+	}
+
+	return response, nil
+}
+
+// ParseStartJobRangeResponse parses an HTTP response from a StartJobRangeWithResponse call
+func ParseStartJobRangeResponse(rsp *http.Response) (*StartJobRangeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartJobRangeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No declared headers
+	case rsp.StatusCode/100 == 2:
+		var headers StartJobRangeResponse2XXHeaders
+		if values := rsp.Header.Values("x-job-id"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-job-id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XJobId = &value
+		}
+		response.Headers2XX = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListLinksResponse parses an HTTP response from a ListLinksWithResponse call
+func ParseListLinksResponse(rsp *http.Response) (*ListLinksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListLinksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListLinksResponse200Headers
+		if values := rsp.Header.Values("x-link"); len(values) > 0 {
+			var value []string
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-link", strings.Join(values, ","), &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XLink = &value
+		}
+		if values := rsp.Header.Values("x-scores"); len(values) > 0 {
+			var value Scores
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-scores", strings.Join(values, ","), &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XScores = &value
+		}
+		if values := rsp.Header.Values("x-total"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "x-total", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XTotal = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

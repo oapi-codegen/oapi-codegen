@@ -31,6 +31,16 @@ func (e Color) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Color enum,
+// in the order the spec lists them.
+func (Color) Values() []Color {
+	return []Color{
+		Red,
+		Green,
+		Blue,
+	}
+}
+
 // Defines values for FileSize.
 const (
 	SizeHuge  FileSize = 5000000000
@@ -46,6 +56,15 @@ func (e FileSize) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the FileSize enum,
+// in the order the spec lists them.
+func (FileSize) Values() []FileSize {
+	return []FileSize{
+		SizeSmall,
+		SizeHuge,
 	}
 }
 
@@ -70,6 +89,16 @@ func (e PetStatus) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the PetStatus enum,
+// in the order the spec lists them.
+func (PetStatus) Values() []PetStatus {
+	return []PetStatus{
+		Available,
+		Pending,
+		Sold,
+	}
+}
+
 // Defines values for Port.
 const (
 	Http  Port = 8080
@@ -85,6 +114,15 @@ func (e Port) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the Port enum,
+// in the order the spec lists them.
+func (Port) Values() []Port {
+	return []Port{
+		Http,
+		Https,
 	}
 }
 
@@ -109,6 +147,16 @@ func (e Severity) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Severity enum,
+// in the order the spec lists them.
+func (Severity) Values() []Severity {
+	return []Severity{
+		HIGH,
+		MEDIUM,
+		LOW,
+	}
+}
+
 // Defines values for Status.
 const (
 	Active Status = "active"
@@ -121,6 +169,14 @@ func (e Status) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the Status enum,
+// in the order the spec lists them.
+func (Status) Values() []Status {
+	return []Status{
+		Active,
 	}
 }
 

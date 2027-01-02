@@ -1370,7 +1370,12 @@ func (response UnionExample200ApplicationAlternativePlusJSONResponse) VisitUnion
 	ctx.Response().Header.Set("Content-Type", "application/alternative+json")
 	ctx.Status(200)
 
-	return ctx.JSON(&response.Body)
+	if err := ctx.JSON(&response.Body); err != nil {
+		return err
+	}
+	// ctx.JSON has set Content-Type to application/json.
+	ctx.Response().Header.Set("Content-Type", "application/alternative+json")
+	return nil
 }
 
 type UnionExample200JSONResponse struct {
@@ -1600,7 +1605,8 @@ func (sh *strictHandler) MultipartRelatedExample(ctx *fiber.Ctx) error {
 func (sh *strictHandler) MultipleRequestAndResponseTypes(ctx *fiber.Ctx) error {
 	var request MultipleRequestAndResponseTypesRequestObject
 
-	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "application/json") {
+	switch mediaType, _, _ := mime.ParseMediaType(string(ctx.Request().Header.ContentType())); {
+	case mediaType == "application/json":
 
 		var body MultipleRequestAndResponseTypesJSONRequestBody
 		var err error
@@ -1618,21 +1624,17 @@ func (sh *strictHandler) MultipleRequestAndResponseTypes(ctx *fiber.Ctx) error {
 		} else {
 			request.JSONBody = &body
 		}
-	}
-	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "application/x-www-form-urlencoded") {
+	case mediaType == "application/x-www-form-urlencoded":
 		var body MultipleRequestAndResponseTypesFormdataRequestBody
 		if err := ctx.BodyParser(&body); err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, err.Error())
 		}
 		request.FormdataBody = &body
-	}
-	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "image/png") {
+	case mediaType == "image/png":
 		request.Body = bytes.NewReader(ctx.Request().Body())
-	}
-	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "multipart/form-data") {
+	case mediaType == "multipart/form-data":
 		request.MultipartBody = multipart.NewReader(bytes.NewReader(ctx.Request().Body()), string(ctx.Request().Header.MultipartFormBoundary()))
-	}
-	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "text/plain") {
+	case mediaType == "text/plain":
 		data := ctx.Request().Body()
 		if len(data) > 0 {
 			body := MultipleRequestAndResponseTypesTextRequestBody(data)

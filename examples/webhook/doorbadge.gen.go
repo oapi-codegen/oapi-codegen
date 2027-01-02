@@ -36,6 +36,15 @@ func (e RegisterWebhookParamsKind) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the RegisterWebhookParamsKind enum,
+// in the order the spec lists them.
+func (RegisterWebhookParamsKind) Values() []RegisterWebhookParamsKind {
+	return []RegisterWebhookParamsKind{
+		EnterEvent,
+		ExitEvent,
+	}
+}
+
 // Error defines model for Error.
 type Error struct {
 	// Code Error code

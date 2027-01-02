@@ -1230,6 +1230,38 @@ func TestParameterDefinitionSchemaType(t *testing.T) {
 	assert.Nil(t, paramWithTypes(&openapi3.Types{"string"}).SchemaTypes())
 }
 
+// Issue #994: only a header parameter with an array schema may arrive on
+// several header lines, which the generated server joins before it binds them.
+func TestParameterDefinitionIsRepeatableHeader(t *testing.T) {
+	resetGlobalState(t)
+	globalState.is31 = true
+
+	schemaOf := func(types ...string) *openapi3.SchemaRef {
+		t := openapi3.Types(types)
+		return &openapi3.SchemaRef{Value: &openapi3.Schema{Type: &t}}
+	}
+	param := func(in string, spec openapi3.Parameter) *ParameterDefinition {
+		return &ParameterDefinition{In: in, Spec: &spec}
+	}
+
+	assert.True(t, param("header", openapi3.Parameter{Schema: schemaOf("array")}).IsRepeatableHeader())
+	assert.True(t, param("header", openapi3.Parameter{Schema: schemaOf("array", "null")}).IsRepeatableHeader(),
+		"null is the nullability marker, not the parameter's type")
+	assert.True(t, param("header", openapi3.Parameter{
+		Schema: &openapi3.SchemaRef{Ref: "#/components/schemas/Tags", Value: schemaOf("array").Value},
+	}).IsRepeatableHeader(), "a referenced array is an array")
+
+	assert.False(t, param("header", openapi3.Parameter{Schema: schemaOf("string")}).IsRepeatableHeader())
+	assert.False(t, param("header", openapi3.Parameter{Schema: schemaOf("object")}).IsRepeatableHeader())
+	assert.False(t, param("header", openapi3.Parameter{Schema: schemaOf("array", "string")}).IsRepeatableHeader(),
+		"a union that may be a string is not always a list")
+	assert.False(t, param("header", openapi3.Parameter{
+		Content: openapi3.Content{"application/json": &openapi3.MediaType{Schema: schemaOf("array")}},
+	}).IsRepeatableHeader(), "a JSON array is one value, not a list of header members")
+	assert.False(t, param("query", openapi3.Parameter{Schema: schemaOf("array")}).IsRepeatableHeader())
+	assert.False(t, param("cookie", openapi3.Parameter{Schema: schemaOf("array")}).IsRepeatableHeader())
+}
+
 // fieldNames returns the Go field name of each of schema's properties, by JSON
 // name.
 func fieldNames(schema Schema) map[string]string {
@@ -1962,10 +1994,164 @@ components:
         - type: number
         - type: string
 `
-	code := generateSpec(t, spec)
+	// Color is the open-enum idiom, which is a union only when its detection
+	// is off.
+	code := generateSpec(t, spec, func(c *Configuration) {
+		c.OutputOptions.SkipOpenEnumViaUnion = true
+	})
 	assert.Contains(t, code, "// parameter, which carries no JSON type.\n// The text is taken as a string.\nfunc (t *Color) UnmarshalText(")
 	assert.Contains(t, code, "// Text that is exactly a JSON number, with nothing around it, is taken as one; anything else is a string.\nfunc (t *Amount) UnmarshalText(")
 	assert.NotContains(t, code, "a JSON ,")
+}
+
+// TestOpenEnumViaUnion: an anyOf or oneOf of a primitive and the same primitive
+// with an enum generates the primitive and constants of it under every
+// schema-merging version, and a union when skip-open-enum-via-union is set.
+func TestOpenEnumViaUnion(t *testing.T) {
+	const spec = `openapi: 3.0.0
+info: {title: repro, version: "1.0.0"}
+paths: {}
+components:
+  schemas:
+    Source:
+      anyOf:
+        - type: string
+        - type: string
+          enum: [manual, api]
+    Event:
+      type: object
+      properties:
+        level:
+          oneOf:
+            - type: integer
+              enum: [1, 2]
+            - type: integer
+`
+	for _, version := range []string{SchemaMergingV1, SchemaMergingV2, SchemaMergingV3} {
+		t.Run(version, func(t *testing.T) {
+			withVersion := func(c *Configuration) {
+				c.Compatibility.SchemaMergingBehavior = version
+			}
+
+			code := generateSpec(t, spec, withVersion)
+			assert.Contains(t, code, "type Source = string\n")
+			assert.Regexp(t, `\n\tManual +string = "manual"\n`, code)
+			assert.Regexp(t, `\n\tApi +string = "api"\n`, code)
+			assert.Contains(t, code, "type EventLevel = int\n")
+			assertField(t, code, "Level", "*EventLevel")
+			assert.Regexp(t, `\n\tN1 +int = 1\n`, code)
+			assert.NotContains(t, code, "union json.RawMessage")
+			assert.NotContains(t, code, ") Valid() bool")
+			assert.NotContains(t, code, ") Values() []")
+
+			code = generateSpec(t, spec, withVersion, func(c *Configuration) {
+				c.OutputOptions.SkipOpenEnumViaUnion = true
+			})
+			assert.Contains(t, code, "type Source struct {\n\tunion json.RawMessage\n}")
+			assert.Contains(t, code, "type Source0 = string\n")
+			assert.Contains(t, code, "type Source1 string\n")
+			assert.Regexp(t, `\n\tManual +Source1 = "manual"\n`, code)
+			assert.Contains(t, code, "func (t Source) AsSource1() (Source1, error) {")
+			assert.Contains(t, code, "func (e Source1) Valid() bool {")
+			assertField(t, code, "Level", "*Event_Level")
+			assert.Contains(t, code, "type EventLevel0 int\n")
+		})
+	}
+}
+
+// TestOpenEnumViaUnionNullableMember: a nullable member allows a null that the
+// bare primitive could not hold, so such a list stays a union.
+func TestOpenEnumViaUnionNullableMember(t *testing.T) {
+	const spec = `openapi: 3.0.0
+info: {title: repro, version: "1.0.0"}
+paths: {}
+components:
+  schemas:
+    BareNullable:
+      anyOf:
+        - type: string
+          nullable: true
+        - type: string
+          enum: [a, b]
+    EnumNullable:
+      oneOf:
+        - type: string
+        - type: string
+          nullable: true
+          enum: [c, d]
+    Holder:
+      type: object
+      required: [status]
+      properties:
+        status:
+          anyOf:
+            - type: string
+              nullable: true
+            - type: string
+              enum: [e, f]
+`
+	code := generateSpec(t, spec)
+	assert.Contains(t, code, "type BareNullable struct {\n\tunion json.RawMessage\n}")
+	assert.Contains(t, code, "type EnumNullable struct {\n\tunion json.RawMessage\n}")
+	assertField(t, code, "Status", "Holder_Status")
+	assert.NotContains(t, code, "= string = ")
+
+	// The option makes no difference to a list that was never the idiom.
+	assert.Equal(t, code, generateSpec(t, spec, func(c *Configuration) {
+		c.OutputOptions.SkipOpenEnumViaUnion = true
+	}))
+}
+
+// TestOpenEnumViaUnionOtherListsStayUnions: detection is strict. A list that is
+// anything but two inline members of one type and format, one of them with an
+// enum, is the union it has always been.
+func TestOpenEnumViaUnionOtherListsStayUnions(t *testing.T) {
+	const spec = `openapi: 3.0.0
+info: {title: repro, version: "1.0.0"}
+paths: {}
+components:
+  schemas:
+    Plain:
+      type: string
+    ThreeMembers:
+      anyOf:
+        - type: string
+        - type: string
+          enum: [a]
+        - type: string
+          enum: [b]
+    RefMember:
+      anyOf:
+        - $ref: '#/components/schemas/Plain'
+        - type: string
+          enum: [c]
+    DifferentFormats:
+      oneOf:
+        - type: string
+          format: date
+        - type: string
+          enum: [d]
+    DifferentTypes:
+      oneOf:
+        - type: integer
+        - type: string
+          enum: [e]
+    TwoEnums:
+      anyOf:
+        - type: string
+          enum: [f]
+        - type: string
+          enum: [g]
+`
+	code := generateSpec(t, spec)
+	for _, name := range []string{"ThreeMembers", "RefMember", "DifferentFormats", "DifferentTypes", "TwoEnums"} {
+		assert.Contains(t, code, "type "+name+" struct {\n\tunion json.RawMessage\n}")
+	}
+
+	// The option makes no difference to a list that was never the idiom.
+	assert.Equal(t, code, generateSpec(t, spec, func(c *Configuration) {
+		c.OutputOptions.SkipOpenEnumViaUnion = true
+	}))
 }
 
 // TestUnionOfScalarUnionsBindsText: a union whose branch is itself a union of
@@ -2155,5 +2341,67 @@ func TestResolvePropertyGoFieldNameCollisions_AllowsBlankFields(t *testing.T) {
 		schema := Schema{Properties: props}
 		require.NoError(t, resolvePropertyGoFieldNameCollisions(&schema, nil))
 		assert.Equal(t, map[string]string{"a": "_", "b": "_", "c": "C"}, fieldNames(schema))
+	}
+}
+
+// GetOrderedValues has to name exactly the constants GetValues does, whatever
+// prefix or suffix collision handling gave them, and list them in spec order.
+func TestEnumDefinitionGetOrderedValues(t *testing.T) {
+	enum := func(typeName string, prefix bool, names, values []string, verbatim ...string) EnumDefinition {
+		var schema Schema
+		schema.setEnumValues(names, values)
+		for _, name := range verbatim {
+			if schema.verbatimEnumNames == nil {
+				schema.verbatimEnumNames = make(map[string]struct{})
+			}
+			schema.verbatimEnumNames[name] = struct{}{}
+		}
+		return EnumDefinition{Schema: schema, TypeName: typeName, PrefixTypeName: prefix}
+	}
+
+	tests := map[string]struct {
+		enum EnumDefinition
+		want []EnumValue
+	}{
+		"spec order, not name order": {
+			enum: enum("Level", false, []string{"N1", "N2", "N10"}, []string{"1", "2", "10"}),
+			want: []EnumValue{{"N1", "1"}, {"N2", "2"}, {"N10", "10"}},
+		},
+		"prefixed with the type name": {
+			enum: enum("Color", true, []string{"Red", "Green"}, []string{"red", "green"}),
+			want: []EnumValue{{"ColorRed", "red"}, {"ColorGreen", "green"}},
+		},
+		// The spec states FooBar verbatim, and the prefix turns Bar into
+		// FooBar as well, so the derived name takes a suffix.
+		"prefix collides with a verbatim name": {
+			enum: enum("Foo", true, []string{"Bar", "FooBar", "Baz"}, []string{"b", "fb", "z"}, "FooBar"),
+			want: []EnumValue{{"FooBar1", "b"}, {"FooBar", "fb"}, {"FooBaz", "z"}},
+		},
+		// Two values that share a name share a constant, which holds the
+		// later value and is listed once.
+		"repeated name": {
+			enum: enum("Dup", false, []string{"B", "A", "B"}, []string{"1", "2", "3"}),
+			want: []EnumValue{{"B", "3"}, {"A", "2"}},
+		},
+		"no recorded order falls back to name order": {
+			enum: EnumDefinition{
+				Schema:   Schema{EnumValues: map[string]string{"Zulu": "z", "Alpha": "a"}},
+				TypeName: "Plain",
+			},
+			want: []EnumValue{{"Alpha", "a"}, {"Zulu", "z"}},
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			got := tt.enum.GetOrderedValues()
+			assert.Equal(t, tt.want, got)
+
+			asMap := make(map[string]string, len(got))
+			for _, v := range got {
+				asMap[v.Name] = v.Value
+			}
+			assert.Equal(t, tt.enum.GetValues(), asMap)
+			assert.Len(t, got, len(asMap), "a constant is listed twice")
+		})
 	}
 }

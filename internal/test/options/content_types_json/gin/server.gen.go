@@ -10,8 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/binding"
@@ -434,7 +434,8 @@ func (sh *strictHandler) PostThing(ctx *gin.Context, params PostThingParams) {
 func (sh *strictHandler) PutWidget(ctx *gin.Context) {
 	var request PutWidgetRequestObject
 
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/json") {
+	switch mediaType, _, _ := mime.ParseMediaType(ctx.GetHeader("Content-Type")); {
+	case mediaType == "application/json":
 
 		var body PutWidgetJSONRequestBody
 		var err error
@@ -454,8 +455,7 @@ func (sh *strictHandler) PutWidget(ctx *gin.Context) {
 		}
 		request.JSONBody = &body
 
-	}
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/x-widget") {
+	case mediaType == "application/x-widget":
 
 		var body PutWidgetWidgetRequestBody
 		var err error

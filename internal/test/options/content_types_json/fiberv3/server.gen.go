@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
 	"strings"
 
@@ -213,7 +214,12 @@ func (response PostThing200JSONResponse) VisitPostThingResponse(ctx fiber.Ctx) e
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := ctx.JSON(body); err != nil {
+		return err
+	}
+	// ctx.JSON has set Content-Type to application/json.
+	ctx.Response().Header.Set("Content-Type", "application/x-thing")
+	return nil
 }
 
 type PutWidgetRequestObject struct {
@@ -268,7 +274,12 @@ func (response PutWidget200WidgetResponse) VisitPutWidgetResponse(ctx fiber.Ctx)
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	if err := ctx.JSON(body); err != nil {
+		return err
+	}
+	// ctx.JSON has set Content-Type to application/json.
+	ctx.Response().Header.Set("Content-Type", "application/x-widget")
+	return nil
 }
 
 // StrictServerInterface represents all server handlers.
@@ -353,7 +364,8 @@ func (sh *strictHandler) PostThing(ctx fiber.Ctx, params PostThingParams) error 
 func (sh *strictHandler) PutWidget(ctx fiber.Ctx) error {
 	var request PutWidgetRequestObject
 
-	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "application/json") {
+	switch mediaType, _, _ := mime.ParseMediaType(string(ctx.Request().Header.ContentType())); {
+	case mediaType == "application/json":
 
 		var body PutWidgetJSONRequestBody
 		var err error
@@ -369,8 +381,7 @@ func (sh *strictHandler) PutWidget(ctx fiber.Ctx) error {
 		}
 		request.JSONBody = &body
 
-	}
-	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "application/x-widget") {
+	case mediaType == "application/x-widget":
 
 		var body PutWidgetWidgetRequestBody
 		var err error

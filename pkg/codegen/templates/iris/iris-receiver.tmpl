@@ -62,12 +62,16 @@ func {{$opid}}{{$.Prefix}}Handler(si {{$.Prefix}}ReceiverInterface) iris.Handler
         // ------------- {{if .Required}}Required{{else}}Optional{{end}} header parameter "{{.ParamName}}" -------------
         if valueList, found := ctx.Request().Header[http.CanonicalHeaderKey("{{.ParamName}}")]; found {
             var {{.GoName}} {{.TypeDef}}
+            {{if .IsRepeatableHeader -}}
+            {{template "server.joinHeaderLines"}}
+            {{- else -}}
             n := len(valueList)
             if n != 1 {
                 ctx.StatusCode(http.StatusBadRequest)
                 _, _ = ctx.WriteString(fmt.Sprintf("Expected one value for {{.ParamName}}, got %d", n))
                 return
             }
+            {{- end}}
             {{if .IsPassThrough}}
             {{.GoName}} = valueList[0]
             {{end}}

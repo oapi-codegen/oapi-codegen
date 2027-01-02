@@ -8,8 +8,8 @@ import (
 	"encoding"
 	"encoding/json"
 	"fmt"
+	"mime"
 	"net/http"
-	"strings"
 
 	"github.com/kataras/iris/v12"
 	"github.com/oapi-codegen/runtime"
@@ -182,7 +182,13 @@ func (response PostThing200JSONResponse) VisitPostThingResponse(ctx iris.Context
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	ctx.Record()
+	if err := ctx.JSON(body); err != nil {
+		return err
+	}
+	// ctx.JSON has set Content-Type to application/json.
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/x-thing")
+	return nil
 }
 
 type PutWidgetRequestObject struct {
@@ -237,7 +243,13 @@ func (response PutWidget200WidgetResponse) VisitPutWidgetResponse(ctx iris.Conte
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	ctx.Record()
+	if err := ctx.JSON(body); err != nil {
+		return err
+	}
+	// ctx.JSON has set Content-Type to application/json.
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/x-widget")
+	return nil
 }
 
 // StrictServerInterface represents all server handlers.
@@ -316,7 +328,8 @@ func (sh *strictHandler) PostThing(ctx iris.Context, params PostThingParams) {
 func (sh *strictHandler) PutWidget(ctx iris.Context) {
 	var request PutWidgetRequestObject
 
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/json") {
+	switch mediaType, _, _ := mime.ParseMediaType(ctx.GetHeader("Content-Type")); {
+	case mediaType == "application/json":
 
 		var body PutWidgetJSONRequestBody
 		var err error
@@ -336,8 +349,7 @@ func (sh *strictHandler) PutWidget(ctx iris.Context) {
 		}
 		request.JSONBody = &body
 
-	}
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/x-widget") {
+	case mediaType == "application/x-widget":
 
 		var body PutWidgetWidgetRequestBody
 		var err error

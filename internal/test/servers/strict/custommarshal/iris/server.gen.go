@@ -771,7 +771,13 @@ func (response GetProblem200ApplicationProblemPlusJSONResponse) VisitGetProblemR
 			body = &response
 		}
 	}
-	return ctx.JSON(body)
+	ctx.Record()
+	if err := ctx.JSON(body); err != nil {
+		return err
+	}
+	// ctx.JSON has set Content-Type to application/json.
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/problem+json")
+	return nil
 }
 
 type GetPtrEventRequestObject struct {

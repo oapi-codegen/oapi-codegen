@@ -148,6 +148,31 @@ func TestColorJSONRoundTrip(t *testing.T) {
 	assert.Equal(t, Blue, got)
 }
 
+// assertEnumValues uses Go generics so the compiler enforces that got and want
+// share the exact same enum slice type []T without an explicit conversion.
+func assertEnumValues[T interface {
+	comparable
+	Valid() bool
+}](t *testing.T, got, want []T) {
+	t.Helper()
+	assert.Equal(t, want, got)
+	for _, v := range got {
+		assert.True(t, v.Valid())
+	}
+}
+
+// From issue-1721: OpenAPI 3.1 enum-via-oneOf and const enum types expose a
+// Values() slice helper, which lists the values in the order of the oneOf
+// branches.
+func TestOpenAPI31EnumValues(t *testing.T) {
+	assertEnumValues(t, Severity(0).Values(), []Severity{HIGH, MEDIUM, LOW})
+	assertEnumValues(t, Color("").Values(), []Color{Red, Green, Blue})
+	assertEnumValues(t, PetStatus("").Values(), []PetStatus{Available, Pending, Sold})
+	assertEnumValues(t, Port(0).Values(), []Port{Http, Https})
+	assertEnumValues(t, FileSize(0).Values(), []FileSize{SizeSmall, SizeHuge})
+	assertEnumValues(t, Status("").Values(), []Status{Active})
+}
+
 // Negative path: a oneOf where any branch lacks `title` must NOT trigger
 // enum-via-oneOf detection. MixedOneOf is emitted by the standard handler as
 // `type MixedOneOf = string` (an alias), so a plain string is directly

@@ -24,6 +24,16 @@ func (e Enum1) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Enum1 enum,
+// in the order the spec lists them.
+func (Enum1) Values() []Enum1 {
+	return []Enum1{
+		Enum1One,
+		Enum1Two,
+		Enum1Three,
+	}
+}
+
 // Defines values for Enum2.
 const (
 	Enum2Four  Enum2 = "Four"
@@ -42,6 +52,16 @@ func (e Enum2) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the Enum2 enum,
+// in the order the spec lists them.
+func (Enum2) Values() []Enum2 {
+	return []Enum2{
+		Enum2Two,
+		Enum2Three,
+		Enum2Four,
 	}
 }
 
@@ -66,6 +86,16 @@ func (e Enum3) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Enum3 enum,
+// in the order the spec lists them.
+func (Enum3) Values() []Enum3 {
+	return []Enum3{
+		Enum3Enum1One,
+		Enum3Foo,
+		Enum3Bar,
+	}
+}
+
 // Defines values for Enum4.
 const (
 	Cat   Enum4 = "Cat"
@@ -84,6 +114,16 @@ func (e Enum4) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the Enum4 enum,
+// in the order the spec lists them.
+func (Enum4) Values() []Enum4 {
+	return []Enum4{
+		Cat,
+		Dog,
+		Mouse,
 	}
 }
 
@@ -108,6 +148,16 @@ func (e Enum5) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Enum5 enum,
+// in the order the spec lists them.
+func (Enum5) Values() []Enum5 {
+	return []Enum5{
+		Enum5N5,
+		Enum5N6,
+		Enum5N7,
+	}
+}
+
 // Defines values for EnumInObjInArrayVal.
 const (
 	First  EnumInObjInArrayVal = "first"
@@ -123,6 +173,15 @@ func (e EnumInObjInArrayVal) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the EnumInObjInArrayVal enum,
+// in the order the spec lists them.
+func (EnumInObjInArrayVal) Values() []EnumInObjInArrayVal {
+	return []EnumInObjInArrayVal{
+		First,
+		Second,
 	}
 }
 
@@ -150,6 +209,17 @@ func (e EnumUnion) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the EnumUnion enum,
+// in the order the spec lists them.
+func (EnumUnion) Values() []EnumUnion {
+	return []EnumUnion{
+		EnumUnionOne,
+		EnumUnionTwo,
+		EnumUnionThree,
+		EnumUnionFour,
+	}
+}
+
 // Defines values for EnumUnion2.
 const (
 	EnumUnion2One   EnumUnion2 = "One"
@@ -171,6 +241,17 @@ func (e EnumUnion2) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the EnumUnion2 enum,
+// in the order the spec lists them.
+func (EnumUnion2) Values() []EnumUnion2 {
+	return []EnumUnion2{
+		EnumUnion2One,
+		EnumUnion2Two,
+		EnumUnion2Three,
+		EnumUnion2Seven,
 	}
 }
 
@@ -198,6 +279,18 @@ func (e FunnyValues) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the FunnyValues enum,
+// in the order the spec lists them.
+func (FunnyValues) Values() []FunnyValues {
+	return []FunnyValues{
+		FunnyValuesAsterisk,
+		FunnyValuesN5,
+		FunnyValuesAnd,
+		FunnyValuesPercent,
+		FunnyValuesEmpty,
 	}
 }
 

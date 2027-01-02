@@ -307,6 +307,46 @@ func checkResponseKey(key, what string) error {
 	return nil
 }
 
+// httpMethodRE matches an HTTP method: a token of RFC 9110. HTTP sets no
+// other limit on a method, and neither does the generator.
+var httpMethodRE = regexp.MustCompile("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
+
+// checkHTTPMethod reports an error unless method can be the method of an
+// HTTP request. The fixed fields of a path item always give one, but a key
+// of additionalOperations is any text the document has there. The method is
+// written into line comments as it is, besides the string literals of the
+// route registration and of the request a client builds.
+func checkHTTPMethod(method, what string) error {
+	if !httpMethodRE.MatchString(method) {
+		return fmt.Errorf("%s must be an HTTP method, which has only letters, digits and the characters !#$%%&'*+-.^_`|~ in it: %q", what, method)
+	}
+	return nil
+}
+
+// pathItemMethods are the methods the Path Item Object of OpenAPI has a
+// field of their own for. CONNECT is not among them: OpenAPI has no such
+// field, so additionalOperations is where a document declares it.
+var pathItemMethods = []string{"GET", "PUT", "POST", "DELETE", "OPTIONS", "HEAD", "PATCH", "TRACE", "QUERY"}
+
+// checkAdditionalOperation reports an error unless method can be a key of
+// the additionalOperations of a path item, a webhook or a callback, which
+// where names: an HTTP method, and not one of those the path item has a
+// field for. OpenAPI does not allow the latter, and the operation under the
+// key is dropped without notice when the field is set too.
+//
+// HTTP methods are case-sensitive, and the key is the method as it is sent,
+// so `post` is a method of its own and is accepted.
+func checkAdditionalOperation(method, where string) error {
+	if err := checkHTTPMethod(method, "additionalOperations key in "+where); err != nil {
+		return err
+	}
+	if slices.Contains(pathItemMethods, method) {
+		return fmt.Errorf("additionalOperations in %s may not declare %s: the path item has a %q field for %s operations",
+			where, method, strings.ToLower(method), method)
+	}
+	return nil
+}
+
 // checkDiscriminatorPropertyName reports an error if the generated code
 // cannot read a discriminator property of this name. A union finds its
 // discriminator by decoding into a struct whose field has the name in its

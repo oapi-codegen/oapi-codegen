@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../../../configuration-schema.json
+package: unexpectedresponse
+output: unexpected_response.gen.go
+generate:
+  client: true
+  models: true
+output-options:
+  client-response-error-on-unexpected-response: true

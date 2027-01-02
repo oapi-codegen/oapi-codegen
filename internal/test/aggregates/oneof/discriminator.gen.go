@@ -26,6 +26,14 @@ func (e IdempotencyConflictErrorCode) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the IdempotencyConflictErrorCode enum,
+// in the order the spec lists them.
+func (IdempotencyConflictErrorCode) Values() []IdempotencyConflictErrorCode {
+	return []IdempotencyConflictErrorCode{
+		IdempotencyConflict,
+	}
+}
+
 // Defines values for ResourceConflictErrorCode.
 const (
 	ResourceExists ResourceConflictErrorCode = "resource_exists"
@@ -38,6 +46,14 @@ func (e ResourceConflictErrorCode) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the ResourceConflictErrorCode enum,
+// in the order the spec lists them.
+func (ResourceConflictErrorCode) Values() []ResourceConflictErrorCode {
+	return []ResourceConflictErrorCode{
+		ResourceExists,
 	}
 }
 

@@ -8,10 +8,38 @@ this skeleton straight from the base tree.
 
 Hooks:
   middleware.pathParamValue  - expression reading a path parameter from the request
+  middleware.pathParamHelpers - optional helpers for reading path parameters
+  middleware.contentPathParam - decode a content parameter before binding it
+  middleware.contentPathValue - expression for the decoded path segment
   middleware.valueIsUnescaped - value for BindStyledParameterOptions.ValueIsUnescaped
   middleware.applyMiddlewares - loop that applies per-operation middlewares (differs
                                 only in the compatibility flag name selecting order)
 */}}
+{{/* Echo and Chi route on RawPath when present. Keep the net/url call out
+     of the operation's scope: a path parameter can itself be named url. */}}
+{{define "middleware.unescapePathParam"}}
+{{if hasContentPathParams .}}
+func (*ServerInterfaceWrapper) unescapePathParam(r *http.Request, value string) (string, error) {
+    if r.URL.RawPath != "" {
+        return url.PathUnescape(value)
+    }
+    return value, nil
+}
+{{end}}
+{{end}}
+{{define "middleware.pathParamValue"}}r.PathValue("{{.SanitizedParamName}}"){{end}}
+{{define "middleware.contentPathValue"}}{{template "middleware.pathParamValue" .}}{{end}}
+{{define "middleware.bindContentPathParam"}}
+  {{if .IsPassThrough}}
+  {{.GoVariableName}} = {{template "middleware.contentPathValue" .}}
+  {{else}}
+  err = runtime.JSONUnmarshal([]byte({{template "middleware.contentPathValue" .}}), &{{.GoVariableName}})
+  if err != nil {
+    siw.ErrorHandlerFunc(w, r, &UnmarshalingParamError{ParamName: "{{.ParamName}}", Err: err})
+    return
+  }
+  {{end -}}
+{{end -}}
 // ServerInterfaceWrapper converts contexts to parameters.
 type ServerInterfaceWrapper struct {
     Handler ServerInterface
@@ -21,6 +49,7 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
+{{block "middleware.pathParamHelpers" .}}{{end}}
 {{range .}}{{$opid := .OperationId}}
 {{if not .IsAlias}}
 // {{$opid}} operation middleware
@@ -33,15 +62,8 @@ func (siw *ServerInterfaceWrapper) {{$opid}}(w http.ResponseWriter, r *http.Requ
   {{range .PathParams}}// ------------- Path parameter "{{.ParamName}}" -------------
   var {{$varName := .GoVariableName}}{{$varName}} {{.TypeDef}}
 
-  {{if .IsPassThrough}}
-  {{$varName}} = {{block "middleware.pathParamValue" .}}r.PathValue("{{.SanitizedParamName}}"){{end}}
-  {{end}}
-  {{if .IsJson}}
-  err = runtime.JSONUnmarshal([]byte({{template "middleware.pathParamValue" .}}), &{{$varName}})
-  if err != nil {
-    siw.ErrorHandlerFunc(w, r, &UnmarshalingParamError{ParamName: "{{.ParamName}}", Err: err})
-    return
-  }
+  {{if or .IsPassThrough .IsJson}}
+  {{block "middleware.contentPathParam" .}}{{template "middleware.bindContentPathParam" .}}{{end}}
   {{end}}
   {{if .IsStyled}}
   err = runtime.BindStyledParameterWithOptions("{{.Style}}", "{{.ParamName}}", {{template "middleware.pathParamValue" .}}, &{{$varName}}, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: {{.Explode}}, Required: {{.Required}}, Type: "{{.SchemaType}}", Format: "{{.SchemaFormat}}"{{unionTypes .SchemaTypes}}, ValueIsUnescaped: {{block "middleware.valueIsUnescaped" .}}true{{end}}})
@@ -111,11 +133,15 @@ func (siw *ServerInterfaceWrapper) {{$opid}}(w http.ResponseWriter, r *http.Requ
       {{range .HeaderParams}}// ------------- {{if .Required}}Required{{else}}Optional{{end}} header parameter "{{.ParamName}}" -------------
         if valueList, found := headers[http.CanonicalHeaderKey("{{.ParamName}}")]; found {
           var {{.GoName}} {{.TypeDef}}
+          {{if .IsRepeatableHeader -}}
+          {{template "server.joinHeaderLines"}}
+          {{- else -}}
           n := len(valueList)
           if n != 1 {
             siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "{{.ParamName}}", Count: n})
             return
           }
+          {{- end}}
 
         {{if .IsPassThrough}}
           {{.GoName}} = valueList[0]

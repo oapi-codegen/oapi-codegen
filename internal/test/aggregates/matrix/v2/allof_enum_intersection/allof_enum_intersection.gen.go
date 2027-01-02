@@ -41,6 +41,16 @@ func (e Color) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Color enum,
+// in the order the spec lists them.
+func (Color) Values() []Color {
+	return []Color{
+		ColorRed,
+		ColorGreen,
+		ColorBlue,
+	}
+}
+
 // Defines values for InlineHolderList.
 const (
 	InlineHolderListBlue   InlineHolderList = "blue"
@@ -62,6 +72,17 @@ func (e InlineHolderList) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the InlineHolderList enum,
+// in the order the spec lists them.
+func (InlineHolderList) Values() []InlineHolderList {
+	return []InlineHolderList{
+		InlineHolderListRed,
+		InlineHolderListGreen,
+		InlineHolderListBlue,
+		InlineHolderListViolet,
 	}
 }
 
@@ -89,6 +110,17 @@ func (e InlineHolderMap) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the InlineHolderMap enum,
+// in the order the spec lists them.
+func (InlineHolderMap) Values() []InlineHolderMap {
+	return []InlineHolderMap{
+		InlineHolderMapRed,
+		InlineHolderMapGreen,
+		InlineHolderMapBlue,
+		InlineHolderMapViolet,
+	}
+}
+
 // Defines values for InlineHolderOne.
 const (
 	InlineHolderOneBlue   InlineHolderOne = "blue"
@@ -110,6 +142,17 @@ func (e InlineHolderOne) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the InlineHolderOne enum,
+// in the order the spec lists them.
+func (InlineHolderOne) Values() []InlineHolderOne {
+	return []InlineHolderOne{
+		InlineHolderOneRed,
+		InlineHolderOneGreen,
+		InlineHolderOneBlue,
+		InlineHolderOneViolet,
 	}
 }
 
@@ -137,6 +180,17 @@ func (e Subject) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Subject enum,
+// in the order the spec lists them.
+func (Subject) Values() []Subject {
+	return []Subject{
+		SubjectRed,
+		SubjectGreen,
+		SubjectBlue,
+		SubjectViolet,
+	}
+}
+
 // Defines values for InlineSubjectResponse.
 const (
 	InlineSubjectResponseBlue   InlineSubjectResponse = "blue"
@@ -158,6 +212,17 @@ func (e InlineSubjectResponse) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the InlineSubjectResponse enum,
+// in the order the spec lists them.
+func (InlineSubjectResponse) Values() []InlineSubjectResponse {
+	return []InlineSubjectResponse{
+		InlineSubjectResponseRed,
+		InlineSubjectResponseGreen,
+		InlineSubjectResponseBlue,
+		InlineSubjectResponseViolet,
 	}
 }
 
@@ -185,6 +250,17 @@ func (e InlineSubjectBody) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the InlineSubjectBody enum,
+// in the order the spec lists them.
+func (InlineSubjectBody) Values() []InlineSubjectBody {
+	return []InlineSubjectBody{
+		InlineSubjectBodyRed,
+		InlineSubjectBodyGreen,
+		InlineSubjectBodyBlue,
+		InlineSubjectBodyViolet,
+	}
+}
+
 // Defines values for BodyComponentInlineJSONBody.
 const (
 	BodyComponentInlineJSONBodyBlue   BodyComponentInlineJSONBody = "blue"
@@ -209,6 +285,17 @@ func (e BodyComponentInlineJSONBody) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the BodyComponentInlineJSONBody enum,
+// in the order the spec lists them.
+func (BodyComponentInlineJSONBody) Values() []BodyComponentInlineJSONBody {
+	return []BodyComponentInlineJSONBody{
+		BodyComponentInlineJSONBodyRed,
+		BodyComponentInlineJSONBodyGreen,
+		BodyComponentInlineJSONBodyBlue,
+		BodyComponentInlineJSONBodyViolet,
+	}
+}
+
 // Defines values for BodyInlineJSONBody.
 const (
 	BodyInlineJSONBodyBlue   BodyInlineJSONBody = "blue"
@@ -230,6 +317,17 @@ func (e BodyInlineJSONBody) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the BodyInlineJSONBody enum,
+// in the order the spec lists them.
+func (BodyInlineJSONBody) Values() []BodyInlineJSONBody {
+	return []BodyInlineJSONBody{
+		BodyInlineJSONBodyRed,
+		BodyInlineJSONBodyGreen,
+		BodyInlineJSONBodyBlue,
+		BodyInlineJSONBodyViolet,
 	}
 }
 

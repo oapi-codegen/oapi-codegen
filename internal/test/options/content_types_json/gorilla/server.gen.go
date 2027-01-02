@@ -10,8 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
-	"strings"
 
 	"github.com/gorilla/mux"
 	"github.com/oapi-codegen/runtime"
@@ -493,7 +493,8 @@ func (sh *strictHandler) PostThing(w http.ResponseWriter, r *http.Request, param
 func (sh *strictHandler) PutWidget(w http.ResponseWriter, r *http.Request) {
 	var request PutWidgetRequestObject
 
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+	switch mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); {
+	case mediaType == "application/json":
 
 		var body PutWidgetJSONRequestBody
 		if err := runtime.BindJSONBody(r, &body); err != nil {
@@ -502,8 +503,7 @@ func (sh *strictHandler) PutWidget(w http.ResponseWriter, r *http.Request) {
 		}
 		request.JSONBody = &body
 
-	}
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-widget") {
+	case mediaType == "application/x-widget":
 
 		var body PutWidgetWidgetRequestBody
 		if err := runtime.BindJSONBody(r, &body); err != nil {

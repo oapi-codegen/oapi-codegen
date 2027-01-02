@@ -1153,7 +1153,13 @@ func (response UnionExample200ApplicationAlternativePlusJSONResponse) VisitUnion
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/alternative+json")
 	ctx.StatusCode(200)
 
-	return ctx.JSON(&response.Body)
+	ctx.Record()
+	if err := ctx.JSON(&response.Body); err != nil {
+		return err
+	}
+	// ctx.JSON has set Content-Type to application/json.
+	ctx.ResponseWriter().Header().Set("Content-Type", "application/alternative+json")
+	return nil
 }
 
 type UnionExample200JSONResponse struct {
@@ -1394,7 +1400,8 @@ func (sh *strictHandler) MultipartRelatedExample(ctx iris.Context) {
 func (sh *strictHandler) MultipleRequestAndResponseTypes(ctx iris.Context) {
 	var request MultipleRequestAndResponseTypesRequestObject
 
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/json") {
+	switch mediaType, _, _ := mime.ParseMediaType(ctx.GetHeader("Content-Type")); {
+	case mediaType == "application/json":
 
 		var body MultipleRequestAndResponseTypesJSONRequestBody
 		var err error
@@ -1416,8 +1423,7 @@ func (sh *strictHandler) MultipleRequestAndResponseTypes(ctx iris.Context) {
 		} else {
 			request.JSONBody = &body
 		}
-	}
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/x-www-form-urlencoded") {
+	case mediaType == "application/x-www-form-urlencoded":
 		if err := ctx.Request().ParseForm(); err != nil {
 			ctx.StopWithError(http.StatusBadRequest, err)
 			return
@@ -1428,19 +1434,16 @@ func (sh *strictHandler) MultipleRequestAndResponseTypes(ctx iris.Context) {
 			return
 		}
 		request.FormdataBody = &body
-	}
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "image/png") {
+	case mediaType == "image/png":
 		request.Body = ctx.Request().Body
-	}
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "multipart/form-data") {
+	case mediaType == "multipart/form-data":
 		if reader, err := ctx.Request().MultipartReader(); err == nil {
 			request.MultipartBody = reader
 		} else {
 			ctx.StopWithError(http.StatusBadRequest, err)
 			return
 		}
-	}
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "text/plain") {
+	case mediaType == "text/plain":
 		data, err := io.ReadAll(ctx.Request().Body)
 		if err != nil {
 			ctx.StopWithError(http.StatusBadRequest, err)

@@ -9,8 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/binding"
@@ -386,7 +386,8 @@ func (sh *strictHandler) GetObject(ctx *gin.Context) {
 func (sh *strictHandler) PostPostMultibody(ctx *gin.Context) {
 	var request PostPostMultibodyRequestObject
 
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"") {
+	switch mediaType, mediaTypeParams, _ := mime.ParseMediaType(ctx.GetHeader("Content-Type")); {
+	case mediaType == "application/ld+json" && mediaTypeParams["profile"] == "https://www.w3.org/ns/activitystreams":
 
 		var body PostPostMultibodyApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsRequestBody
 		var err error
@@ -408,8 +409,7 @@ func (sh *strictHandler) PostPostMultibody(ctx *gin.Context) {
 		} else {
 			request.ApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsBody = &body
 		}
-	}
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams2\"") {
+	case mediaType == "application/ld+json" && mediaTypeParams["profile"] == "https://www.w3.org/ns/activitystreams2":
 
 		var body PostPostMultibodyApplicationLdPlusJSONProfilehttpswwwW3Orgnsactivitystreams2RequestBody
 		var err error

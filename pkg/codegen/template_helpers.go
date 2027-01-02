@@ -34,6 +34,12 @@ const (
 	prefixLeastSpecific = "9"
 
 	defaultClientTypeName = "Client"
+
+	// unexpectedResponseErrorName is the name of the error which
+	// client-with-responses.tmpl declares, and which a Parse...Response
+	// function returns for a response the spec does not declare, with
+	// output-options.client-response-error-on-unexpected-response.
+	unexpectedResponseErrorName = "ErrOapiCodegenClientUnexpectedResponse"
 )
 
 var (
@@ -92,6 +98,22 @@ func genParamNames(params []ParameterDefinition) string {
 	return ", " + strings.Join(parts, ", ")
 }
 
+// hasContentPathParams lets routers that use RawPath emit their unescaping
+// helper only when a wrapper needs it.
+func hasContentPathParams(ops []OperationDefinition) bool {
+	for _, op := range ops {
+		if op.IsAlias {
+			continue
+		}
+		for _, p := range op.PathParams {
+			if p.IsJson() || p.IsPassThrough() {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // genResponsePayload generates the payload returned at the end of each client request function
 func genResponsePayload(operationID string) string {
 	var buffer = bytes.NewBufferString("")
@@ -116,7 +138,12 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 		panic(err)
 	}
 
-	if len(typeDefinitions) == 0 {
+	// With client-response-error-on-unexpected-response, a response which none
+	// of the cases matches is an error, so the switch is needed even when
+	// there is nothing to unmarshal.
+	errOnUnexpected := globalState.options.OutputOptions.ClientResponseErrorOnUnexpectedResponse
+
+	if len(typeDefinitions) == 0 && !errOnUnexpected {
 		// No types.
 		return ""
 	}
@@ -275,6 +302,51 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 		}
 	}
 
+	// With client-response-error-on-unexpected-response, every response which
+	// the spec declares needs a case, or it would be reported as unexpected.
+	// The cases above leave out the responses there is nothing to unmarshal
+	// for: a default response without content, and one in a media type which
+	// has no typed field, because it has no schema or is not JSON, YAML or
+	// XML. Each of them gets a case for its status code alone, whatever the
+	// Content-Type. These go in the group which is written last, so that they
+	// shadow none of the cases above.
+	if errOnUnexpected && responses != nil {
+		decodedContentTypes := make(map[string]map[string]struct{})
+		for _, typeDefinition := range typeDefinitions {
+			if decodedContentTypes[typeDefinition.ResponseName] == nil {
+				decodedContentTypes[typeDefinition.ResponseName] = make(map[string]struct{})
+			}
+			decodedContentTypes[typeDefinition.ResponseName][typeDefinition.ContentTypeName] = struct{}{}
+		}
+		for _, responseName := range SortedMapKeys(responses.Map()) {
+			responseRef := responses.Value(responseName)
+			if responseRef == nil || responseRef.Value == nil {
+				continue
+			}
+			caseAction := ""
+			if len(responseRef.Value.Content) == 0 {
+				if responseName != "default" {
+					// This one has its case already.
+					continue
+				}
+				caseAction = "break // No content-type"
+			}
+			for _, contentTypeName := range SortedMapKeys(responseRef.Value.Content) {
+				if _, decoded := decodedContentTypes[responseName][contentTypeName]; !decoded {
+					caseAction = fmt.Sprintf("break // Content-type (%s) not unmarshaled", goCommentText(contentTypeName))
+					break
+				}
+			}
+			if caseAction == "" {
+				continue
+			}
+			caseClauseKey := "case " + getConditionOfResponseName("rsp.StatusCode", responseName) + ":"
+			if _, found := unhandledCaseClauses[prefixLeastSpecific+caseClauseKey]; !found {
+				unhandledCaseClauses[prefixLeastSpecific+caseClauseKey] = fmt.Sprintf("%s\n%s\n", caseClauseKey, caseAction)
+			}
+		}
+	}
+
 	if len(handledCaseClauses)+len(unhandledCaseClauses) == 0 {
 		// switch would be empty.
 		return ""
@@ -291,6 +363,9 @@ func genResponseUnmarshal(op *OperationDefinition) string {
 	for _, caseClauseKey := range SortedMapKeys(unhandledCaseClauses) {
 
 		fmt.Fprintf(buffer, "%s\n", unhandledCaseClauses[caseClauseKey])
+	}
+	if errOnUnexpected {
+		fmt.Fprintf(buffer, "default:\nreturn response, %s\n", unexpectedResponseErrorName)
 	}
 	fmt.Fprintf(buffer, "}\n")
 
@@ -377,16 +452,42 @@ func getConditionOfResponseName(statusCodeVar, responseName string) string {
 }
 
 // responsesWithHeaders returns the subset of responses that declare headers,
-// ordered most-specific-first for emission as switch case clauses: exact
-// status codes sort numerically, range wildcards after the exact codes they
-// cover ("204" < "2XX" since 'X' > '9'), and "default" (which compiles to
-// `case true:`) after everything ('d' > 'X').
+// ordered most-specific-first: exact status codes sort numerically, range
+// wildcards after the exact codes they cover ("204" < "2XX" since 'X' > '9'),
+// and "default" after everything ('d' > 'X'). Templates use this list to emit
+// header types and Headers* fields; the header-binding switch uses
+// responsesForHeaderSwitch.
 func responsesWithHeaders(responses []ResponseDefinition) []ResponseDefinition {
 	var out []ResponseDefinition
 	for _, response := range responses {
 		if len(response.Headers) > 0 {
 			out = append(out, response)
 		}
+	}
+	slices.SortFunc(out, func(a, b ResponseDefinition) int {
+		return strings.Compare(a.StatusCode, b.StatusCode)
+	})
+	return out
+}
+
+// responsesForHeaderSwitch returns the responses which get a case clause in the
+// switch that binds a client's response headers, in the same
+// most-specific-first order as responsesWithHeaders.
+//
+// A response which declares no headers gets a clause as well, and it binds
+// nothing. Without it, a response to that status would go on to the clause of
+// a range or of the default response, and be given the headers which that one
+// declares. genResponseUnmarshal does the same for a response without content.
+//
+// A default response without headers is left out: its clause would be
+// `case true:`, and there is nothing after it to keep a response away from.
+func responsesForHeaderSwitch(responses []ResponseDefinition) []ResponseDefinition {
+	var out []ResponseDefinition
+	for _, response := range responses {
+		if response.StatusCode == "default" && len(response.Headers) == 0 {
+			continue
+		}
+		out = append(out, response)
 	}
 	slices.SortFunc(out, func(a, b ResponseDefinition) int {
 		return strings.Compare(a.StatusCode, b.StatusCode)
@@ -563,6 +664,7 @@ var TemplateFunctions = template.FuncMap{
 	"genParamArgs":               genParamArgs,
 	"genParamTypes":              genParamTypes,
 	"genParamNames":              genParamNames,
+	"hasContentPathParams":       hasContentPathParams,
 	"genPathString":              GenPathString,
 	"swaggerUriToIrisUri":        SwaggerUriToIrisUri,
 	"swaggerUriToEchoUri":        SwaggerUriToEchoUri,
@@ -580,6 +682,7 @@ var TemplateFunctions = template.FuncMap{
 	"genResponseUnmarshal":       genResponseUnmarshal,
 	"getConditionOfResponseName": getConditionOfResponseName,
 	"responsesWithHeaders":       responsesWithHeaders,
+	"responsesForHeaderSwitch":   responsesForHeaderSwitch,
 	"getResponseTypeDefinitions": getResponseTypeDefinitions,
 	"toStringArray":              toStringArray,
 	"lower":                      strings.ToLower,

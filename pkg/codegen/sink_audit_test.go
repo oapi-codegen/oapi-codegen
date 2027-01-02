@@ -93,6 +93,9 @@ const sinkAuditSpec = `{
                 ],
                 "requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/§schema_name:Thing§"}}}},
                 "responses": {"200": {"description": "ok"}}
+              },
+              "additionalOperations": {
+                "§callback_additional_operation:NOTIFY§": {"operationId": "eventNotified", "responses": {"200": {"description": "ok"}}}
               }
             }
           }
@@ -120,6 +123,9 @@ const sinkAuditSpec = `{
         "operationId": "replaceThing",
         "requestBody": {"$ref": "#/components/requestBodies/§component_request_body:ThingBody§"},
         "responses": {"204": {"description": "replaced"}}
+      },
+      "additionalOperations": {
+        "§additional_operation:PURGE§": {"operationId": "purgeThing", "responses": {"204": {"description": "purged"}}}
       }
     }
   },
@@ -133,6 +139,9 @@ const sinkAuditSpec = `{
         ],
         "requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/§schema_name:Thing§"}}}},
         "responses": {"200": {"description": "ok"}}
+      },
+      "additionalOperations": {
+        "§webhook_additional_operation:NOTIFY§": {"operationId": "thingNotified", "responses": {"200": {"description": "ok"}}}
       }
     }
   },

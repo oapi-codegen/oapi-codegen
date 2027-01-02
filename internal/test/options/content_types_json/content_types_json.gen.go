@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"strings"
@@ -1066,7 +1067,8 @@ func (sh *strictHandler) PostThing(w http.ResponseWriter, r *http.Request, param
 func (sh *strictHandler) PutWidget(w http.ResponseWriter, r *http.Request) {
 	var request PutWidgetRequestObject
 
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+	switch mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); {
+	case mediaType == "application/json":
 
 		var body PutWidgetJSONRequestBody
 		if err := runtime.BindJSONBody(r, &body); err != nil {
@@ -1075,8 +1077,7 @@ func (sh *strictHandler) PutWidget(w http.ResponseWriter, r *http.Request) {
 		}
 		request.JSONBody = &body
 
-	}
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-widget") {
+	case mediaType == "application/x-widget":
 
 		var body PutWidgetWidgetRequestBody
 		if err := runtime.BindJSONBody(r, &body); err != nil {

@@ -21,6 +21,15 @@ func (e EnumParamsParamsEnumPathParam) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the EnumParamsParamsEnumPathParam enum,
+// in the order the spec lists them.
+func (EnumParamsParamsEnumPathParam) Values() []EnumParamsParamsEnumPathParam {
+	return []EnumParamsParamsEnumPathParam{
+		N100,
+		N200,
+	}
+}
+
 // ComplexObject defines model for ComplexObject.
 type ComplexObject struct {
 	Id      int    `json:"Id"`

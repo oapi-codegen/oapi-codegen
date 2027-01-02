@@ -9,8 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/oapi-codegen/runtime"
@@ -488,7 +488,8 @@ func (sh *strictHandler) GetObject(w http.ResponseWriter, r *http.Request) {
 func (sh *strictHandler) PostPostMultibody(w http.ResponseWriter, r *http.Request) {
 	var request PostPostMultibodyRequestObject
 
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"") {
+	switch mediaType, mediaTypeParams, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); {
+	case mediaType == "application/ld+json" && mediaTypeParams["profile"] == "https://www.w3.org/ns/activitystreams":
 
 		var body PostPostMultibodyApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsRequestBody
 		if err := runtime.BindJSONBody(r, &body); err != nil {
@@ -499,8 +500,7 @@ func (sh *strictHandler) PostPostMultibody(w http.ResponseWriter, r *http.Reques
 		} else {
 			request.ApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsBody = &body
 		}
-	}
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams2\"") {
+	case mediaType == "application/ld+json" && mediaTypeParams["profile"] == "https://www.w3.org/ns/activitystreams2":
 
 		var body PostPostMultibodyApplicationLdPlusJSONProfilehttpswwwW3Orgnsactivitystreams2RequestBody
 		if err := runtime.BindJSONBody(r, &body); err != nil {

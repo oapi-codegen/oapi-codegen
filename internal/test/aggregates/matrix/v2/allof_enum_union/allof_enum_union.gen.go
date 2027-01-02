@@ -38,6 +38,15 @@ func (e BaseStatus) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the BaseStatus enum,
+// in the order the spec lists them.
+func (BaseStatus) Values() []BaseStatus {
+	return []BaseStatus{
+		BaseStatusActive,
+		BaseStatusInactive,
+	}
+}
+
 // Defines values for InlineHolderList.
 const (
 	InlineHolderListActive   InlineHolderList = "active"
@@ -56,6 +65,16 @@ func (e InlineHolderList) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the InlineHolderList enum,
+// in the order the spec lists them.
+func (InlineHolderList) Values() []InlineHolderList {
+	return []InlineHolderList{
+		InlineHolderListActive,
+		InlineHolderListInactive,
+		InlineHolderListArchived,
 	}
 }
 
@@ -80,6 +99,16 @@ func (e InlineHolderMap) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the InlineHolderMap enum,
+// in the order the spec lists them.
+func (InlineHolderMap) Values() []InlineHolderMap {
+	return []InlineHolderMap{
+		InlineHolderMapActive,
+		InlineHolderMapInactive,
+		InlineHolderMapArchived,
+	}
+}
+
 // Defines values for InlineHolderOne.
 const (
 	InlineHolderOneActive   InlineHolderOne = "active"
@@ -98,6 +127,16 @@ func (e InlineHolderOne) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the InlineHolderOne enum,
+// in the order the spec lists them.
+func (InlineHolderOne) Values() []InlineHolderOne {
+	return []InlineHolderOne{
+		InlineHolderOneActive,
+		InlineHolderOneInactive,
+		InlineHolderOneArchived,
 	}
 }
 
@@ -122,6 +161,16 @@ func (e Subject) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the Subject enum,
+// in the order the spec lists them.
+func (Subject) Values() []Subject {
+	return []Subject{
+		SubjectActive,
+		SubjectInactive,
+		SubjectArchived,
+	}
+}
+
 // Defines values for InlineSubjectResponse.
 const (
 	InlineSubjectResponseActive   InlineSubjectResponse = "active"
@@ -140,6 +189,16 @@ func (e InlineSubjectResponse) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the InlineSubjectResponse enum,
+// in the order the spec lists them.
+func (InlineSubjectResponse) Values() []InlineSubjectResponse {
+	return []InlineSubjectResponse{
+		InlineSubjectResponseActive,
+		InlineSubjectResponseInactive,
+		InlineSubjectResponseArchived,
 	}
 }
 
@@ -164,6 +223,16 @@ func (e InlineSubjectBody) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the InlineSubjectBody enum,
+// in the order the spec lists them.
+func (InlineSubjectBody) Values() []InlineSubjectBody {
+	return []InlineSubjectBody{
+		InlineSubjectBodyActive,
+		InlineSubjectBodyInactive,
+		InlineSubjectBodyArchived,
+	}
+}
+
 // Defines values for BodyComponentInlineJSONBody.
 const (
 	BodyComponentInlineJSONBodyActive   BodyComponentInlineJSONBody = "active"
@@ -185,6 +254,16 @@ func (e BodyComponentInlineJSONBody) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the BodyComponentInlineJSONBody enum,
+// in the order the spec lists them.
+func (BodyComponentInlineJSONBody) Values() []BodyComponentInlineJSONBody {
+	return []BodyComponentInlineJSONBody{
+		BodyComponentInlineJSONBodyActive,
+		BodyComponentInlineJSONBodyInactive,
+		BodyComponentInlineJSONBodyArchived,
+	}
+}
+
 // Defines values for BodyInlineJSONBody.
 const (
 	BodyInlineJSONBodyActive   BodyInlineJSONBody = "active"
@@ -203,6 +282,16 @@ func (e BodyInlineJSONBody) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the BodyInlineJSONBody enum,
+// in the order the spec lists them.
+func (BodyInlineJSONBody) Values() []BodyInlineJSONBody {
+	return []BodyInlineJSONBody{
+		BodyInlineJSONBodyActive,
+		BodyInlineJSONBodyInactive,
+		BodyInlineJSONBodyArchived,
 	}
 }
 

@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../../../configuration-schema.json
+package: namingresponseenvelopes
+output: response_envelopes.gen.go
+# The strict server is what declares and embeds the envelopes, and
+# resolve-type-name-collisions is what renames the responses' model types.
+generate:
+  models: true
+  client: true
+  std-http-server: true
+  strict-server: true
+output-options:
+  resolve-type-name-collisions: true

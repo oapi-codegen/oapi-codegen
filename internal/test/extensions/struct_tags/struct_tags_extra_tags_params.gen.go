@@ -31,6 +31,15 @@ func (e GetEndpointParamsEnvParamLevel) Valid() bool {
 	}
 }
 
+// Values returns a new slice containing all defined values of the GetEndpointParamsEnvParamLevel enum,
+// in the order the spec lists them.
+func (GetEndpointParamsEnvParamLevel) Values() []GetEndpointParamsEnvParamLevel {
+	return []GetEndpointParamsEnvParamLevel{
+		GetEndpointParamsEnvParamLevelDev,
+		GetEndpointParamsEnvParamLevelLive,
+	}
+}
+
 // Defines values for GetEndpointParamsEnvSchemaLevel.
 const (
 	GetEndpointParamsEnvSchemaLevelDev  GetEndpointParamsEnvSchemaLevel = "dev"
@@ -46,6 +55,15 @@ func (e GetEndpointParamsEnvSchemaLevel) Valid() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// Values returns a new slice containing all defined values of the GetEndpointParamsEnvSchemaLevel enum,
+// in the order the spec lists them.
+func (GetEndpointParamsEnvSchemaLevel) Values() []GetEndpointParamsEnvSchemaLevel {
+	return []GetEndpointParamsEnvSchemaLevel{
+		GetEndpointParamsEnvSchemaLevelDev,
+		GetEndpointParamsEnvSchemaLevelLive,
 	}
 }
 

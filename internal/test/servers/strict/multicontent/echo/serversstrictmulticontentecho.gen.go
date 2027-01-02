@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"path"
@@ -703,10 +704,10 @@ func (sh *strictHandler) Upload(ctx echo.Context) error {
 	var request UploadRequestObject
 
 	request.ContentType = ctx.Request().Header.Get("Content-Type")
-	if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), "image/jpeg") {
+	switch mediaType, _, _ := mime.ParseMediaType(ctx.Request().Header.Get("Content-Type")); {
+	case mediaType == "image/jpeg":
 		request.Body = ctx.Request().Body
-	}
-	if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), "image/png") {
+	case mediaType == "image/png":
 		request.Body = ctx.Request().Body
 	}
 

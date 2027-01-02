@@ -366,6 +366,8 @@ func ParseGetThingsResponse(rsp *http.Response) (*GetThingsResponse, error) {
 	}
 
 	switch {
+	case rsp.StatusCode == 200:
+		break // No declared headers
 	case rsp.StatusCode == 304:
 		var headers GetThingsResponse304Headers
 		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
@@ -383,6 +385,14 @@ func ParseGetThingsResponse(rsp *http.Response) (*GetThingsResponse, error) {
 			headers.ETag = &value
 		}
 		response.Headers304 = &headers
+	case rsp.StatusCode == 401:
+		break // No declared headers
+	case rsp.StatusCode == 403:
+		break // No declared headers
+	case rsp.StatusCode == 404:
+		break // No declared headers
+	case rsp.StatusCode == 500:
+		break // No declared headers
 	}
 
 	return response, nil

@@ -28,6 +28,20 @@ type Schema struct {
 	// the type name prefix an enum's constants may get. It is nil unless
 	// output-options.naming.explicit-names asks for that.
 	verbatimEnumNames map[string]struct{}
+	// enumOrder holds the keys of EnumValues in the order the spec lists the
+	// enum's values, which a map cannot keep. See setEnumValues.
+	enumOrder []string
+
+	// OpenEnum is set when this schema is a oneOf/anyOf of a primitive and
+	// that same primitive constrained by an `enum` — i.e. "a value from this
+	// enum, or any other value of the same primitive type". The Go type stays
+	// the bare primitive (so any value is assignable without a conversion),
+	// but EnumValues is still populated so the known values are emitted as
+	// constants of that primitive type — no distinct enum type and no Valid()
+	// or Values() method. output-options.skip-open-enum-via-union turns the
+	// detection off.
+	// See https://github.com/oapi-codegen/oapi-codegen/issues/2412
+	OpenEnum bool
 
 	Properties               []Property       // For an object, the fields with names
 	HasAdditionalProperties  bool             // Whether we support additional properties
@@ -91,6 +105,13 @@ type Schema struct {
 	// finishAllOf and generateAnnotated set it; generatesMarshalJSON follows
 	// it.
 	aliasOf *openapi3.Schema
+}
+
+// setEnumValues records the constants of an enum: names[i] is the Go name of
+// values[i], and both are in the order the spec lists the enum's values.
+func (s *Schema) setEnumValues(names, values []string) {
+	s.EnumValues = enumValueMap(names, values)
+	s.enumOrder = names
 }
 
 // IsPrimitive returns true if the schema represents a primitive OpenAPI type
@@ -392,6 +413,19 @@ type EnumDefinition struct {
 	Schema Schema
 	// TypeName is the name of the enum's type, usually aliased from something.
 	TypeName string
+	// ConstType is the Go type assigned to the generated constants. It is
+	// usually the same as TypeName, but for an open enum (see
+	// Schema.OpenEnum) it is the bare primitive type so the constants stay
+	// freely assignable to/from that primitive without a conversion.
+	ConstType string
+	// SkipValidate suppresses generation of the Valid() method for this enum.
+	// Set for open enums, where any value of the primitive type is legal so
+	// a membership check would be misleading.
+	SkipValidate bool
+	// SkipValues suppresses generation of the Values() method for this enum.
+	// Set for open enums: their type is an alias of the bare primitive,
+	// which cannot carry methods.
+	SkipValues bool
 	// ValueWrapper wraps the value. It's used to conditionally apply quotes
 	// around strings.
 	ValueWrapper string
@@ -402,6 +436,14 @@ type EnumDefinition struct {
 	PrefixTypeName bool
 }
 
+// EnumValue is one constant of an enum.
+type EnumValue struct {
+	// Name is the name of the Go constant.
+	Name string
+	// Value is the constant's value as the spec states it, not yet quoted.
+	Value string
+}
+
 // GetValues generates enum names in a way to minimize global conflicts
 func (e *EnumDefinition) GetValues() map[string]string {
 	// in case there are no conflicts, it's safe to use the values as-is
@@ -409,48 +451,81 @@ func (e *EnumDefinition) GetValues() map[string]string {
 		return e.Schema.EnumValues
 	}
 	// If we do have conflicts, we will prefix the enum's typename to the values.
+	names := e.constantNames()
 	newValues := make(map[string]string, len(e.Schema.EnumValues))
-	if len(e.Schema.verbatimEnumNames) == 0 {
-		for k, v := range e.Schema.EnumValues {
-			newName := e.TypeName + UppercaseFirstCharacter(k)
-			newValues[newName] = v
-		}
-		return newValues
+	for _, k := range SortedMapKeys(e.Schema.EnumValues) {
+		newValues[names[k]] = e.Schema.EnumValues[k]
 	}
+	return newValues
+}
 
-	// The names the spec states are emitted as written, so they take no
-	// prefix. A prefix can turn another name into one of them, though, and
-	// that name gets a suffix: left alone, the two values would share a key
-	// here and one of them would be lost.
-	prefixed := make(map[string]string, len(e.Schema.EnumValues))
+// GetOrderedValues returns the constants of GetValues as a list, in the order
+// the spec lists the enum's values. It is derived from GetValues, so it names
+// the same constants whatever prefix or suffix those were given. A constant
+// whose place in the spec is not known comes after the others, in name order.
+func (e *EnumDefinition) GetOrderedValues() []EnumValue {
+	values := e.GetValues()
+	names := e.constantNames()
+	ordered := make([]EnumValue, 0, len(values))
+	listed := make(map[string]struct{}, len(values))
+	add := func(name string) {
+		value, found := values[name]
+		if _, done := listed[name]; !found || done {
+			return
+		}
+		listed[name] = struct{}{}
+		ordered = append(ordered, EnumValue{Name: name, Value: value})
+	}
+	for _, k := range e.Schema.enumOrder {
+		add(names[k])
+	}
+	for _, name := range SortedMapKeys(values) {
+		add(name)
+	}
+	return ordered
+}
+
+// constantNames maps each key of Schema.EnumValues to the name of the
+// constant generated for it, which is the key itself unless the enum's
+// constants are prefixed with its type name.
+func (e *EnumDefinition) constantNames() map[string]string {
+	names := make(map[string]string, len(e.Schema.EnumValues))
 	used := make(map[string]struct{}, len(e.Schema.EnumValues))
 	for k := range e.Schema.EnumValues {
 		name := k
-		if _, verbatim := e.Schema.verbatimEnumNames[k]; !verbatim {
+		// The names the spec states are emitted as written, so they take no
+		// prefix.
+		if _, verbatim := e.Schema.verbatimEnumNames[k]; e.PrefixTypeName && !verbatim {
 			name = e.TypeName + UppercaseFirstCharacter(k)
-			prefixed[k] = name
 		}
+		names[k] = name
 		used[name] = struct{}{}
 	}
+	if !e.PrefixTypeName || len(e.Schema.verbatimEnumNames) == 0 {
+		return names
+	}
+
+	// A prefix can turn a name into one the spec states, and that name gets a
+	// suffix: left alone, the two values would share a constant and one of
+	// them would be lost.
 	for _, k := range SortedMapKeys(e.Schema.EnumValues) {
-		name, derived := prefixed[k]
-		if !derived {
-			newValues[k] = e.Schema.EnumValues[k]
+		if _, verbatim := e.Schema.verbatimEnumNames[k]; verbatim {
 			continue
 		}
-		if _, taken := e.Schema.verbatimEnumNames[name]; taken {
-			for suffix := 1; ; suffix++ {
-				candidate := name + strconv.Itoa(suffix)
-				if _, taken := used[candidate]; !taken {
-					name = candidate
-					used[name] = struct{}{}
-					break
-				}
+		name := names[k]
+		if _, taken := e.Schema.verbatimEnumNames[name]; !taken {
+			continue
+		}
+		for suffix := 1; ; suffix++ {
+			candidate := name + strconv.Itoa(suffix)
+			if _, taken := used[candidate]; !taken {
+				names[k] = candidate
+				used[candidate] = struct{}{}
+				break
 			}
 		}
-		newValues[name] = e.Schema.EnumValues[k]
 	}
-	return newValues
+	return names
 }
 
 // SecuritySchemeProvider describes one security scheme from
@@ -480,6 +555,9 @@ type Constants struct {
 	// SkipEnumValidate suppresses generation of the `Valid()` method on
 	// enum types. Mirrors OutputOptions.SkipEnumValidate.
 	SkipEnumValidate bool
+	// SkipEnumValues suppresses generation of the `Values()` method on
+	// enum types. Mirrors OutputOptions.SkipEnumValues.
+	SkipEnumValues bool
 }
 
 // TypeDefinition describes a Go type definition in generated code.
@@ -1573,10 +1651,13 @@ func generateGoSchema(ctx genContext, sref *openapi3.SchemaRef, path []string) (
 		}
 		// Force a typed declaration -- enums must not be aliased.
 		outSchema.DefineViaAlias = false
-		outSchema.EnumValues = make(map[string]string, len(items))
-		for _, it := range items {
-			outSchema.EnumValues[enumValueNameToGoName(it.Title)] = it.Value
+		enumNames := make([]string, len(items))
+		enumValues := make([]string, len(items))
+		for i, it := range items {
+			enumNames[i] = enumValueNameToGoName(it.Title)
+			enumValues[i] = it.Value
 		}
+		outSchema.setEnumValues(enumNames, enumValues)
 		// Non-toplevel schemas need an explicit AdditionalType so the
 		// downstream EnumDefinition collector picks them up; toplevel
 		// schemas are already collected via the components walk.
@@ -1588,6 +1669,48 @@ func generateGoSchema(ctx genContext, sref *openapi3.SchemaRef, path []string) (
 					return outSchema, fmt.Errorf("invalid value for %q: %w", extGoTypeName, err)
 				}
 				typeName = tn
+			} else {
+				typeName = ctx.enumTypeName(path)
+			}
+			typeDef := TypeDefinition{
+				TypeName: typeName,
+				JsonName: strings.Join(path, "."),
+				Schema:   outSchema,
+			}
+			outSchema.AdditionalTypes = append(outSchema.AdditionalTypes, typeDef)
+			outSchema.RefType = typeName
+		}
+		return outSchema, nil
+	}
+
+	// Special case: a oneOf/anyOf that expresses "a value from this enum, or
+	// any other value of the same primitive type". We keep the Go type as the
+	// bare primitive — so any value is assignable without a conversion — but
+	// still emit the enum's known values as constants of that primitive.
+	// output-options.skip-open-enum-via-union turns this off, and the schema
+	// falls through to the standard union handling below.
+	// See https://github.com/oapi-codegen/oapi-codegen/issues/2412
+	if enumRef, ok := openEnumViaUnion(schema); ok && !ctx.run.skipOpenEnumViaUnion {
+		if err := oapiSchemaToGoType(ctx, enumRef.Value, path, &outSchema); err != nil {
+			return Schema{}, fmt.Errorf("error resolving primitive type for open enum: %w", err)
+		}
+		outSchema.OpenEnum = true
+		outSchema.DefineViaAlias = true
+		if err := outSchema.buildEnumValues(enumRef.Value.Enum, combinedSchemaExtensions(enumRef), path); err != nil {
+			return outSchema, err
+		}
+
+		if len(path) > 1 {
+			// Non-top-level: hang the constants on a named alias type and
+			// reference it. Because it's an alias (`type X = string`), a field
+			// of this type stays assignable to/from the bare primitive.
+			var typeName string
+			if extension, ok := extensions[extGoTypeName]; ok {
+				name, err := extTypeName(extension)
+				if err != nil {
+					return outSchema, fmt.Errorf("invalid value for %q: %w", extGoTypeName, err)
+				}
+				typeName = name
 			} else {
 				typeName = ctx.enumTypeName(path)
 			}
@@ -1849,61 +1972,8 @@ func generateGoSchema(ctx genContext, sref *openapi3.SchemaRef, path []string) (
 		if len(enumSource) == 0 {
 			enumSource = []any{schema.Const}
 		}
-		var extNames []string
-		for _, key := range []string{extEnumVarNames, extEnumNames} {
-			if extension, ok := extensions[key]; ok {
-				if extEnumNames, err := extParseEnumVarNames(extension); err == nil {
-					extNames = extEnumNames
-					break
-				}
-			}
-		}
-
-		// With output-options.naming.explicit-names set to verbatim, a name
-		// the spec gives a value is emitted as written.
-		keepExtNames := explicitNamesVerbatim()
-		var enumNames, enumValues []string
-		var verbatim []bool
-		for i, enumValue := range enumSource {
-			// A non-string enum has no literal for null; the pointer or nullable field carries it.
-			if enumValue == nil && outSchema.GoType != "string" {
-				continue
-			}
-			value := fmt.Sprintf("%v", enumValue)
-			name := value
-			if i < len(extNames) {
-				name = extNames[i]
-			}
-			enumValues = append(enumValues, value)
-			enumNames = append(enumNames, name)
-			verbatim = append(verbatim, keepExtNames && i < len(extNames))
-		}
-		if err := checkVerbatimEnumNames(enumNames, verbatim); err != nil {
+		if err = outSchema.buildEnumValues(enumSource, extensions, path); err != nil {
 			return outSchema, err
-		}
-
-		enumNames, enumValues, verbatim = sanitizeEnumNamesKeeping(enumNames, enumValues, verbatim)
-		for i, name := range enumNames {
-			if verbatim[i] {
-				continue
-			}
-			if globalState.options.Compatibility.OldEnumConflicts {
-				if enumValues[i] == "" {
-					name = "Empty"
-				}
-				name = PathToTypeName(append(path, name))
-			}
-			enumNames[i] = enumValueNameToGoName(name)
-		}
-		disambiguateEnumNamesKeeping(enumNames, verbatim)
-		outSchema.EnumValues = enumValueMap(enumNames, enumValues)
-		for i, name := range enumNames {
-			if verbatim[i] {
-				if outSchema.verbatimEnumNames == nil {
-					outSchema.verbatimEnumNames = make(map[string]struct{})
-				}
-				outSchema.verbatimEnumNames[name] = struct{}{}
-			}
 		}
 		if len(path) > 1 { // handle additional type only on non-toplevel types
 			// Allow overriding autogenerated enum type names, since these may
@@ -1933,6 +2003,137 @@ func generateGoSchema(ctx genContext, sref *openapi3.SchemaRef, path []string) (
 		}
 	}
 	return outSchema, nil
+}
+
+// buildEnumValues records the constants for the values of a primitive
+// schema's `enum` (or its 3.1 `const`, handed over as a single value). The
+// schema's GoType has to be set already. It honors the x-enum-varnames /
+// x-enumNames overrides, output-options.naming.explicit-names and the
+// OldEnumConflicts compatibility flag for naming.
+func (s *Schema) buildEnumValues(enumSource []any, extensions map[string]any, path []string) error {
+	var extNames []string
+	for _, key := range []string{extEnumVarNames, extEnumNames} {
+		if extension, ok := extensions[key]; ok {
+			if extEnumNames, err := extParseEnumVarNames(extension); err == nil {
+				extNames = extEnumNames
+				break
+			}
+		}
+	}
+
+	// With output-options.naming.explicit-names set to verbatim, a name
+	// the spec gives a value is emitted as written.
+	keepExtNames := explicitNamesVerbatim()
+	var enumNames, enumValues []string
+	var verbatim []bool
+	for i, enumValue := range enumSource {
+		// A non-string enum has no literal for null; the pointer or nullable field carries it.
+		if enumValue == nil && s.GoType != "string" {
+			continue
+		}
+		value := fmt.Sprintf("%v", enumValue)
+		name := value
+		if i < len(extNames) {
+			name = extNames[i]
+		}
+		enumValues = append(enumValues, value)
+		enumNames = append(enumNames, name)
+		verbatim = append(verbatim, keepExtNames && i < len(extNames))
+	}
+	if err := checkVerbatimEnumNames(enumNames, verbatim); err != nil {
+		return err
+	}
+
+	enumNames, enumValues, verbatim = sanitizeEnumNamesKeeping(enumNames, enumValues, verbatim)
+	for i, name := range enumNames {
+		if verbatim[i] {
+			continue
+		}
+		if globalState.options.Compatibility.OldEnumConflicts {
+			if enumValues[i] == "" {
+				name = "Empty"
+			}
+			name = PathToTypeName(append(path, name))
+		}
+		enumNames[i] = enumValueNameToGoName(name)
+	}
+	disambiguateEnumNamesKeeping(enumNames, verbatim)
+	s.setEnumValues(enumNames, enumValues)
+	for i, name := range enumNames {
+		if verbatim[i] {
+			if s.verbatimEnumNames == nil {
+				s.verbatimEnumNames = make(map[string]struct{})
+			}
+			s.verbatimEnumNames[name] = struct{}{}
+		}
+	}
+	return nil
+}
+
+// openEnumViaUnion detects the "a value from this enum, or any other value of
+// the same primitive type" idiom: a oneOf/anyOf with exactly two primitive
+// members that share the same type and format, where one member constrains the
+// value with an `enum` and the other does not. On a match it returns the
+// enum-bearing member so the caller can render the bare primitive type plus the
+// enum's known values as constants of that primitive. See issue #2412.
+//
+// It is deliberately strict — exactly two members, both inline primitives,
+// neither nullable — so that anything more elaborate falls through to normal
+// union generation rather than silently losing structure.
+func openEnumViaUnion(schema *openapi3.Schema) (*openapi3.SchemaRef, bool) {
+	var members openapi3.SchemaRefs
+	switch {
+	case len(schema.OneOf) > 0 && schema.AnyOf == nil:
+		members = schema.OneOf
+	case len(schema.AnyOf) > 0 && schema.OneOf == nil:
+		members = schema.AnyOf
+	default:
+		return nil, false
+	}
+	if len(members) != 2 {
+		return nil, false
+	}
+	// Only fire on a "pure" union — a union that also carries object structure
+	// is a composition we shouldn't collapse.
+	if len(schema.Properties) != 0 || SchemaHasAdditionalProperties(schema) {
+		return nil, false
+	}
+
+	a, b := members[0], members[1]
+	// Both members must be inline primitives. A $ref names a type we should
+	// preserve rather than collapse.
+	if a.Ref != "" || b.Ref != "" || a.Value == nil || b.Value == nil {
+		return nil, false
+	}
+	if !isPrimitiveOAPISchema(a.Value) || !isPrimitiveOAPISchema(b.Value) {
+		return nil, false
+	}
+	// Same primitive type and format.
+	if !slices.Equal(a.Value.Type.Slice(), b.Value.Type.Slice()) || a.Value.Format != b.Value.Format {
+		return nil, false
+	}
+	// A nullable member allows a null that the bare primitive could not
+	// hold, so the union, which can, stays.
+	if schemaIsNullable(a.Value) || schemaIsNullable(b.Value) {
+		return nil, false
+	}
+	// Exactly one member carries the enum constraint.
+	aHasEnum := len(a.Value.Enum) > 0
+	bHasEnum := len(b.Value.Enum) > 0
+	if aHasEnum == bHasEnum {
+		return nil, false
+	}
+	if aHasEnum {
+		return a, true
+	}
+	return b, true
+}
+
+// isPrimitiveOAPISchema reports whether the OpenAPI schema is one of the scalar
+// primitive types (string, integer, number, boolean).
+func isPrimitiveOAPISchema(s *openapi3.Schema) bool {
+	t := s.Type
+	return t.Is("string") || t.Is("integer") || t.Is("number") || t.Is("boolean")
 }
 
 // oapiSchemaToGoType converts an OpenApi schema into a Go type definition for

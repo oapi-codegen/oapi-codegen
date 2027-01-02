@@ -33,6 +33,87 @@ paths:
             "retry-after":
               schema:
                 type: integer
+  /jobs:
+    post:
+      # From issue-2776: a 202 without headers must not bind the default Retry-After header.
+      operationId: startJob
+      responses:
+        202:
+          description: "accepted"
+        default:
+          description: "error"
+          headers:
+            "retry-after":
+              schema:
+                type: integer
+  /jobs-range:
+    post:
+      # From issue-2776: a 202 without headers must not bind a 2XX range that declares headers.
+      operationId: startJobRange
+      responses:
+        202:
+          description: "accepted"
+        2XX:
+          description: "other success"
+          headers:
+            "x-job-id":
+              schema:
+                type: integer
+  /jobs-owned:
+    post:
+      # From issue-2776: a 202 that declares its own headers must bind those, not the range or default.
+      operationId: startJobOwned
+      responses:
+        202:
+          description: "accepted"
+          headers:
+            "x-job-token":
+              schema:
+                type: string
+        2XX:
+          description: "other success"
+          headers:
+            "x-job-id":
+              schema:
+                type: integer
+        default:
+          description: "error"
+          headers:
+            "retry-after":
+              schema:
+                type: integer
+  /jobs-bare-range:
+    post:
+      # From issue-2776: a 2XX range without headers must not bind the default response headers.
+      operationId: startJobBareRange
+      responses:
+        2XX:
+          description: "success without headers"
+        default:
+          description: "error"
+          headers:
+            "retry-after":
+              schema:
+                type: integer
+  /links:
+    get:
+      # From issue-994: an array header that arrives on several header lines binds every line.
+      operationId: listLinks
+      responses:
+        200:
+          description: "links"
+          headers:
+            "x-link":
+              schema:
+                type: array
+                items:
+                  type: string
+            "x-scores":
+              schema:
+                $ref: "#/components/schemas/scores"
+            "x-total":
+              schema:
+                type: integer
 components:
   responses:
     NotFound:
@@ -52,3 +133,7 @@ components:
       properties:
         foo:
           type: string
+    scores:
+      type: array
+      items:
+        type: integer

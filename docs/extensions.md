@@ -216,6 +216,27 @@ Every property in the collision is renamed, and none of them keeps `HostFqdn`. T
 
 The same applies to a property named `additionalProperties` in an object which allows additional properties, as the field which holds those is called `AdditionalProperties`.
 
+### On a response
+
+On an entry in `components/responses`, `x-go-name` names the model type that is generated for the response's content. The types a strict server declares for that response keep the name of the component:
+
+```yaml
+components:
+  responses:
+    Conflict:
+      description: Conflict
+      x-go-name: ConflictDetails
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              resource:
+                type: string
+```
+
+Here the model type is `ConflictDetails`, which is what a client decodes the response into, and the strict server's response type is `ConflictJSONResponse`.
+
 ## `x-go-type-name`
 
 Override the generated name of a type.
@@ -279,6 +300,12 @@ type ClientRenamedByExtension struct {
 ```
 
 You can see this in more detail in [the example code](../examples/extensions/xgotypename/).
+
+### One name in several places
+
+A schema with `x-go-type-name` can be reached from several places: it may be nested in a shared response, request body or parameter that several operations use, or be written out in more than one operation. Wherever the schemas are the same, the name stands for one type, which is declared once.
+
+If two schemas that differ carry the same `x-go-type-name`, generation fails with a `duplicate typename` error, and one of them needs another name.
 
 ## `x-omitempty`
 

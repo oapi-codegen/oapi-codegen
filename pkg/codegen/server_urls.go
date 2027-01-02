@@ -187,13 +187,6 @@ func serverURLEnumKeys(v *openapi3.ServerVariable) []string {
 	return keys
 }
 
-// serverURLEnumValues returns the EnumValues map handed to GenerateEnums
-// for variable `v`: key is the deduplicated identifier suffix, value is the
-// original enum string.
-func serverURLEnumValues(v *openapi3.ServerVariable) map[string]string {
-	return enumValueMap(serverURLEnumKeys(v), v.Enum)
-}
-
 // ServerURLDefaultPointer carries the pre-computed identifier names
 // needed to emit a typed default-pointer constant for an enum-typed
 // server-URL variable. Computed in Go (not the template) so that the
@@ -361,15 +354,17 @@ func BuildServerURLTypeDefinitions(spec *openapi3.T) ([]TypeDefinition, error) {
 				}
 			}
 			typeName := serverURLVariableTypeName(srv.GoName, varName)
-			enumValues := serverURLEnumValues(v)
+			// The enum handed to GenerateEnums: each key is the deduplicated
+			// identifier suffix of the enum string it stands for.
+			schema := Schema{
+				GoType:      "string",
+				Description: v.Description,
+			}
+			schema.setEnumValues(serverURLEnumKeys(v), v.Enum)
 			defs = append(defs, TypeDefinition{
-				TypeName: typeName,
-				JsonName: varName,
-				Schema: Schema{
-					GoType:      "string",
-					EnumValues:  enumValues,
-					Description: v.Description,
-				},
+				TypeName:        typeName,
+				JsonName:        varName,
+				Schema:          schema,
 				ForceEnumPrefix: true,
 			})
 		}

@@ -40,8 +40,9 @@ const validatedBodyLocalsKey = "x-oapi-codegen-validated-body"
         {{end -}}
 
         {{$multipleBodies := gt (len .Bodies) 1 -}}
-        {{range .Bodies -}}
-            {{if $multipleBodies}}if strings.HasPrefix(string(ctx.Request().Header.ContentType()), {{.ContentType | toGoString}}) { {{end}}
+        {{if $multipleBodies}}switch {{.RequestMediaTypeVars}} := mime.ParseMediaType(string(ctx.Request().Header.ContentType())); { {{end}}
+        {{range .RequestBodiesByMediaType -}}
+            {{if $multipleBodies}}case {{.RequestMediaTypeCase}}: {{end}}
                 {{if .IsJSON }}
                     var body {{$opid}}{{.NameTag}}RequestBody
                     var err error
@@ -102,8 +103,8 @@ const validatedBodyLocalsKey = "x-oapi-codegen-validated-body"
                 {{else -}}
                     request.{{if $multipleBodies}}{{.NameTag}}{{end}}Body = bytes.NewReader(ctx.Request().Body())
                 {{end}}{{/* if .IsJSON */ -}}
-            {{if $multipleBodies}}}{{end}}
-        {{end}}{{/* range .Bodies */}}
+        {{end}}{{/* range .RequestBodiesByMediaType */}}
+        {{- if $multipleBodies}}}{{end}}
 
         handler := func(ctx {{template "fiber.ctxType" .}}, request any) (any, error) {
             return sh.ssi.{{.OperationId}}(ctx.{{block "strict.fiber.reqContext" .}}UserContext{{end}}(), request.({{$opid | ucFirst}}RequestObject))

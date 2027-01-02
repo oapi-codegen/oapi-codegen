@@ -33,7 +33,11 @@ Flag the following patterns and call them out as breaking-change risks:
 - **Reordered struct fields** when the struct is embedded or used in positional contexts (rare but worth noting).
 - **Removed or renamed template helper functions** that user-supplied template overrides may depend on (templates in `pkg/codegen/templates/` and helpers in `pkg/codegen/template_helpers.go`).
 
-Per the project's stated practice, behavior-changing features in codegen should be **opt-in via configuration** (new flags under `generate`, `output-options`, or `compatibility`), not silent breaking changes. If you see a behavior change that is unconditional, ask whether it should be gated behind a new compatibility flag.
+Per the project's stated practice, behavior-changing features in codegen should be **controlled by configuration** (new flags under `generate`, `output-options`, or `compatibility`), not silent breaking changes. A flag may turn the new behavior on, or, where the new behavior becomes the default, turn it off and bring the previous output back.
+
+Do not flag a default code-generation behavior change solely because it changes existing output if users can opt out and recover the previous output. Flag it if the compatibility impact is inadequately documented, the opt-out does not actually preserve prior behavior, or there is a separate correctness issue. Changes without a working compatibility path may still warrant a finding.
+
+If you see a behavior change that is unconditional, ask whether it should be gated behind a new compatibility flag.
 
 ## 4. Template changes should be evaluated across all router backends
 

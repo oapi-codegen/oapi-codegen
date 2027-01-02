@@ -89,7 +89,9 @@ output-options:
   prefer-skip-optional-pointer-with-omitzero: false
   prefer-skip-optional-pointer-on-container-types: false
   skip-enum-validate: false
+  skip-enum-values: false
   skip-enum-via-oneof: false
+  skip-open-enum-via-union: false   # true: an anyOf/oneOf of a primitive and the same primitive with an enum stays a union, instead of the primitive plus constants
   lenient-union-accessors: false   # schema-merging-behavior v3 only: see <a href="schema-merging.md#variants-with-additionalproperties-false">schema-merging.md</a>
   generate-types-for-anonymous-schemas: false
   # How OpenAPI type/format combinations map to Go types; user-specified
@@ -148,6 +150,23 @@ output-options:
       # - name: db
       #   template: '{{.FieldName}}'
   client-response-bytes-function: false
+  # Make the Parse...Response functions of ClientWithResponses return
+  # ErrOapiCodegenClientUnexpectedResponse, together with the response, for a
+  # response which matches none of the responses the spec declares for the
+  # operation. The error is declared in the generated code, for errors.Is.
+  # By default such a response is returned without an error and with no typed
+  # field set.
+  # Responses are matched as they are without this setting, which decides
+  # only what happens to one that matches nothing. A response with a typed
+  # field is matched by its status code and by a Content-Type of its format:
+  # a JSON response matches any Content-Type containing "json", unless its
+  # status code declares several JSON media types, which are then told apart
+  # by the whole Content-Type.
+  # A response whose declared media types are not all unmarshaled into typed
+  # fields (one without a schema, or one which is not JSON, YAML or XML) is
+  # accepted with any Content-Type, and a default response without content
+  # declares every response.
+  client-response-error-on-unexpected-response: false
   skip-client-response-content-type: false
   skip-response-body-getters: false
   streaming-content-types: []

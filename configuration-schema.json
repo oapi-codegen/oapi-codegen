@@ -177,9 +177,18 @@
           "type": "boolean",
           "description": "Whether to skip generation of the Valid() method on enum types"
         },
+        "skip-enum-values": {
+          "type": "boolean",
+          "description": "Whether to skip generation of the Values() method on enum types"
+        },
         "skip-enum-via-oneof": {
           "type": "boolean",
           "description": "Disables detection of the OpenAPI 3.1 enum-via-oneOf idiom: a schema with `type: string|integer` and `oneOf:` members that each carry `const` + `title` will normally be emitted as a Go enum with named constants. Set this to true to fall through to the standard union generator instead."
+        },
+        "skip-open-enum-via-union": {
+          "type": "boolean",
+          "description": "Disables detection of the open-enum idiom: an `anyOf` or `oneOf` of exactly two inline members of the same primitive type and format, neither of them nullable, one with an `enum` and one without, which says \"one of these known values, or any other value of the type\". Such a schema is normally emitted as the bare primitive (`type Source = string`) with a constant of that primitive type for each known value, and no `Valid()` or `Values()` method. Set this to true to fall through to the standard union generator instead, which is what every such schema generated before this detection was added.",
+          "default": false
         },
         "lenient-union-accessors": {
           "type": "boolean",
@@ -364,6 +373,10 @@
         "client-response-bytes-function": {
           "type": "boolean",
           "description": "Enable the generation of a `Bytes()` method on response objects for `ClientWithResponses`"
+        },
+        "client-response-error-on-unexpected-response": {
+          "type": "boolean",
+          "description": "Make the `Parse...Response` functions of `ClientWithResponses` return `ErrOapiCodegenClientUnexpectedResponse`, together with the response, for a response which matches none of the responses the spec declares for the operation. Responses are matched as they are without this setting: a response with a typed field by its status code and by a Content-Type of its format, so a JSON response matches any Content-Type containing `json`, unless its status code declares several JSON media types, which are then told apart by the whole Content-Type. A response whose declared media types are not all unmarshaled into typed fields is accepted with any Content-Type. By default such a response is returned without an error and with no typed field set."
         },
         "skip-client-response-content-type": {
           "type": "boolean",

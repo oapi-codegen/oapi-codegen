@@ -1,6 +1,7 @@
 package codegen
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -222,6 +223,90 @@ func TestValidateSpec_OperationId(t *testing.T) {
 	err := ValidateSpec(minimalOperationSpec("x\nfunc init() {}", "200"))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "operationId")
+}
+
+// additionalOperationsSpec returns a document that declares an operation
+// under the given additionalOperations key of a path, of a webhook or of a
+// callback, as place says. fixedFields are more fields of the same path
+// item, as JSON, such as `"post": {...},`.
+func additionalOperationsSpec(t *testing.T, place, key, fixedFields string) *openapi3.T {
+	t.Helper()
+	quoted, err := json.Marshal(key)
+	require.NoError(t, err)
+	item := `{` + fixedFields + `"additionalOperations": {` + string(quoted) + `: {"operationId": "custom", "responses": {"204": {"description": "ok"}}}}}`
+	doc := `{"openapi": "3.2.0", "info": {"title": "t", "version": "1"}, "paths": `
+	switch place {
+	case "path":
+		doc += `{"/items": ` + item + `}}`
+	case "webhook":
+		doc += `{}, "webhooks": {"changed": ` + item + `}}`
+	case "callback":
+		doc += `{"/subscriptions": {"post": {"operationId": "subscribe", "responses": {"204": {"description": "ok"}},
+			"callbacks": {"changed": {"{$request.query.url}": ` + item + `}}}}}}`
+	default:
+		t.Fatalf("unknown place %q", place)
+	}
+	spec, err := openapi3.NewLoader().LoadFromData([]byte(doc))
+	require.NoError(t, err)
+	return spec
+}
+
+// A key of additionalOperations is an HTTP method that the path item has no
+// field for. Any other key is reported with the place it is declared in, for
+// a path, a webhook and a callback alike.
+func TestValidateSpec_AdditionalOperations(t *testing.T) {
+	places := map[string]string{
+		"path":     `path "/items"`,
+		"webhook":  `webhook "changed"`,
+		"callback": `callback "changed" in POST path "/subscriptions"`,
+	}
+	for place, where := range places {
+		t.Run(place, func(t *testing.T) {
+			// CONNECT has no field in OpenAPI's path item, so this is where
+			// a document declares it. Methods are case-sensitive: post is
+			// not the POST the path item has a field for.
+			for _, key := range []string{"PURGE", "M-SEARCH", "LOCK", "Purge", "CONNECT", "post", "Patch", "query", "!#$%&'*+-.^_`|~09azAZ"} {
+				assert.NoError(t, ValidateSpec(additionalOperationsSpec(t, place, key, "")), "%q", key)
+			}
+
+			for _, key := range []string{"", " ", "PURGE ITEM", "PURGE /items", "PURGE,LOCK", "PURGE:", `"PURGE"`, "PURGE\n// /items", "PURGE\tITEM", "PÜRGE", "(PURGE)"} {
+				err := ValidateSpec(additionalOperationsSpec(t, place, key, ""))
+				require.Error(t, err, "%q", key)
+				assert.Contains(t, err.Error(), "additionalOperations key in "+where+" must be an HTTP method", "%q", key)
+			}
+
+			for key, field := range map[string]string{
+				"GET": "get", "PUT": "put", "POST": "post", "DELETE": "delete", "OPTIONS": "options",
+				"HEAD": "head", "PATCH": "patch", "TRACE": "trace", "QUERY": "query",
+			} {
+				err := ValidateSpec(additionalOperationsSpec(t, place, key, ""))
+				require.Error(t, err, "%q", key)
+				assert.Contains(t, err.Error(), "additionalOperations in "+where+" may not declare "+key, "%q", key)
+				assert.Contains(t, err.Error(), `a "`+field+`" field`, "%q", key)
+			}
+
+			// The operation under the key used to be dropped without notice
+			// when the path item set the field too.
+			fixed := `"post": {"operationId": "fixed", "responses": {"204": {"description": "ok"}}},`
+			err := ValidateSpec(additionalOperationsSpec(t, place, "POST", fixed))
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "may not declare POST")
+		})
+	}
+}
+
+// Generate reports such a key too, and reports it before it writes anything.
+func TestGenerateRefusesAdditionalOperationsKeyThatIsNoMethod(t *testing.T) {
+	for _, place := range []string{"path", "webhook", "callback"} {
+		for _, key := range []string{"PURGE ITEM", "POST"} {
+			_, err := Generate(additionalOperationsSpec(t, place, key, ""), Configuration{
+				PackageName: "api",
+				Generate:    GenerateOptions{StdHTTPServer: true, Client: true, Models: true},
+			})
+			require.Error(t, err, "%s: %q", place, key)
+			assert.Contains(t, err.Error(), "additionalOperations", "%s: %q", place, key)
+		}
+	}
 }
 
 func TestValidateSpec_ResponseKeys(t *testing.T) {
