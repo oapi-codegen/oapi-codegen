@@ -398,7 +398,7 @@ func (sh *strictHandler) PostThing(ctx echo.Context, params PostThingParams) err
 func (sh *strictHandler) PutWidget(ctx echo.Context) error {
 	var request PutWidgetRequestObject
 
-	if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), "application/json") {
+	if strings.EqualFold(strings.TrimSpace(strings.SplitN(ctx.Request().Header.Get("Content-Type"), ";", 2)[0]), strings.TrimSpace(strings.SplitN("application/json", ";", 2)[0])) {
 		var body PutWidgetJSONRequestBody
 		var err error
 		if binder, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
@@ -423,7 +423,7 @@ func (sh *strictHandler) PutWidget(ctx echo.Context) error {
 		request.JSONBody = &body
 
 	}
-	if strings.HasPrefix(ctx.Request().Header.Get("Content-Type"), "application/x-widget") {
+	if strings.EqualFold(strings.TrimSpace(strings.SplitN(ctx.Request().Header.Get("Content-Type"), ";", 2)[0]), strings.TrimSpace(strings.SplitN("application/x-widget", ";", 2)[0])) {
 		var body PutWidgetWidgetRequestBody
 		var err error
 		if binder, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {

@@ -63,9 +63,10 @@ func TestStrictServerMultipleBodiesMediaTypeMatch(t *testing.T) {
 			require.NoError(t, err)
 
 			assert.NotContains(t, out, `strings.HasPrefix(`)
-			assert.Contains(t, out, `mt == "application/json"`)
-			assert.Contains(t, out, `mt == "application/json-patch+json"`)
-			assert.Equal(t, 1, strings.Count(out, `mt == "application/json"`))
+			assert.Contains(t, out, `strings.EqualFold(strings.TrimSpace(strings.SplitN(`)
+			assert.Contains(t, out, `"application/json"`)
+			assert.Contains(t, out, `"application/json-patch+json"`)
+			assert.Equal(t, 1, strings.Count(out, `"application/json"`))
 		})
 	}
 }

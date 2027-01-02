@@ -460,7 +460,7 @@ func (sh *strictHandler) GetObject(w http.ResponseWriter, r *http.Request) {
 func (sh *strictHandler) PostPostMultibody(w http.ResponseWriter, r *http.Request) {
 	var request PostPostMultibodyRequestObject
 
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"") {
+	if strings.EqualFold(strings.TrimSpace(strings.SplitN(r.Header.Get("Content-Type"), ";", 2)[0]), strings.TrimSpace(strings.SplitN("application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"", ";", 2)[0])) {
 
 		var body PostPostMultibodyApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsRequestBody
 		if err := runtime.BindJSONBody(r, &body); err != nil {
@@ -472,7 +472,7 @@ func (sh *strictHandler) PostPostMultibody(w http.ResponseWriter, r *http.Reques
 			request.ApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsBody = &body
 		}
 	}
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams2\"") {
+	if strings.EqualFold(strings.TrimSpace(strings.SplitN(r.Header.Get("Content-Type"), ";", 2)[0]), strings.TrimSpace(strings.SplitN("application/ld+json; profile=\"https://www.w3.org/ns/activitystreams2\"", ";", 2)[0])) {
 
 		var body PostPostMultibodyApplicationLdPlusJSONProfilehttpswwwW3Orgnsactivitystreams2RequestBody
 		if err := runtime.BindJSONBody(r, &body); err != nil {

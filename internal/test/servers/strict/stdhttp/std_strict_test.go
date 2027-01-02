@@ -136,6 +136,25 @@ func testImpl(t *testing.T, handler http.Handler) {
 		assert.NoError(t, err)
 		assert.Equal(t, requestBody, responseBody)
 	})
+	t.Run("MultipleRequestAndResponseTypesJSONPatch", func(t *testing.T) {
+		// Regression test for issue #2765: application/json-patch+json (and its
+		// parameterized variant) must be dispatched by exact media type, not by
+		// a HasPrefix match against application/json.
+		for _, contentType := range []string{"application/json-patch+json", "application/json-patch+json; charset=utf-8"} {
+			value := "patched"
+			requestBody := clientAPI.Example{Value: &value}
+			body, err := json.Marshal(requestBody)
+			assert.NoError(t, err)
+			rr := testutil.NewRequest().Post("/multiple").WithContentType(contentType).WithBody(body).GoWithHTTPHandler(t, handler).Recorder
+			assert.Equal(t, http.StatusOK, rr.Code, contentType)
+			assert.True(t, strings.HasPrefix(rr.Header().Get("Content-Type"), "application/json"), contentType)
+			var responseBody clientAPI.Example
+			err = json.NewDecoder(rr.Body).Decode(&responseBody)
+			assert.NoError(t, err, contentType)
+			assert.Equal(t, requestBody, responseBody, contentType)
+		}
+	})
+
 	t.Run("MultipleRequestAndResponseTypesFormdata", func(t *testing.T) {
 		value := "456"
 		requestBody := clientAPI.Example{Value: &value}

@@ -331,7 +331,7 @@ func (sh *strictHandler) GetObject(ctx *fiber.Ctx) error {
 func (sh *strictHandler) PostPostMultibody(ctx *fiber.Ctx) error {
 	var request PostPostMultibodyRequestObject
 
-	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"") {
+	if strings.EqualFold(strings.TrimSpace(strings.SplitN(string(ctx.Request().Header.ContentType()), ";", 2)[0]), strings.TrimSpace(strings.SplitN("application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"", ";", 2)[0])) {
 
 		var body PostPostMultibodyApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsRequestBody
 		var err error
@@ -350,7 +350,7 @@ func (sh *strictHandler) PostPostMultibody(ctx *fiber.Ctx) error {
 			request.ApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsBody = &body
 		}
 	}
-	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams2\"") {
+	if strings.EqualFold(strings.TrimSpace(strings.SplitN(string(ctx.Request().Header.ContentType()), ";", 2)[0]), strings.TrimSpace(strings.SplitN("application/ld+json; profile=\"https://www.w3.org/ns/activitystreams2\"", ";", 2)[0])) {
 
 		var body PostPostMultibodyApplicationLdPlusJSONProfilehttpswwwW3Orgnsactivitystreams2RequestBody
 		var err error

@@ -328,7 +328,7 @@ func (sh *strictHandler) PostThing(ctx iris.Context, params PostThingParams) {
 func (sh *strictHandler) PutWidget(ctx iris.Context) {
 	var request PutWidgetRequestObject
 
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/json") {
+	if strings.EqualFold(strings.TrimSpace(strings.SplitN(ctx.GetHeader("Content-Type"), ";", 2)[0]), strings.TrimSpace(strings.SplitN("application/json", ";", 2)[0])) {
 
 		var body PutWidgetJSONRequestBody
 		var err error
@@ -349,7 +349,7 @@ func (sh *strictHandler) PutWidget(ctx iris.Context) {
 		request.JSONBody = &body
 
 	}
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/x-widget") {
+	if strings.EqualFold(strings.TrimSpace(strings.SplitN(ctx.GetHeader("Content-Type"), ";", 2)[0]), strings.TrimSpace(strings.SplitN("application/x-widget", ";", 2)[0])) {
 
 		var body PutWidgetWidgetRequestBody
 		var err error

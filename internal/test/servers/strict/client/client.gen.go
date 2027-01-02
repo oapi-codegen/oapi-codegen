@@ -64,6 +64,9 @@ type MultipartRelatedExampleMultipartRequestBody = Example
 // MultipleRequestAndResponseTypesJSONRequestBody defines body for MultipleRequestAndResponseTypes for application/json ContentType.
 type MultipleRequestAndResponseTypesJSONRequestBody = Example
 
+// MultipleRequestAndResponseTypesApplicationJSONPatchPlusJSONRequestBody defines body for MultipleRequestAndResponseTypes for application/json-patch+json ContentType.
+type MultipleRequestAndResponseTypesApplicationJSONPatchPlusJSONRequestBody = Example
+
 // MultipleRequestAndResponseTypesFormdataRequestBody defines body for MultipleRequestAndResponseTypes for application/x-www-form-urlencoded ContentType.
 type MultipleRequestAndResponseTypesFormdataRequestBody = Example
 
@@ -270,6 +273,12 @@ type ClientInterface interface {
 	//
 	// Shows how to deal with multiple content types in a single request.
 	MultipleRequestAndResponseTypes(ctx context.Context, body MultipleRequestAndResponseTypesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MultipleRequestAndResponseTypesWithApplicationJSONPatchPlusJSONBody performs a POST /multiple (the `MultipleRequestAndResponseTypes` operationId) request.
+	// Takes a body of the `application/json-patch+json` content type.
+	//
+	// Shows how to deal with multiple content types in a single request.
+	MultipleRequestAndResponseTypesWithApplicationJSONPatchPlusJSONBody(ctx context.Context, body MultipleRequestAndResponseTypesApplicationJSONPatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MultipleRequestAndResponseTypesWithFormdataBody performs a POST /multiple (the `MultipleRequestAndResponseTypes` operationId) request.
 	// Takes a body of the `application/x-www-form-urlencoded` content type.
@@ -504,6 +513,22 @@ func (c *Client) MultipleRequestAndResponseTypesWithBody(ctx context.Context, co
 // Shows how to deal with multiple content types in a single request.
 func (c *Client) MultipleRequestAndResponseTypes(ctx context.Context, body MultipleRequestAndResponseTypesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMultipleRequestAndResponseTypesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MultipleRequestAndResponseTypesWithApplicationJSONPatchPlusJSONBody performs a POST /multiple (the `MultipleRequestAndResponseTypes` operationId) request.
+// Takes a body of the `application/json-patch+json` content type.
+//
+// Shows how to deal with multiple content types in a single request.
+func (c *Client) MultipleRequestAndResponseTypesWithApplicationJSONPatchPlusJSONBody(ctx context.Context, body MultipleRequestAndResponseTypesApplicationJSONPatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMultipleRequestAndResponseTypesRequestWithApplicationJSONPatchPlusJSONBody(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1031,6 +1056,17 @@ func NewMultipleRequestAndResponseTypesRequest(server string, body MultipleReque
 	}
 	bodyReader = bytes.NewReader(buf)
 	return NewMultipleRequestAndResponseTypesRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewMultipleRequestAndResponseTypesRequestWithApplicationJSONPatchPlusJSONBody calls the generic MultipleRequestAndResponseTypes builder with application/json-patch+json body
+func NewMultipleRequestAndResponseTypesRequestWithApplicationJSONPatchPlusJSONBody(server string, body MultipleRequestAndResponseTypesApplicationJSONPatchPlusJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMultipleRequestAndResponseTypesRequestWithBody(server, "application/json-patch+json", bodyReader)
 }
 
 // NewMultipleRequestAndResponseTypesRequestWithFormdataBody calls the generic MultipleRequestAndResponseTypes builder with application/x-www-form-urlencoded body
@@ -1724,6 +1760,12 @@ type ClientWithResponsesInterface interface {
 	//
 	// Shows how to deal with multiple content types in a single request.
 	MultipleRequestAndResponseTypesWithResponse(ctx context.Context, body MultipleRequestAndResponseTypesJSONRequestBody, reqEditors ...RequestEditorFn) (*MultipleRequestAndResponseTypesResponse, error)
+
+	// MultipleRequestAndResponseTypesWithApplicationJSONPatchPlusJSONBodyWithResponse performs a POST /multiple (the `MultipleRequestAndResponseTypes` operationId) request.
+	// Takes a body of the `application/json-patch+json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Shows how to deal with multiple content types in a single request.
+	MultipleRequestAndResponseTypesWithApplicationJSONPatchPlusJSONBodyWithResponse(ctx context.Context, body MultipleRequestAndResponseTypesApplicationJSONPatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*MultipleRequestAndResponseTypesResponse, error)
 
 	// MultipleRequestAndResponseTypesWithFormdataBodyWithResponse performs a POST /multiple (the `MultipleRequestAndResponseTypes` operationId) request.
 	// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
@@ -2683,6 +2725,18 @@ func (c *ClientWithResponses) MultipleRequestAndResponseTypesWithBodyWithRespons
 // Shows how to deal with multiple content types in a single request.
 func (c *ClientWithResponses) MultipleRequestAndResponseTypesWithResponse(ctx context.Context, body MultipleRequestAndResponseTypesJSONRequestBody, reqEditors ...RequestEditorFn) (*MultipleRequestAndResponseTypesResponse, error) {
 	rsp, err := c.MultipleRequestAndResponseTypes(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMultipleRequestAndResponseTypesResponse(rsp)
+}
+
+// MultipleRequestAndResponseTypesWithApplicationJSONPatchPlusJSONBodyWithResponse performs a POST /multiple (the `MultipleRequestAndResponseTypes` operationId) request.
+// Takes a body of the `application/json-patch+json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Shows how to deal with multiple content types in a single request.
+func (c *ClientWithResponses) MultipleRequestAndResponseTypesWithApplicationJSONPatchPlusJSONBodyWithResponse(ctx context.Context, body MultipleRequestAndResponseTypesApplicationJSONPatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*MultipleRequestAndResponseTypesResponse, error) {
+	rsp, err := c.MultipleRequestAndResponseTypesWithApplicationJSONPatchPlusJSONBody(ctx, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}

@@ -71,6 +71,8 @@ func (s StrictServer) MultipleRequestAndResponseTypes(ctx context.Context, reque
 		return MultipleRequestAndResponseTypes200ImagepngResponse{Body: request.Body}, nil
 	case request.JSONBody != nil:
 		return MultipleRequestAndResponseTypes200JSONResponse(*request.JSONBody), nil
+	case request.ApplicationJSONPatchPlusJSONBody != nil:
+		return MultipleRequestAndResponseTypes200JSONResponse(*request.ApplicationJSONPatchPlusJSONBody), nil
 	case request.FormdataBody != nil:
 		return MultipleRequestAndResponseTypes200FormdataResponse(*request.FormdataBody), nil
 	case request.TextBody != nil:

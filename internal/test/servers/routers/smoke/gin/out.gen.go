@@ -386,7 +386,7 @@ func (sh *strictHandler) GetObject(ctx *gin.Context) {
 func (sh *strictHandler) PostPostMultibody(ctx *gin.Context) {
 	var request PostPostMultibodyRequestObject
 
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"") {
+	if strings.EqualFold(strings.TrimSpace(strings.SplitN(ctx.GetHeader("Content-Type"), ";", 2)[0]), strings.TrimSpace(strings.SplitN("application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"", ";", 2)[0])) {
 
 		var body PostPostMultibodyApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsRequestBody
 		var err error
@@ -409,7 +409,7 @@ func (sh *strictHandler) PostPostMultibody(ctx *gin.Context) {
 			request.ApplicationLdPlusJSONProfilehttpswwwW3OrgnsactivitystreamsBody = &body
 		}
 	}
-	if strings.HasPrefix(ctx.GetHeader("Content-Type"), "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams2\"") {
+	if strings.EqualFold(strings.TrimSpace(strings.SplitN(ctx.GetHeader("Content-Type"), ";", 2)[0]), strings.TrimSpace(strings.SplitN("application/ld+json; profile=\"https://www.w3.org/ns/activitystreams2\"", ";", 2)[0])) {
 
 		var body PostPostMultibodyApplicationLdPlusJSONProfilehttpswwwW3Orgnsactivitystreams2RequestBody
 		var err error

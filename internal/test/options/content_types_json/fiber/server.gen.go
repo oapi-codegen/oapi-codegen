@@ -363,7 +363,7 @@ func (sh *strictHandler) PostThing(ctx *fiber.Ctx, params PostThingParams) error
 func (sh *strictHandler) PutWidget(ctx *fiber.Ctx) error {
 	var request PutWidgetRequestObject
 
-	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "application/json") {
+	if strings.EqualFold(strings.TrimSpace(strings.SplitN(string(ctx.Request().Header.ContentType()), ";", 2)[0]), strings.TrimSpace(strings.SplitN("application/json", ";", 2)[0])) {
 
 		var body PutWidgetJSONRequestBody
 		var err error
@@ -380,7 +380,7 @@ func (sh *strictHandler) PutWidget(ctx *fiber.Ctx) error {
 		request.JSONBody = &body
 
 	}
-	if strings.HasPrefix(string(ctx.Request().Header.ContentType()), "application/x-widget") {
+	if strings.EqualFold(strings.TrimSpace(strings.SplitN(string(ctx.Request().Header.ContentType()), ";", 2)[0]), strings.TrimSpace(strings.SplitN("application/x-widget", ";", 2)[0])) {
 
 		var body PutWidgetWidgetRequestBody
 		var err error

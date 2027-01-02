@@ -92,7 +92,7 @@ func (sh *strictHandler) visitError(w http.ResponseWriter, r *http.Request, err 
 
         {{$multipleBodies := gt (len .Bodies) 1 -}}
         {{range .Bodies -}}
-            {{if $multipleBodies}}if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err == nil && mt == {{.ContentType | toGoString}} { {{end}}
+            {{if $multipleBodies}}if strings.EqualFold(strings.TrimSpace(strings.SplitN(r.Header.Get("Content-Type"), ";", 2)[0]), strings.TrimSpace(strings.SplitN({{.ContentType | toGoString}}, ";", 2)[0])) { {{end}}
                 {{if .IsJSON }}
                     var body {{$opid}}{{.NameTag}}RequestBody
                     if err := runtime.BindJSONBody(r, &body); err != nil {

@@ -12,7 +12,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"mime"
 	"net/http"
 	"net/url"
 	"path"
@@ -872,10 +871,10 @@ func (sh *strictHandler) Upload(ctx *fiber.Ctx) error {
 	var request UploadRequestObject
 
 	request.ContentType = string(ctx.Request().Header.ContentType())
-	if mt, _, err := mime.ParseMediaType(string(ctx.Request().Header.ContentType())); err == nil && mt == "image/jpeg" {
+	if strings.EqualFold(strings.TrimSpace(strings.SplitN(string(ctx.Request().Header.ContentType()), ";", 2)[0]), strings.TrimSpace(strings.SplitN("image/jpeg", ";", 2)[0])) {
 		request.Body = bytes.NewReader(ctx.Request().Body())
 	}
-	if mt, _, err := mime.ParseMediaType(string(ctx.Request().Header.ContentType())); err == nil && mt == "image/png" {
+	if strings.EqualFold(strings.TrimSpace(strings.SplitN(string(ctx.Request().Header.ContentType()), ";", 2)[0]), strings.TrimSpace(strings.SplitN("image/png", ";", 2)[0])) {
 		request.Body = bytes.NewReader(ctx.Request().Body())
 	}
 

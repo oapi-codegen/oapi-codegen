@@ -57,6 +57,9 @@ type MultipartRelatedExampleMultipartRequestBody = Example
 // MultipleRequestAndResponseTypesJSONRequestBody defines body for MultipleRequestAndResponseTypes for application/json ContentType.
 type MultipleRequestAndResponseTypesJSONRequestBody = Example
 
+// MultipleRequestAndResponseTypesApplicationJSONPatchPlusJSONRequestBody defines body for MultipleRequestAndResponseTypes for application/json-patch+json ContentType.
+type MultipleRequestAndResponseTypesApplicationJSONPatchPlusJSONRequestBody = Example
+
 // MultipleRequestAndResponseTypesFormdataRequestBody defines body for MultipleRequestAndResponseTypes for application/x-www-form-urlencoded ContentType.
 type MultipleRequestAndResponseTypesFormdataRequestBody = Example
 
